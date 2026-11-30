@@ -112,7 +112,8 @@ if [ -n "$SB" ]; then adb shell input tap $SB; sleep 3; else echo "The menu has 
 adb exec-out screencap -p > smoke_stats.png
 if [ -z "$(find_text '[^"]*Focus time[^"]*')" ]; then echo "The statistics screen does not show Focus time"; FAIL=1; fi
 if [ -z "$(find_once '[^"]*Median cycle time[^"]*')" ]; then echo "Note: Median cycle time was not found in the accessibility tree (look at smoke_stats.png)"; fi
-CS=$(find_text 'Close statistics'); [ -n "$CS" ] && adb shell input tap $CS; sleep 2
+# the sheet is taller than the screen, so its Close at the foot may be out of view: tap the dimmed area above it (the top Close is used when it is found)
+CS=$(find_once 'Close statistics'); if [ -n "$CS" ]; then adb shell input tap $CS; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 
 # Start on the parent acts on its first step: the step moves into Doing above the parent and the focus runs on it (no first-step question for a step).
 GO=$(find_text '(Start|Start focus on the next step: Write draft)')

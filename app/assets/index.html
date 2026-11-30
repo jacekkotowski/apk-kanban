@@ -125,6 +125,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 /* menu, statistics, backup and the adviser's note: quiet, no warning colours, meaning never by colour alone */
 .sb.big.left{text-align:left;padding:0 14px}
 .sb.sel{border-width:2px;font-weight:700}
+#stPer{flex-wrap:nowrap}#stPer .sb{flex:1 1 0;min-width:0;padding:0 2px}
+.sh{display:flex;align-items:center;gap:8px;margin:0 0 8px}.sh h2{flex:1;margin:0}.sh .sb{flex:0 0 auto;min-width:72px}
 #stsheet h3,#xsheet h3{font-size:15px;margin:14px 0 6px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
 .tile{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card);min-width:0}
@@ -203,13 +205,13 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
-  <h2>Statistics</h2>
+  <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
   <div class="row choices" id="stPer" role="group" aria-label="Period"></div>
   <div id="stBody"></div>
-  <div class="row"><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
+  <div class="row"><button class="sb" id="stClose2" aria-label="Close statistics">Close</button></div>
 </div>
 <div class="sheet" id="xsheet" role="dialog" aria-modal="true" aria-label="Backup and export" hidden>
-  <h2>Backup &amp; export</h2>
+  <div class="sh"><h2>Backup &amp; export</h2><button class="sb" id="xClose" aria-label="Close backup and export">Close</button></div>
   <div class="where">Files are saved where you choose, with Android's own file dialog. Nothing leaves the phone by itself.</div>
   <h3>Backup</h3>
   <div class="row"><button class="sb" id="xBackup" aria-label="Save a backup file of everything (JSON)">Save a backup (JSON)</button></div>
@@ -220,7 +222,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb" id="xCsvI" aria-label="Export work intervals as a CSV file">Work intervals (CSV)</button></div>
   <div class="row"><button class="sb" id="xCsvE" aria-label="Export card events as a CSV file">Card events (CSV)</button></div>
   <div class="where" id="xMsg" role="status" aria-live="polite"></div>
-  <div class="row"><button class="sb" id="xClose" aria-label="Close backup and export">Close</button></div>
+  <div class="row"><button class="sb" id="xClose2" aria-label="Close backup and export">Close</button></div>
 </div>
 <div id="wnote" role="status" aria-live="polite" hidden></div>
 <div id="dscrim" hidden></div>
@@ -883,7 +885,7 @@ function nOf(n,ms){return ms>=0?dur(ms)+' (n = '+n+')':'n = '+n} // with fewer t
 function tile(k,v,wide){var t=el('div','tile'+(wide?' wide':''));t.appendChild(el('div','k',k));t.appendChild(el('div','v',v));return t}
 function openStats(){$('scrim').hidden=false;$('stsheet').hidden=false;paintStats()}
 function closeStats(){$('stsheet').hidden=true;$('scrim').hidden=true}
-$('stClose').onclick=closeStats;
+$('stClose').onclick=closeStats;$('stClose2').onclick=closeStats;
 function paintStats(){
   var r={};try{r=JSON.parse(A.stats?A.stats(''+per):'{}')}catch(e){}
   var pb=$('stPer');pb.textContent='';
@@ -925,7 +927,7 @@ function paintStats(){
     r.days.forEach(function(d){
       var dt=new Date(d.start),col=el('div','bcol');
       col.setAttribute('role','img');col.setAttribute('aria-label',DAYN[dt.getDay()]+' '+dt.getDate()+': '+ftime(d.secs)+' of focus');
-      if(week)col.appendChild(el('div','bv',d.secs>0?''+Math.round(d.secs/60):''));
+      if(week)col.appendChild(el('div','bv',d.secs>0?(d.secs<60?'<1':''+Math.round(d.secs/60)):''));
       var bw=el('div','bw'),b=el('div','bar'+(d.secs>0?'':' z'));
       if(d.secs>0)b.style.height=Math.max(3,Math.round(d.secs/mx*70))+'px';
       bw.appendChild(b);col.appendChild(bw);
@@ -956,7 +958,7 @@ function paintStats(){
 // ---- backup and export: Android's own file dialogs; the outcome is picked up by pollFile() ----
 function openX(){$('xMsg').textContent='';$('scrim').hidden=false;$('xsheet').hidden=false}
 function closeX(){$('xsheet').hidden=true;$('scrim').hidden=true}
-$('xClose').onclick=closeX;
+$('xClose').onclick=closeX;$('xClose2').onclick=closeX;
 function sayX(m){$('xMsg').textContent=m;note(m)}
 function ask(kind){if(!(A.exportFile&&A.exportFile(kind)))sayX('Could not open the file dialog')}
 $('xBackup').onclick=function(){ask('backup')};
