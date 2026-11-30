@@ -494,8 +494,8 @@ function editSession(x){
 }
 function startFocus(mode,min){
   if(!S||!A.startTimer)return;
-  if(A.startTimer(''+S.id,mode,min)==='0')note('Could not start: a focus may already be running');
-  $('sFocusBox').hidden=true;tick();paintSessions();
+  if(A.startTimer(''+S.id,mode,min)==='0'){note('Could not start: a focus may already be running');$('sFocusBox').hidden=true;tick();paintSessions();return}
+  closeSheet();tick();note('Focus started: tap the timer in the header to pause or stop');
 }
 $('sFocus').onclick=function(){$('sFocusBox').hidden=!$('sFocusBox').hidden};
 $('sF25').onclick=function(){startFocus('countdown',25)};

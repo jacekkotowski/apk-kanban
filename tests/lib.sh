@@ -20,3 +20,8 @@ add_card() {
   adb shell input tap $P; sleep 1
   adb shell input text "$1"; adb shell input keyevent 66; sleep 2
 }
+
+# Like find_text but patient: tries for about a minute (a freshly booted emulator sometimes draws the app late).
+wait_text() {
+  for j in 1 2 3 4 5 6 7 8; do P2=$(find_text "$1"); [ -n "$P2" ] && { echo "$P2"; return; }; sleep 3; done
+}

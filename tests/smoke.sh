@@ -48,19 +48,15 @@ if [ -n "$Q" ]; then
     adb shell input tap $F; sleep 1
     M=$(find_text '(25 min|Start focus 25 min)')
     if [ -n "$M" ]; then
-      adb shell input tap $M; sleep 2
-      X=$(find_text '(Close|Close the card)')
-      if [ -n "$X" ]; then adb shell input tap $X; sleep 2; fi
-      CH=$(find_text '(Focus timer[^"]*|[0-9][0-9]*:[0-9][0-9])')
+      adb shell input tap $M; sleep 3   # starting a focus closes the card sheet
+      CH=$(wait_text '(Focus timer[^"]*|[0-9][0-9]*:[0-9][0-9])')
       adb exec-out screencap -p > smoke_timer.png
       if [ -n "$CH" ]; then
         adb shell input tap $CH; sleep 2
-        ST=$(find_text '(Stop|Stop focus and log the time)')
+        ST=$(wait_text '(Stop|Stop focus and log the time)')
         if [ -n "$ST" ]; then
           adb shell input tap $ST; sleep 2
           adb exec-out screencap -p > smoke_stopped.png
-          X=$(find_text '(Close|Close the card)')
-          if [ -n "$X" ]; then adb shell input tap $X; sleep 2; fi
           if [ -n "$(find_text 'Focus timer[^"]*')" ]; then echo "The timer chip is still there after Stop"; FAIL=1; fi
         else
           echo "The card sheet has no Stop button while a focus runs"; FAIL=1

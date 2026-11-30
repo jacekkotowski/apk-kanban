@@ -18,8 +18,8 @@ adb shell am force-stop pl.littlekanban
 if ! adb install -r LittleKanban.apk; then echo "Upgrade test: the new APK does not install over the previous release"; exit 1; fi
 adb shell am start -n pl.littlekanban/.MainActivity
 sleep 15
+if [ -z "$(wait_text '[^"]*Upgrade card[^"]*')" ]; then echo "Upgrade test: the card is gone after the upgrade"; FAIL=1; fi
 adb exec-out screencap -p > smoke_upgrade_after.png
-if [ -z "$(find_text '[^"]*Upgrade card[^"]*')" ]; then echo "Upgrade test: the card is gone after the upgrade"; FAIL=1; fi
 adb logcat -d > logcat_upgrade.txt
 if grep -A1 "FATAL EXCEPTION" logcat_upgrade.txt | grep -q "Process: pl.littlekanban"; then echo "Upgrade test: the app crashed"; FAIL=1; fi
 adb shell am force-stop pl.littlekanban
