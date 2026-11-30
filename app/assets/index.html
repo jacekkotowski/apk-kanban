@@ -72,25 +72,60 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #dlg input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;margin-bottom:8px}
 #dlg .sb{width:100%;margin-bottom:8px;flex:none}
 #dlg .sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+.sb.big{min-height:60px;font-size:17px;font-weight:600}
+.sb.go{width:100%;min-height:64px;font-size:20px}
+.sb.golow{min-height:48px;padding:0 22px}
+.sb.someday{width:100%;margin:2px 0 8px;color:var(--muted);border-style:dashed;background:none}
+.sb.quiet{border:0;background:none;color:var(--muted);flex:none;min-width:48px;padding:0 10px}
+/* Doing screen: calm, one thing at a time, no warning colours */
+#doing{height:calc(100% - 52px);overflow-y:auto;padding:4px 16px 24px;max-width:560px;margin:0 auto}
+#doing .today{color:var(--muted);font-size:14px;margin:0 0 14px}
+#doing h2{font-size:20px;margin:6px 0 12px}
+.dcard{background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dcard.d1{background:color-mix(in srgb,var(--card) 90%,var(--accent));padding:20px 16px}
+.dmain{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0 0 10px}
+.dmain .rk{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
+.dmain .t{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.d1 .dmain .t{font-size:24px;font-weight:700;line-height:1.25}
+.dmain .nx{display:block;color:var(--muted);font-size:15px;margin-top:6px;overflow-wrap:anywhere}
+.d1 .dmain .nx{font-size:17px}
+.dtime{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.more{display:block;width:100%;min-height:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;text-align:left;padding:0 4px}
+.pull{display:block;width:100%;min-height:56px;text-align:left;margin:0 0 8px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:17px system-ui,sans-serif;overflow-wrap:anywhere}
+.pull:active{background:var(--col)}
+.addrow{display:flex;gap:8px;margin:14px 0 8px}
+.addrow input{flex:1;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--fg);font-size:16px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:18px;color:var(--muted);font-size:15px}
+.foot button{min-height:48px;min-width:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 8px;text-decoration:underline}
+.foot span{opacity:.6}
+.big3{margin-top:4px}
+.big3 .sb{flex:1}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
-<main id="board" aria-label="Board"></main>
+<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
+<div id="doing" aria-label="Doing"></div>
+<main id="board" aria-label="Board" hidden></main>
 <div id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
   <input id="sTitle" aria-label="Card title" maxlength="200">
-  <textarea id="sNote" aria-label="Card note" rows="3" placeholder="Note"></textarea>
-  <div class="where" id="sWhere"></div>
-  <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
-  <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
-  <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
-  <div id="sCols" hidden></div>
-  <div class="row"><button class="sb" id="sFocus" aria-label="Start focus">Start focus</button><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
-  <div class="row" id="sFocusBox" hidden><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
+  <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
+  <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
+  <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus">Start</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
+  <div class="row" id="sFocusBox" hidden><button class="sb primary" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
   <div class="row" id="sBreak" hidden><button class="sb" id="sBreakBtn" aria-label="Break 5 min">Break 5 min</button></div>
   <div class="where" id="sBreakText" hidden></div>
-  <div id="sSess"></div>
+  <div id="sMoreBox" hidden>
+    <div class="where" id="sWhere"></div>
+    <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
+    <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
+    <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
+    <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
+    <div id="sCols" hidden></div>
+    <div id="sSess"></div>
+  </div>
+  <div class="row"><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
 </div>
 <div class="sheet" id="msheet" role="dialog" aria-modal="true" aria-label="Edit columns" hidden>
   <h2>Edit columns</h2>
@@ -116,12 +151,124 @@ function find(id){
   for(var ci=0;ci<B.columns.length;ci++){var cs=B.columns[ci].cards;for(var i=0;i<cs.length;i++)if(String(cs[i].id)===String(id))return{card:cs[i],col:B.columns[ci],ci:ci,idx:i}}
   return null;
 }
+var V='doing',pick=null,openSomeday={};
+function colRole(r){for(var i=0;i<B.columns.length;i++)if(B.columns[i].role===r)return B.columns[i];return null}
+var ICON_BOARD='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="4" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="10.5" y="4" width="5" height="12" rx="1.5" fill="currentColor"/><rect x="18" y="4" width="5" height="15" rx="1.5" fill="currentColor"/></svg>';
+var ICON_DOING='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="13" cy="13" r="3.6" fill="currentColor"/></svg>';
+function hmf(s){var m=Math.floor(s/60);return m<1?'0 min':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
 function render(){
   document.documentElement.classList.toggle('dark',!!(A.dark&&A.dark()));
+  load();
+  var vb=$('view');
+  vb.innerHTML=V==='doing'?ICON_BOARD:ICON_DOING;
+  vb.setAttribute('aria-label',V==='doing'?'Show the full board':'Show Doing');
+  $('title').textContent=V==='doing'?'Doing':(B.name||'Little Kanban');
+  $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';
+  if(V==='doing')renderDoing();else renderBoard();
+}
+function showBoard(colId){
+  V='board';render();
+  var s=colId&&document.querySelector('.col[data-col="'+colId+'"]');
+  if(s){board.style.scrollSnapType='none';board.scrollLeft=s.offsetLeft-10;board.style.scrollSnapType=''}
+}
+$('view').onclick=function(){pick=null;V=V==='doing'?'board':'doing';render()};
+
+// ---- Doing: the home screen. Up to three cards, the first one large; no scores, no streaks, no red ----
+function addTo(col,input){
+  var v=input.value;
+  if(A.addCard&&A.addCard(''+col.id,v)!=='0'){input.value='';hideBar();render()}
+}
+function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
+function doingCard(k,i){
+  var d=el('div','dcard'+(i===0?' d1':''));
+  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.next?'. First step: '+k.next:'')+'. Open the card');
+  m.appendChild(el('span','rk','#'+(i+1)));m.appendChild(el('span','t',k.title));
+  if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
+  m.onclick=function(){openSheet(k.id)};d.appendChild(m);
+  if(runningCard(k)){
+    var o=TS.open,t=el('div','dtime',o.countdown?clock(o.planned-o.active)+' left':clock(o.active));t.id='dtime';t.setAttribute('role','timer');
+    if(o.status==='paused')t.textContent+=' (paused)';
+    d.appendChild(t);
+    var r=el('div','row'),rs=o.status==='paused';
+    var p=el('button','sb golow',rs?'Resume':'Pause');p.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
+    p.onclick=function(){if(rs)A.resumeTimer();else A.pauseTimer();tick();render()};
+    var s=el('button','sb golow','Stop');s.setAttribute('aria-label','Stop focus and log the time');
+    s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
+    r.appendChild(p);r.appendChild(s);d.appendChild(r);
+  }else if(pick!==null&&String(pick)===String(k.id)){
+    var r2=el('div','row');
+    [['10 min','countdown',10,true],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
+      var b=el('button','sb golow'+(x[3]?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch'));
+      b.onclick=function(){startOn(k.id,x[1],x[2])};r2.appendChild(b);
+    });
+    d.appendChild(r2);
+  }else{
+    var g=el('button','sb primary '+(i===0?'go':'golow'),'Start');
+    g.setAttribute('aria-label','Start focus on '+k.title);
+    if(TS.open){g.disabled=true;g.setAttribute('aria-label','Start focus: a focus already runs on another card')}
+    g.onclick=function(){beginStart(k)};
+    d.appendChild(g);
+  }
+  return d;
+}
+function renderDoing(){
+  var d=$('doing');d.textContent='';getTS();
+  var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
+  d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused'));
+  if(!act){
+    d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
+  }else if(!cards.length){
+    d.appendChild(el('h2',null,'Pick one thing to do'));
+    var later=colRole('backlog'),n=0;
+    if(later)later.cards.forEach(function(k){
+      if(n>=5||k.someday)return;n++;
+      var b=el('button','pull',k.title);b.setAttribute('aria-label','Do this now: '+k.title);
+      b.onclick=function(){if(A.moveCard(''+k.id,''+act.id,-1)){render();bar('Moved to Doing')}};
+      d.appendChild(b);
+    });
+    var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.maxLength=200;inp.setAttribute('aria-label','Add something to Doing');
+    var ab=el('button','sb primary','Add');ab.type='submit';ab.style.flex='0 0 84px';ab.setAttribute('aria-label','Add it to Doing');
+    f.appendChild(inp);f.appendChild(ab);f.onsubmit=function(e){e.preventDefault();inp.blur();addTo(act,inp)};
+    d.appendChild(f);
+  }else{
+    cards.slice(0,3).forEach(function(k,i){d.appendChild(doingCard(k,i))});
+    if(cards.length>3){
+      var mb=el('button','more',(cards.length-3)+' more in Doing');mb.setAttribute('aria-label',(cards.length-3)+' more in Doing: open the board');
+      mb.onclick=function(){showBoard(act.id)};d.appendChild(mb);
+    }
+  }
+  var foot=el('div','foot'),parts=[],lc=colRole('backlog'),wc=colRole('blocked'),fc=colRole('done');
+  if(lc)parts.push(['Later '+lc.cards.length,lc.id,'Later: '+lc.cards.length+' cards. Open the board']);
+  if(wc)parts.push(['Waiting '+wc.cards.length,wc.id,'Waiting: '+wc.cards.length+' cards. Open the board']);
+  if(fc)parts.push(['Finished today '+t.finished,fc.id,'Finished today: '+t.finished+'. Open the board at Finished']);
+  parts.forEach(function(x,i){
+    if(i){var sp=el('span',null,'·');sp.setAttribute('aria-hidden','true');foot.appendChild(sp)}
+    var b=el('button',null,x[0]);b.setAttribute('aria-label',x[2]);b.onclick=function(){showBoard(x[1])};foot.appendChild(b);
+  });
+  d.appendChild(foot);
+}
+// Starting a card with no first step asks once: "What is the first 10-minute step?" (a step, or Skip). Skip is remembered as an empty step.
+function askFirst(k,then){
+  dlg({text:'What is the first 10-minute step?',fields:[{name:'s',label:'First step',value:''}],buttons:[
+    {label:'Save and start',primary:true,fn:function(v){
+      if(A.editCard)A.editCard(''+k.id,k.title,k.note||'',v.s.trim());
+      load();then();
+    }},
+    {label:'Skip',fn:function(){if(A.editCard)A.editCard(''+k.id,k.title,k.note||'','');load();then()}}]});
+}
+function beginStart(k){
+  var go=function(){pick=k.id;render()};
+  if(k.next===undefined)askFirst(k,go);else go();
+}
+function startOn(id,mode,min){
+  if(!A.startTimer)return;
+  if(A.startTimer(''+id,mode,min)==='0'){pick=null;note('Could not start: a focus may already be running');tick();render();return}
+  pick=null;tick();render();note('Focus started: Pause or Stop it here, or tap the timer in the header');
+}
+
+function renderBoard(){
   var m=$('board'),left=m.scrollLeft,tops={};
   Array.prototype.forEach.call(m.querySelectorAll('.cards'),function(x){tops[x.dataset.col]=x.scrollTop});
-  load();
-  $('title').textContent=B.name||'Little Kanban';
   m.textContent='';
   B.columns.forEach(function(c,ci){
     var col=el('section','col');col.setAttribute('aria-label',c.name);col.dataset.col=c.id;
@@ -132,7 +279,7 @@ function render(){
     h.appendChild(n);col.appendChild(h);
     var list=el('div','cards');list.dataset.col=c.id;
     if(!c.cards.length)list.appendChild(el('div','empty','No cards'));
-    c.cards.forEach(function(k,i){
+    function draw(k,i){
       var lv=level(i,c.role==='active'),d=el('div','card'+(lv?' p'+lv:''));
       d.setAttribute('role','button');d.tabIndex=0;d.dataset.id=k.id;d.dataset.ci=ci;
       if(lv)d.appendChild(el('span','rank','#'+lv));
@@ -141,7 +288,17 @@ function render(){
       d.onkeydown=function(e){if(e.key==='Enter')openSheet(k.id)};
       d.onclick=function(){if(now()-lastTouchEnd>700)openSheet(k.id)};
       list.appendChild(d);
-    });
+    }
+    // Later cards untouched for 30 days are folded at the end as "Someday (N)": a view only, nothing is moved
+    var some=[];
+    c.cards.forEach(function(k,i){if(k.someday)some.push([k,i]);else draw(k,i)});
+    if(some.length){
+      var tg=el('button','sb someday','Someday ('+some.length+')'+(openSomeday[c.id]?' ▾':' ▸'));
+      tg.setAttribute('aria-expanded',openSomeday[c.id]?'true':'false');tg.setAttribute('aria-label','Someday: '+some.length+' cards untouched for 30 days. Tap to '+(openSomeday[c.id]?'fold':'unfold'));
+      tg.onclick=function(){openSomeday[c.id]=!openSomeday[c.id];render()};
+      list.appendChild(tg);
+      if(openSomeday[c.id])some.forEach(function(x){draw(x[0],x[1])});
+    }
     col.appendChild(list);
     var f=el('form','add'),inp=el('input');inp.placeholder='Add a card';inp.setAttribute('aria-label','Add a card to '+c.name);
     f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();if(A.addCard&&A.addCard(''+c.id,inp.value)!=='0'){hideBar();render()}};
@@ -271,7 +428,10 @@ function moveDrag(c){
   if(c.ph.parentNode!==list||(ref?c.ph.nextSibling!==ref:list.lastChild!==c.ph)){
     if(ref)list.insertBefore(c.ph,ref);else list.appendChild(c.ph);
   }
-  c.target={colId:best.dataset.col,idx:idx};
+  // The place in the database order: folded Someday cards are not on the page, so the number of cards above is not always the index.
+  var dc=colById(best.dataset.col),ids=(dc?dc.cards:[]).map(function(x){return String(x.id)}).filter(function(x){return x!==String(c.id)});
+  var real=idx<kids.length?ids.indexOf(String(kids[idx].dataset.id)):(kids.length?ids.indexOf(String(kids[kids.length-1].dataset.id))+1:0);
+  c.target={colId:best.dataset.col,idx:real<0?idx:real};
 }
 function stopDrag(c){
   if(!c.dragging)return;
@@ -283,23 +443,30 @@ function stopDrag(c){
 }
 
 // ---- card sheet: every gesture has a button here (WCAG 2.5.1 and 2.5.7) ----
-var S=null; // {id, title, note}
+var S=null; // {id, title, note, next (undefined = never asked), skipped}
+function setMore(on){$('sMoreBox').hidden=!on;$('sMore').setAttribute('aria-expanded',on?'true':'false')}
 function openSheet(id){
   var f=find(id);if(!f)return;
-  S={id:id,title:f.card.title,note:f.card.note||''};
-  $('sTitle').value=S.title;$('sNote').value=S.note;
+  S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false};
+  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length;
   $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
-  $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;
+  var fin=colRole('done'),lat=colRole('backlog'),wai=colRole('blocked');
+  $('sFinish').disabled=!fin||f.col.role==='done';
+  $('sLater').disabled=!lat||f.col.role==='backlog';$('sWait').disabled=!wai||f.col.role==='blocked';
+  $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;setMore(false);
   $('scrim').hidden=false;$('sheet').hidden=false;
   getTS();paintTimer();paintSessions();
 }
+// The first step is sent only when it changed (null = leave it); a Skip is remembered as an empty step.
 function saveText(){
   if(!S)return false;
-  var t=$('sTitle').value,n=$('sNote').value;
-  if(t.trim()===S.title&&n.trim()===S.note)return false;
-  return !!(A.editCard&&A.editCard(''+S.id,t,n));
+  var t=$('sTitle').value,n=$('sNote').value,x=$('sStep').value.trim();
+  var nx=x===(S.next||'')?null:x;
+  if(nx===null&&S.skipped&&S.next===undefined)nx='';
+  if(t.trim()===S.title&&n.trim()===S.note&&nx===null)return false;
+  return !!(A.editCard&&A.editCard(''+S.id,t,n,nx));
 }
 function closeSheet(){
   if(!S){$('sheet').hidden=true;return}
@@ -324,6 +491,10 @@ $('sNext').onclick=function(){var f=find(S.id),to=B.columns[f.ci+1];act(function
 $('sUp').onclick=function(){act(function(id){return A.shiftCard(''+id,-1)},'Moved up')};
 $('sDown').onclick=function(){act(function(id){return A.shiftCard(''+id,1)},'Moved down')};
 $('sArchive').onclick=function(){act(function(id){return A.archiveCard(''+id)},'Archived',null,null,true)};
+$('sFinish').onclick=function(){var d=colRole('done');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Finished',d.role,d.id)};
+$('sLater').onclick=function(){var d=colRole('backlog');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Moved to '+d.name,d.role,d.id)};
+$('sWait').onclick=function(){var d=colRole('blocked');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Moved to '+d.name,d.role,d.id)};
+$('sMore').onclick=function(){setMore($('sMoreBox').hidden)};
 $('sMoveTo').onclick=function(){
   var f=find(S.id),box=$('sCols');box.textContent='';
   B.columns.forEach(function(c){
@@ -338,7 +509,7 @@ $('sClose').onclick=closeSheet;
 $('scrim').onclick=function(){if(!$('sheet').hidden)closeSheet();else if(!$('msheet').hidden)closeMenu()};
 
 // ---- overflow menu: edit columns (name, role, WIP limit, order, add) ----
-var ROLES=[['backlog','Backlog'],['active','Active (Do Now)'],['blocked','Blocked'],['done','Done'],['custom','Custom']];
+var ROLES=[['backlog','Later'],['active','Doing'],['blocked','Waiting'],['done','Finished'],['custom','Custom']];
 function buildPanel(){
   load();var box=$('mList');box.textContent='';
   B.columns.forEach(function(c,i){
@@ -382,17 +553,20 @@ function paintChip(){
 }
 function tick(){
   var prev=TS.open;getTS();paintChip();
+  var sig=function(o){return o?o.id+o.status:''};
   if(prev&&!TS.open){
     render();
     var l=TS.last;
-    if(l&&String(l.id)===String(prev.id)&&l.status==='done')note('Focus done: '+l.title);
+    if(l&&String(l.id)===String(prev.id)&&l.status==='done')note('Focus finished: '+l.title);
     if(S)paintSessions();
-  }
+  }else if(V==='doing'&&sig(prev)!==sig(TS.open))render();
+  var dt=$('dtime'),o=TS.open;
+  if(dt&&o)dt.textContent=(o.countdown?clock(o.planned-o.active)+' left':clock(o.active))+(o.status==='paused'?' (paused)':'');
   if(S)paintTimer();
   if(!dlgOpen&&TS.uncertain.length){var u=TS.uncertain[0];if(!askedU[u.id]){askedU[u.id]=1;askUncertain(u)}}
 }
 function paintTimer(){
-  var o=TS.open,mine=!!o&&String(o.card)===String(S.id),fb=$('sFocus');
+  var o=TS.open,mine=!!o&&String(o.card)===String(S.id),fb=$('sStart');
   $('sTimer').hidden=!mine;
   if(mine){
     fb.hidden=true;$('sFocusBox').hidden=true;
@@ -400,7 +574,7 @@ function paintTimer(){
     var pb=$('sPause'),rs=o.status==='paused';pb.textContent=rs?'Resume':'Pause';pb.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
   }else{
     fb.hidden=false;fb.disabled=!!o;
-    fb.textContent=o?'Focus runs on another card':'Start focus';fb.setAttribute('aria-label',fb.textContent);
+    fb.setAttribute('aria-label',o?'Start focus: a focus already runs on another card':'Start focus');
     if(o)$('sFocusBox').hidden=true;
   }
   // a break is offered after a countdown has finished, never started by itself, and never written to the work log
@@ -409,7 +583,8 @@ function paintTimer(){
   $('sBreak').hidden=!br||left>0;$('sBreakText').hidden=!(br&&left>0);
   if(left>0)$('sBreakText').textContent='Break: '+clock(left)+' left (not logged as work)';
 }
-var LBL={done:'finished',stopped:'stopped',uncertain:'not sure',active:'running',paused:'paused'};
+// A focus stopped early is work, never "failed" or "partial": every closed session reads "N min focused".
+var LBL={done:'focused',stopped:'focused',uncertain:'not sure',active:'running',paused:'paused'};
 function paintSessions(){
   var box=$('sSess');box.textContent='';
   if(!S||!A.cardSessions)return;
@@ -419,7 +594,8 @@ function paintSessions(){
   list.forEach(function(x){
     var d=new Date(x.started),when=d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     var r=el('div','srow'+(x.status==='uncertain'?' unsure':''));
-    r.appendChild(el('span',null,when+' · '+hm(x.active)+' · '+(LBL[x.status]||x.status)+(x.corrected?' · corrected':'')));
+    var lbl=(x.status==='done'||x.status==='stopped')?hm(x.active)+' focused':hm(x.active)+' · '+(LBL[x.status]||x.status);
+    r.appendChild(el('span',null,when+' · '+lbl+(x.corrected?' · corrected':'')));
     if(x.status==='done'||x.status==='stopped'){
       var b=el('button','sb','Edit');b.setAttribute('aria-label','Edit the time of the session of '+when);b.onclick=function(){editSession(x)};r.appendChild(b);
     }else if(x.status==='uncertain'){
@@ -439,6 +615,7 @@ function dlg(o){
     if(f.type==='number'){i.type='number';i.inputMode='numeric';i.min='0'}
     i.value=f.value==null?'':f.value;box.appendChild(l);box.appendChild(i);inputs[f.name]=i;
   });
+  var first=box.querySelector('input');if(first)setTimeout(function(){try{first.focus()}catch(e){}},60);
   box.appendChild(err);
   (o.buttons||[]).forEach(function(b){
     var x=el('button','sb'+(b.primary?' primary':''),b.label);
@@ -497,14 +674,26 @@ function startFocus(mode,min){
   if(A.startTimer(''+S.id,mode,min)==='0'){note('Could not start: a focus may already be running');$('sFocusBox').hidden=true;tick();paintSessions();return}
   closeSheet();tick();note('Focus started: tap the timer in the header to pause or stop');
 }
-$('sFocus').onclick=function(){$('sFocusBox').hidden=!$('sFocusBox').hidden};
+// Start in the card panel: a card with no first step asks once (the field in the panel counts as an answer).
+$('sStart').onclick=function(){
+  var show=function(){$('sFocusBox').hidden=false};
+  if(!S)return;
+  if(S.next===undefined&&!S.skipped&&!$('sStep').value.trim()){
+    dlg({text:'What is the first 10-minute step?',fields:[{name:'s',label:'First step',value:''}],buttons:[
+      {label:'Save and start',primary:true,fn:function(v){if(v.s.trim())$('sStep').value=v.s.trim();else S.skipped=true;show()}},
+      {label:'Skip',fn:function(){S.skipped=true;show()}}]});
+    return;
+  }
+  show();
+};
+$('sF10').onclick=function(){startFocus('countdown',10)};
 $('sF25').onclick=function(){startFocus('countdown',25)};
 $('sF50').onclick=function(){startFocus('countdown',50)};
 $('sFSw').onclick=function(){startFocus('stopwatch',0)};
 $('sPause').onclick=function(){if(TS.open&&TS.open.status==='paused')A.resumeTimer();else A.pauseTimer();tick();paintSessions()};
 $('sStop').onclick=function(){
   A.stopTimer();tick();paintSessions();
-  var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':'Logged '+hm(l.active));
+  var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused');
 };
 $('sBreakBtn').onclick=function(){if(A.startBreak)A.startBreak();paintTimer()};
 $('chip').onclick=function(){
