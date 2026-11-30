@@ -1,15 +1,19 @@
-Little Kanban 0.2.0-alpha3 — a focus timer that logs only time it measured.
+Little Kanban 0.2.0-alpha4 — a calmer app: it shows the next step, not the whole pile.
 
-What works (built in CI; the emulator test upgrades from alpha2 keeping a card, then starts a 25 minute focus and checks the header chip, then stops it):
-- Tap a card, "Start focus": 25 min, 50 min or Stopwatch. While a focus is open a chip (mm:ss) shows in the header; tap it to open that card. The sheet has Pause / Resume and Stop. One focus at a time.
-- A countdown that reaches its target stops and logs exactly the target; time after it is never logged. A stopwatch has no cap. Pausing keeps what was worked and a new stretch starts on Resume.
-- The time is measured by the phone's monotonic clock, so changing the clock or time zone does not change it. After a reboot the wall clock is used. If the length cannot be known (the clock is earlier than the start), the session is marked "not sure" and adds 0 until you decide.
-- A stopwatch nobody looked at for more than 3 hours is marked "not sure": "Keep 3 h 10 min" or "Set the real time". Every correction asks for a reason and keeps the old value in the history. The card sheet lists its focus sessions (date, minutes, status) with Edit.
-- When a countdown ends with the app closed, a notification "Focus done" is posted (an inexact alarm, no special permission; Android 13+ asks for the notification permission at the first start). If the alarm is lost (reboot), the next app start still settles the log from the clocks.
-- Moving a card with a running focus into a Blocked or Done column, or archiving it, asks "Stop and log N min?" (Stop and move / Move and keep running / Cancel), by swipe, buttons, "Move to…" and drag.
-- After a finished countdown the sheet offers "Break 5 min": only a countdown in the settings, never written to the work log.
-- Database schema is now version 2 (new columns on work sessions, a table of work intervals). Everything from alpha2 stays.
+Why: the app is meant for someone who gave up on bloated organizers and gets discouraged easily. So it now opens on one screen that asks "what is the one thing to do now?" and never scolds: no streaks, no scores, no overdue, no red.
 
-What does not work yet: splitting cards, families, statistics, export and backup. A focus does not show a running notification; the chip is only on the board.
+What changed (built in CI; the emulator test upgrades from alpha3 keeping a card, then adds a card on the Doing screen, starts a 10 minute focus, checks the header chip, stops it and opens the board):
+- The app opens on **Doing**. It shows up to three cards. The first is large, with its first step under the title and one big Start. Start offers 10 min, 25 min, 50 min or Stopwatch, with 10 first ("just start"). The other two are smaller. More than three: a quiet line "2 more in Doing". Nothing in Doing: "Pick one thing to do", the top five cards of Later to tap into Doing, and "Add something".
+- A running focus shows on its Doing card with Pause and Stop.
+- One quiet line "Today: 3 finished · 1 h 20 min focused" and one line of links "Later 47 · Waiting 2 · Finished today 3" that open the board at that column.
+- The icon in the header switches between Doing and the full board. The board, swipes, drag, Undo and the focus timer work as in alpha3.
+- First step: starting a card that has none asks once, "What is the first 10-minute step?" (type one, or Skip). It shows under the title and can be edited in the card panel.
+- The card panel is slimmer: title, first step, note, then Start, Finish ✓ and More…. More… holds everything else (previous and next column, up, down, Later, Wait, Move to…, Archive, the focus sessions).
+- New words, so no two look alike: Later, Doing, Waiting, Finished (before: Backlog, Do Now, Blocked, Done). On an upgrade a column is renamed only if its name is still the old default; a name you changed is not touched.
+- Later cards nobody touched for 30 days fold into "Someday (N)" at the end of Later; tap to unfold. Nothing is moved or deleted.
+- A focus stopped before its target is simply logged as work: "12 min focused".
+- Database schema is now version 3 (a first-step column on cards). Everything from alpha3 stays.
 
-Not tested on a real phone. Not tested: the alarm firing with the screen off, the notification permission dialog on Android 13+ (the emulator test grants it up front), a reboot during a focus, a focus left running overnight. The timing rules themselves are unit-tested on a PC with faked clocks. The swipe, grip and long-press thresholds from alpha2 are still first guesses.
+What does not work yet: splitting cards, families, statistics, export and backup.
+
+Not tested on a real phone. Not tested: how the Doing screen feels in daily use, the Someday fold on real old data (its rule is unit-tested, the emulator has no 30-day-old card), the swipe, grip and long-press thresholds (still first guesses), the alarm with the screen off, the notification permission dialog on Android 13+, a reboot or a whole night during a focus.

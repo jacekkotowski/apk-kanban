@@ -13,10 +13,19 @@ find_text() {
   for i in 1 2 3; do P1=$(find_once "$1"); [ -n "$P1" ] && { echo "$P1"; return; }; sleep 2; done
 }
 
-# Adds a card to the first column: taps its field (by text, else by position), types the title (spaces as %s), presses Enter.
+# Adds a card to the first column of the BOARD view (the previous release, alpha3, opens on the board): taps its field
+# (by text, else by position), types the title (spaces as %s), presses Enter.
 add_card() {
   SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-  P=$(find_text "Add a card( to Backlog)?"); [ -n "$P" ] || P="$((W * 30 / 100)) $((H * 93 / 100))" # the field of the first column, bottom left
+  P=$(find_text "Add a card( to (Backlog|Later))?"); [ -n "$P" ] || P="$((W * 30 / 100)) $((H * 93 / 100))" # the field of the first column, bottom left
+  adb shell input tap $P; sleep 1
+  adb shell input text "$1"; adb shell input keyevent 66; sleep 2
+}
+
+# Adds a card on the empty Doing screen (this release opens on it): the field is under "Pick one thing to do".
+add_doing() {
+  SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+  P=$(find_text "Add something( to Doing)?"); [ -n "$P" ] || P="$((W * 30 / 100)) $((H * 20 / 100))"
   adb shell input tap $P; sleep 1
   adb shell input text "$1"; adb shell input keyevent 66; sleep 2
 }
