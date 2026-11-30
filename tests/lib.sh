@@ -1,0 +1,22 @@
+#!/bin/bash
+# Helpers shared by smoke.sh and upgrade.sh (sourced, not run).
+
+# Centre of the on-screen element whose text or hint is this, as "x y"; empty when not visible.
+# The WebView's accessibility tree is sometimes not ready, so the dump is tried three times.
+find_once() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | sed 's/></>\n</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
+}
+find_text() {
+  for i in 1 2 3; do P1=$(find_once "$1"); [ -n "$P1" ] && { echo "$P1"; return; }; sleep 2; done
+}
+
+# Adds a card to the first column: taps its field (by text, else by position), types the title (spaces as %s), presses Enter.
+add_card() {
+  SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+  P=$(find_text "Add a card( to Backlog)?"); [ -n "$P" ] || P="$((W * 30 / 100)) $((H * 93 / 100))" # the field of the first column, bottom left
+  adb shell input tap $P; sleep 1
+  adb shell input text "$1"; adb shell input keyevent 66; sleep 2
+}
