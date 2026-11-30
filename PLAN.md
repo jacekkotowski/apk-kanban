@@ -44,11 +44,36 @@ State machine in JS (`gesture.js`, tested by node): `idle → candidate` on one-
 
 ## 5. Timer and time logging (phase 3)
 
-- One row per session in `work_sessions`; at most one `active`/`paused` row (unique partial index). Every start/pause/resume/stop is one transaction.
-- Stored: `started_wall`, `run_since_wall` (wall time of the current running stretch), `run_since_elapsed` + `boot_id` (elapsedRealtime and a boot marker, added in schema v2), `active_s` (seconds before the current stretch), `planned_s`.
-- Running time = `active_s` + (now − run start). In the same boot it uses `elapsedRealtime` (immune to clock changes). After reboot or process death it uses wall time, capped at `planned_s` for countdowns; if the wall clock went backwards, or an open stopwatch has run more than 3 h unattended, the session becomes `uncertain` and the app asks for the real time (old value kept in `session_corrections`).
-- End of countdown: an inexact `setAndAllowWhileIdle` alarm posts a notification; the logged end is `start + planned`, never the moment the alarm fired. Alarm lost at reboot → handled at next launch. Optional ongoing notification with a count-down chronometer. `POST_NOTIFICATIONS` asked when the first focus session starts.
-- Tests (core, no Android): process death mid-session, clock forward/back, reboot, midnight crossing, pause/resume, duplicate stop, stop after target.
+Design (Opus, 2026-11-30). The exact rules live in one Android-free class `Timer.java`; Db and the alarm receiver only store and call it.
+
+**Schema v2** (`Db.VERSION = 2`, `onUpgrade` from 1 adds, never rewrites):
+- `work_sessions` gains `run_wall` (wall ms when the current running stretch began, NULL when paused), `run_elapsed` (`SystemClock.elapsedRealtime()` at the same moment), `boot_count` (`Settings.Global.BOOT_COUNT` at the same moment), `last_seen_wall` (wall ms of the last time the app or alarm saw the session running). Existing v1 columns kept; `run_since_wall` in v1 is unused (no session was ever written by v1 builds).
+- New `work_intervals(id, session_id, start_wall, end_wall, secs)`: one row per running stretch, closed on pause/stop/finish. Statistics (phase 5) sum `secs` of intervals, clipping by `start_wall`/`end_wall` to the period.
+
+**States:** `active` (running) → `paused` ↔ `active`; any open state → `done` (countdown reached its target) or `stopped` (ended early by the user: a partial session, kept) or `uncertain` (needs the user). At most one `active`/`paused` row (unique partial index, already in v1). Every transition is one transaction.
+
+**Measuring a running stretch** (`Timer.stretchMs(...)`):
+1. Same boot (`boot_count` equal and `elapsedNow ≥ run_elapsed`): `elapsedNow − run_elapsed`. Immune to clock and time-zone changes, counts deep sleep.
+2. Different boot (reboot happened): `wallNow − run_wall` if ≥ 0. If the wall clock is earlier than `run_wall`, the length is unknown → 0 and the session becomes `uncertain`.
+3. A stretch's `end_wall` is always `start_wall + secs·1000`, so intervals never overlap or run backwards even when the clock was changed mid-stretch.
+
+**Countdown (25 / 50 min):** total = `active_s` + stretch, capped at `planned_s`. When the cap is reached the session becomes `done` with the end at the moment the target was reached (`run_wall + remaining`), never later: unattended time after the target is not logged. **Stopwatch:** no cap; if on recovery it ran more than 3 h since `last_seen_wall` (no one looked), it becomes `uncertain`: the sheet asks "Still working? Keep 3 h 10 min / Set the real time", the choice is logged in `session_corrections`.
+
+**Recovery** runs whenever the app opens or the alarm fires (`Timer.recover`, idempotent): finishes countdowns past their target, marks the uncertain cases, refreshes `last_seen_wall`. Duplicate stop / finish is a no-op (only open sessions change).
+
+**Alarm:** `AlarmManager.setAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, run_elapsed + remaining)` (no exact-alarm permission). Re-armed on resume and app start. The receiver (exported=false) calls recover and posts "Focus done: <card> · 25 min". Lost at reboot; the next app start recovers. No foreground service, no boot receiver.
+
+**Notification:** channel "Focus timer"; `POST_NOTIFICATIONS` requested on Android 13+ the first time a session starts; refusing it changes nothing in the logs.
+
+**Moves:** moving or archiving a card whose session is open into a `blocked` or `done` column asks "Stop and log 12 min?" — Stop and move / Move and keep running / Cancel. Moving to another column keeps the session.
+
+**Break:** after `done`, the sheet offers "Break 5 min" — a plain countdown kept in prefs, never written to `work_sessions`.
+
+**Corrections:** the card sheet lists the card's sessions; editing one writes `session_corrections(old_active_s, new_active_s, reason)` and updates `active_s`. Statistics use intervals for when work happened and add the correction difference at the session's end time.
+
+**UI:** sheet button "Start focus" → 25 / 50 / Stopwatch. While open: a timer chip in the header (mm:ss, tap = open that card), Pause/Resume, Stop. The JS clock only displays; truth comes from Java each second while visible.
+
+**Core tests** (`Timer`, sentences): same-boot stretch ignores a wall-clock jump forward or back; a reboot falls back to wall time; a wall clock earlier than the start marks uncertain; a countdown past its target logs exactly the target; pause/resume sums stretches; a stretch across midnight keeps its full length and splits correctly when clipped to days; duplicate stop changes nothing; a stopwatch unseen for over 3 h is uncertain; a stopwatch seen recently is not; recover is idempotent.
 
 ## 6. Data model
 
@@ -75,3 +100,4 @@ Orchestrator: the main session (Opus 5.5) — design, review of each diff and CI
 
 - alpha1: board with four columns, add card, priority styling, pinch density. Nothing tested on a real phone.
 - alpha2 (phase 2): card sheet (edit, previous/next column, up/down, Move to…, archive, disabled Start focus), horizontal swipe, grip rank drag, long-press drag across columns with placeholder and edge scroll, 4 s Undo, column editor (rename, role, WIP limit, order, add), advisory WIP count. Writes are single transactions with a `card_events` row; Undo restores a snapshot of the board (one level, cleared by adding a card). Column edits write no `card_events` row (that table is per card). Gesture core `gesture.js` has 45 node checks, Java core 38 checks. Not tested on a real phone: thresholds (30 %, 56 px, 400 ms, 10 px slop, 1.5 ratio) are guesses; whether the WebView lets a horizontal swipe on a card win against column scroll-snap (cards use `touch-action: pan-y`); text selection on long-press (suppressed with `user-select:none`).
+- Review of alpha2 (Opus): writes are single transactions, Undo restores an exact snapshot, role rules tested. Known limits: Undo lives in memory (lost if Android kills the app within its 4 s); changing a column's role does not backfill started/done of cards already in it; a card moved back to a backlog column keeps its started time (phase 5 counts WIP from the card's current column role, not from `started`); on cards horizontal movement belongs to the card swipe, so the board pans only from headers and gutters — try on the phone.
