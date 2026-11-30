@@ -66,4 +66,5 @@ def main():
         print("%d %d" % (sum(xs) // len(xs), sum(ys) // len(ys)))
 
 
-main()
+if __name__ == "__main__":
+    main()
