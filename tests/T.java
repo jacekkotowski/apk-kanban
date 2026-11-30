@@ -247,12 +247,6 @@ public final class T {
         eq("the root of a deep step is the top card", 1L, Family.root(deep, 5));
         eq("the root of a top card is itself", 1L, Family.root(deep, 1));
 
-        eq("a card can never be its own parent", true, Family.wouldCycle(deep, 2, 2));
-        eq("a card can never become the child of its own step", true, Family.wouldCycle(deep, 1, 4));
-        eq("a card can never become the child of its own child", true, Family.wouldCycle(deep, 1, 2));
-        eq("a card may move under an unrelated card", false, Family.wouldCycle(tree(1, null, false, 2, null, false), 1, 2));
-        eq("a step may move under its uncle", false, Family.wouldCycle(deep, 4, 3));
-        eq("a damaged loop in the data is reported, not followed forever", true, Family.wouldCycle(tree(1, 2L, false, 2, 1L, false, 3, null, false), 3, 1));
         eq("a damaged loop does not hang the progress", 0, Family.progress(tree(1, 2L, false, 2, 1L, false), 1)[1]);
 
         eq("the last step finishing offers its parent", 1L, Family.parentToFinish(tree(1, null, false, 2, 1L, true, 3, 1L, true), 3));

@@ -225,6 +225,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. On the full board (the icon at the top), swipe a card sideways to move it, or hold and drag it. The card's buttons do the same: Previous and Next column, Up, Down, Move to&hellip;</p>
   <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
+  <p class="where" id="hVer"></p>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
   <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
@@ -908,7 +909,7 @@ $('mnClose').onclick=closeMain;
 $('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
 $('mnX').onclick=function(){$('menusheet').hidden=true;openX()};
 $('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
-$('mnHelp').onclick=function(){$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
+$('mnHelp').onclick=function(){$('hVer').textContent='Little Kanban '+(A.version?A.version():'');$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
 function closeHelp(){$('hsheet').hidden=true;$('scrim').hidden=true}
 $('hClose').onclick=closeHelp;
 

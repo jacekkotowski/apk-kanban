@@ -7,6 +7,7 @@
 # smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
+# smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -104,14 +105,14 @@ adb shell input tap $VIEWPOS; sleep 2
 adb exec-out screencap -p > smoke_next_step.png
 if [ -z "$(find_text '[^"]*Next step: Write draft[^"]*')" ]; then echo "The parent in Doing does not show its next step (Write draft)"; FAIL=1; fi
 
-# Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Median cycle time) is on the screen.
+# Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Typical time to finish) is on the screen.
 MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))" # the menu icon, last in the header
 adb shell input tap $MENUPOS; sleep 2
 SB=$(find_text 'Statistics')
 if [ -n "$SB" ]; then adb shell input tap $SB; sleep 3; else echo "The menu has no Statistics entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
 adb exec-out screencap -p > smoke_stats.png
 if [ -z "$(find_text '[^"]*Focus time[^"]*')" ]; then echo "The statistics screen does not show Focus time"; FAIL=1; fi
-if [ -z "$(find_once '[^"]*Median cycle time[^"]*')" ]; then echo "Note: Median cycle time was not found in the accessibility tree (look at smoke_stats.png)"; fi
+if [ -z "$(find_once '[^"]*Typical time to finish[^"]*')" ]; then echo "Note: Typical time to finish was not found in the accessibility tree (look at smoke_stats.png)"; fi
 # the sheet is taller than the screen, so its Close at the foot may be out of view: tap the dimmed area above it (the top Close is used when it is found)
 CS=$(find_once 'Close statistics'); if [ -n "$CS" ]; then adb shell input tap $CS; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 
@@ -127,7 +128,44 @@ if [ -n "$GO" ]; then
   else echo "No 10 min choice after Start on the parent"; FAIL=1; fi
 else echo "The parent has no Start for its next step"; FAIL=1; fi
 adb exec-out screencap -p > smoke_end.png
+
+# The phone's font size: the text zoom is the pinch density times the font scale (smoke_font.png, 1.5 times; look at it: the text is larger and nothing is cut off).
+adb shell settings put system font_scale 1.5; sleep 4
+adb exec-out screencap -p > smoke_font.png
+adb shell settings put system font_scale 1.0; sleep 3
+
+# Menu, How it works: one short screen (smoke_help.png), closed again.
+adb shell input tap $MENUPOS; sleep 2
+HB=$(find_text 'How it works')
+if [ -n "$HB" ]; then
+  adb shell input tap $HB; sleep 3
+  adb exec-out screencap -p > smoke_help.png
+  if [ -z "$(find_once '[^"]*Nothing leaves the phone[^"]*')" ]; then echo "Note: the How it works text was not found in the accessibility tree (look at smoke_help.png)"; fi
+  CH2=$(find_once 'Close How it works'); if [ -n "$CH2" ]; then adb shell input tap $CH2; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+else echo "The menu has no How it works entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
+
+# Dark theme: the Doing screen and Statistics (smoke_dark_doing.png, smoke_dark_stats.png). The page background must be the dark one and the family stripe the dark colour.
+adb shell cmd uimode night yes; sleep 5
+adb exec-out screencap -p > smoke_dark_doing.png
+D=$(python3 tests/dark.py smoke_dark_doing.png dark)
+if [ "${D:-0}" -lt 25 ]; then echo "The Doing screen is not dark after switching the phone to night mode (dark background share: ${D:-0} %)"; FAIL=1; fi
+N=$(python3 tests/stripe.py smoke_dark_doing.png)
+if [ "${N:-0}" -lt 400 ]; then echo "The dark Doing screen does not show the family stripe and badge (family-colour pixels: ${N:-0})"; FAIL=1; fi
+adb shell input tap $MENUPOS; sleep 2
+SB2=$(find_text 'Statistics')
+if [ -n "$SB2" ]; then adb shell input tap $SB2; sleep 3; else echo "The menu has no Statistics entry in the dark theme"; FAIL=1; fi
+adb exec-out screencap -p > smoke_dark_stats.png
+D2=$(python3 tests/dark.py smoke_dark_stats.png dark)
+if [ "${D2:-0}" -lt 25 ]; then echo "The statistics screen is not dark in night mode (dark background share: ${D2:-0} %)"; FAIL=1; fi
+CS2=$(find_once 'Close statistics'); if [ -n "$CS2" ]; then adb shell input tap $CS2; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+adb shell cmd uimode night no; sleep 4
+adb exec-out screencap -p > smoke_light_again.png
+L=$(python3 tests/dark.py smoke_light_again.png light)
+if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after leaving night mode (light background share: ${L:-0} %)"; FAIL=1; fi
+
 adb logcat -d > logcat.txt
+# the page's own errors: the WebView writes console messages to logcat as CONSOLE; an uncaught error or an error message there is a fault
+if grep "CONSOLE" logcat.txt | grep -qi "uncaught\|error"; then echo "The page wrote an error to the console (see logcat.txt)"; grep "CONSOLE" logcat.txt | grep -i "uncaught\|error" | head -5; FAIL=1; fi
 if grep -q "kanban.*\(stats\|adviser\|timerState\) failed" logcat.txt; then echo "A bridge call failed (see logcat.txt)"; FAIL=1; fi
 # only a crash of this app counts (uiautomator itself sometimes dies on the emulator)
 if grep -A1 "FATAL EXCEPTION" logcat.txt | grep -q "Process: pl.littlekanban"; then echo "The app crashed"; FAIL=1; fi

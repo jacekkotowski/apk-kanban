@@ -125,19 +125,6 @@ final class Family {
         return cur;
     }
 
-    /** True when making newParent the parent of card would make the card its own ancestor (or leave a loop). A card is never its own parent. */
-    static boolean wouldCycle(List<Node> nodes, long card, long newParent) {
-        if (card == newParent) return true;
-        Set<Long> seen = new HashSet<>();
-        Long cur = newParent;
-        while (cur != null) {
-            if (cur == card || !seen.add(cur)) return true;
-            Node n = get(nodes, cur);
-            cur = n == null ? null : n.parent;
-        }
-        return false;
-    }
-
     /**
      * After a card was finished: the nearest parent above it whose leaves are now all finished and which is not finished itself, else -1.
      * That is the card the app may offer to finish too.
