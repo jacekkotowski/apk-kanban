@@ -81,6 +81,15 @@ final class Family {
         }
     }
 
+    /**
+     * The first leaf below a card that is not finished, in the order of the list (the list is in card order, so the order the steps were made in), or -1.
+     * A parent shows it as "Next step" and starts it; a step that was split again is passed over for its own first open leaf.
+     */
+    static long firstOpenLeaf(List<Node> nodes, long id) {
+        for (long l : leaves(nodes, id)) { Node n = get(nodes, l); if (n != null && !n.done) return l; }
+        return -1;
+    }
+
     /** {finished leaves, all leaves} below a card. All leaves = 0 means it is not a parent. */
     static int[] progress(List<Node> nodes, long id) {
         List<Long> ls = leaves(nodes, id);
