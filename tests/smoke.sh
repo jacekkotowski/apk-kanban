@@ -20,7 +20,8 @@ FAIL=0
 for c in "Backlog" "Do Now"; do
   if [ -z "$(find_text "$c")" ]; then echo "Missing column: $c"; FAIL=1; fi
 done
-P=$(find_text "Add a card( to Backlog)?")
+SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+P=$(find_text "Add a card( to Backlog)?"); [ -n "$P" ] || P="$((W * 30 / 100)) $((H * 93 / 100))" # the field of the first column, bottom left
 if [ -n "$P" ]; then
   adb shell input tap $P; sleep 1
   adb shell input text "Smoke%stest%scard"; adb shell input keyevent 66; sleep 2
