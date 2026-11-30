@@ -596,6 +596,22 @@ final class T5 {
         q.corrections.add(new Stats.Corr(2, 720, 900));
         eq("a correction shows in the sessions file as its difference", true, Export.sessionsCsv(q).contains("stopped,180\r\n"));
 
+        eq("a title that starts with = gets a leading apostrophe", "'=1+1", Export.safe("=1+1"));
+        eq("a title that starts with + gets a leading apostrophe", "'+49 123", Export.safe("+49 123"));
+        eq("a title that starts with - gets a leading apostrophe", "'-2+3", Export.safe("-2+3"));
+        eq("a title that starts with @ gets a leading apostrophe", "'@SUM(A1)", Export.safe("@SUM(A1)"));
+        eq("an ordinary title is not changed", "Write draft", Export.safe("Write draft"));
+        eq("an equals sign inside a title is not changed", "Plan A = B", Export.safe("Plan A = B"));
+        eq("an empty text is not changed", "", Export.safe(""));
+        Stats.Input fz = fx();
+        card(fz, 99, null, null, at(3, 9, 0), false, 2, 9, "=HYPERLINK(\"http://x\",\"click\")");
+        cr(fz, 99, at(3, 9, 0), 2);
+        sess(fz, 99, 99, "countdown", 600, "stopped", 300, at(3, 10, 0), at(3, 10, 5));
+        fz.corrections.add(new Stats.Corr(99, 300, 180));
+        eq("a formula title is written with its apostrophe in the sessions file and the quotes are doubled", true, Export.sessionsCsv(fz).contains(",\"'=HYPERLINK(\"\"http://x\"\",\"\"click\"\")\",countdown,"));
+        eq("a formula title is written with its apostrophe in the events file", true, Export.eventsCsv(fz).contains(",\"'=HYPERLINK("));
+        eq("a negative number is not a text cell and stays as it is", true, Export.sessionsCsv(fz).contains(",stopped,-120\r\n"));
+
         Stats.Result week = Stats.compute(in, Stats.WEEK);
         String md = Export.markdown(in, week, "My board", "0.2.0-alpha6");
         eq("the Markdown starts with the board name", true, md.startsWith("# My board\n"));

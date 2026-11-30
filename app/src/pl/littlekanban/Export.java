@@ -37,6 +37,16 @@ final class Export {
         return "\"" + s.replace("\"", "\"\"") + "\"";
     }
 
+    /**
+     * A text cell that a spreadsheet could take for a formula (it starts with = + - @, a tab or a carriage return) gets a leading
+     * apostrophe, so opening the file never runs anything. Only text columns go through this, never numbers (a correction of -120 s stays -120).
+     */
+    static String safe(String s) {
+        if (s == null || s.isEmpty()) return s;
+        char c = s.charAt(0);
+        return (c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r') ? "'" + s : s;
+    }
+
     private static void line(StringBuilder b, String... cells) {
         for (int i = 0; i < cells.length; i++) { if (i > 0) b.append(','); b.append(cell(cells[i])); }
         b.append("\r\n");
@@ -58,7 +68,7 @@ final class Export {
         StringBuilder b = new StringBuilder();
         line(b, "session_id", "card_id", "card", "mode", "planned_s", "started", "ended", "active_s", "status", "correction_s");
         for (Stats.Sess s : in.sessions)
-            line(b, "" + s.id, "" + s.card, t.get(s.card), s.mode, s.plannedS > 0 ? "" + s.plannedS : "", iso(s.startedWall, in.tz), iso(s.endedWall, in.tz), "" + s.activeS, s.status, "" + (corr.containsKey(s.id) ? corr.get(s.id) : 0L));
+            line(b, "" + s.id, "" + s.card, safe(t.get(s.card)), safe(s.mode), s.plannedS > 0 ? "" + s.plannedS : "", iso(s.startedWall, in.tz), iso(s.endedWall, in.tz), "" + s.activeS, safe(s.status), "" + (corr.containsKey(s.id) ? corr.get(s.id) : 0L));
         return b.toString();
     }
 
@@ -70,7 +80,7 @@ final class Export {
         line(b, "interval_id", "session_id", "card_id", "card", "start", "end", "secs");
         for (Stats.Iv v : in.intervals) {
             Long card = cardOf.get(v.session);
-            line(b, "" + v.id, "" + v.session, n(card), card == null ? "" : t.get(card), iso(v.start, in.tz), iso(v.end, in.tz), "" + (v.end - v.start) / 1000);
+            line(b, "" + v.id, "" + v.session, n(card), card == null ? "" : safe(t.get(card)), iso(v.start, in.tz), iso(v.end, in.tz), "" + (v.end - v.start) / 1000);
         }
         return b.toString();
     }
@@ -81,7 +91,7 @@ final class Export {
         StringBuilder b = new StringBuilder();
         line(b, "event_id", "card_id", "card", "at", "type", "from_column", "to_column", "from_rank", "to_rank", "info");
         for (Stats.Ev e : in.events)
-            line(b, "" + e.id, "" + e.card, t.get(e.card), iso(e.at, in.tz), e.type, e.from == null ? "" : cn.get(e.from), e.to == null ? "" : cn.get(e.to), n(e.fromRank), n(e.toRank), e.info);
+            line(b, "" + e.id, "" + e.card, safe(t.get(e.card)), iso(e.at, in.tz), safe(e.type), e.from == null ? "" : safe(cn.get(e.from)), e.to == null ? "" : safe(cn.get(e.to)), n(e.fromRank), n(e.toRank), safe(e.info));
         return b.toString();
     }
 
