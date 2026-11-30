@@ -21,6 +21,7 @@ public final class T {
         flow();
         timer();
         calm();
+        family();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -195,5 +196,63 @@ public final class T {
         eq("the start of today is local midnight", 0, new java.util.GregorianCalendar(w) {{ setTimeInMillis(ds); }}.get(java.util.Calendar.HOUR_OF_DAY));
         long fall = 1792929600000L; // 25 October 2026, the day Warsaw sets its clocks back
         eq("the day the clocks go back is 25 hours long", 25L * 3_600_000L, Calm.dayEnd(fall, w) - Calm.dayStart(fall, w));
+    }
+
+    static java.util.List<Family.Node> tree(Object... spec) { // triples: id, parent (null = none), done
+        java.util.List<Family.Node> out = new java.util.ArrayList<>();
+        for (int i = 0; i < spec.length; i += 3)
+            out.add(new Family.Node(((Number) spec[i]).longValue(), spec[i + 1] == null ? null : Long.valueOf(((Number) spec[i + 1]).longValue()), (Boolean) spec[i + 2]));
+        return out;
+    }
+
+    static void family() {
+        eq("the palette has eight light colours", 8, Family.LIGHT.length);
+        eq("the palette has eight dark colours", 8, Family.DARK.length);
+        eq("the palette has eight names", 8, Family.NAMES.length);
+        eq("no two light colours are the same", 8, new java.util.HashSet<>(Arrays.asList(Family.LIGHT)).size());
+        eq("no two dark colours are the same", 8, new java.util.HashSet<>(Arrays.asList(Family.DARK)).size());
+        eq("the first family gets the first colour", 0, Family.nextColour(new int[]{}));
+        eq("the second family gets the second colour", 1, Family.nextColour(new int[]{0}));
+        eq("colours are handed out in creation order", 3, Family.nextColour(new int[]{0, 1, 2}));
+        eq("the eighth family gets the eighth colour", 7, Family.nextColour(new int[]{0, 1, 2, 3, 4, 5, 6}));
+        eq("the ninth family starts the palette again", 0, Family.nextColour(new int[]{0, 1, 2, 3, 4, 5, 6, 7}));
+        eq("a colour that is free is used before one that is taken twice", 2, Family.nextColour(new int[]{0, 1, 0, 1, 3, 4, 5, 6, 7}));
+        eq("a damaged colour number is ignored", 0, Family.nextColour(new int[]{99, -1}));
+        eq("a family is shown by the capital of its name", "P", Family.initial("plan the trip"));
+        eq("a family name that starts with a quote still has an initial", "T", Family.initial("\"tidy\" the desk"));
+        eq("a family name with only symbols has a question mark", "?", Family.initial("..."));
+        eq("an empty family name has a question mark", "?", Family.initial(null));
+        eq("a Polish capital is kept", "Ł", Family.initial("łazienka"));
+
+        java.util.List<Family.Node> t = tree(1, null, false, 2, 1L, true, 3, 1L, false, 4, 1L, false);
+        eq("a parent shows the finished steps and all steps", Arrays.asList(1, 3), Arrays.asList(Family.progress(t, 1)[0], Family.progress(t, 1)[1]));
+        eq("a card with no steps has no progress", 0, Family.progress(t, 2)[1]);
+        eq("a card with no steps is a leaf", true, Family.isLeaf(t, 2));
+        eq("a card with steps is not a leaf", false, Family.isLeaf(t, 1));
+        eq("a parent is not one of its own leaves", L(2, 3, 4), Family.leaves(t, 1));
+        java.util.List<Family.Node> deep = tree(1, null, false, 2, 1L, false, 3, 1L, true, 4, 2L, true, 5, 2L, false);
+        eq("progress counts the leaves below a split step, not the step", Arrays.asList(2, 3), Arrays.asList(Family.progress(deep, 1)[0], Family.progress(deep, 1)[1]));
+        eq("a split step shows its own progress", Arrays.asList(1, 2), Arrays.asList(Family.progress(deep, 2)[0], Family.progress(deep, 2)[1]));
+        eq("a finished split step is still not counted as an action", L(4, 5, 3), Family.leaves(deep, 1));
+        eq("descendants include every depth", L(2, 3, 4, 5), Family.descendants(deep, 1));
+        eq("the root of a deep step is the top card", 1L, Family.root(deep, 5));
+        eq("the root of a top card is itself", 1L, Family.root(deep, 1));
+
+        eq("a card can never be its own parent", true, Family.wouldCycle(deep, 2, 2));
+        eq("a card can never become the child of its own step", true, Family.wouldCycle(deep, 1, 4));
+        eq("a card can never become the child of its own child", true, Family.wouldCycle(deep, 1, 2));
+        eq("a card may move under an unrelated card", false, Family.wouldCycle(tree(1, null, false, 2, null, false), 1, 2));
+        eq("a step may move under its uncle", false, Family.wouldCycle(deep, 4, 3));
+        eq("a damaged loop in the data is reported, not followed forever", true, Family.wouldCycle(tree(1, 2L, false, 2, 1L, false, 3, null, false), 3, 1));
+        eq("a damaged loop does not hang the progress", 0, Family.progress(tree(1, 2L, false, 2, 1L, false), 1)[1]);
+
+        eq("the last step finishing offers its parent", 1L, Family.parentToFinish(tree(1, null, false, 2, 1L, true, 3, 1L, true), 3));
+        eq("a step that is not the last one offers nothing", -1L, Family.parentToFinish(tree(1, null, false, 2, 1L, true, 3, 1L, false), 2));
+        eq("a parent that is already finished is not offered again", -1L, Family.parentToFinish(tree(1, null, true, 2, 1L, true, 3, 1L, true), 3));
+        eq("a card that is not finished offers nothing", -1L, Family.parentToFinish(tree(1, null, false, 2, 1L, false), 2));
+        eq("a card with no parent offers nothing", -1L, Family.parentToFinish(tree(1, null, true), 1));
+        eq("the last leaf of a split step offers the split step first", 2L, Family.parentToFinish(tree(1, null, false, 2, 1L, false, 3, 1L, false, 4, 2L, true, 5, 2L, true), 5));
+        eq("when the split step is finished the last leaf offers the top card", 1L, Family.parentToFinish(tree(1, null, false, 2, 1L, true, 3, 1L, true, 4, 2L, true), 3));
+        eq("a split step with an open leaf blocks the top card", -1L, Family.parentToFinish(tree(1, null, false, 2, 1L, false, 3, 1L, true, 4, 2L, false), 3));
     }
 }
