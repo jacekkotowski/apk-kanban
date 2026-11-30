@@ -120,5 +120,19 @@ g = G.create(CARD);
 eq('the target column of a swipe left is the one before', 0, g.target(-5));
 eq('the target column of a swipe right is the next one', 2, g.target(5));
 
+var D = G.Dens;
+eq('at 70 percent the board is compact', 's', D.mode(70));
+eq('at 90 percent the board is still compact', 's', D.mode(90));
+eq('at 100 percent the board is in between', 'm', D.mode(100));
+eq('at 120 percent the board is in between', 'm', D.mode(120));
+eq('at 130 percent the board is large', 'l', D.mode(130));
+eq('at 170 percent the board is large', 'l', D.mode(170));
+eq('a large card shows the first line of its note', 'Call Anna', D.sub('Call Anna\nabout the offer', 1800));
+eq('a large card skips empty lines at the top of its note', 'Call Anna', D.sub('\n  \n Call Anna ', 0));
+eq('a large card without a note shows its focus total', '25 min focused', D.sub('', 1500));
+eq('a focus total over an hour shows hours and minutes', '1 h 5 min focused', D.sub(null, 3900));
+eq('a large card with neither note nor focus shows nothing', '', D.sub('', 0));
+eq('under a minute of focus shows nothing', '', D.sub(undefined, 50));
+
 console.log(runs + ' gesture checks, ' + fails + ' failed');
 process.exit(fails === 0 ? 0 : 1);

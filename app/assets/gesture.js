@@ -114,7 +114,20 @@
     return self;
   }
 
-  var api = {create: create, CFG: CFG};
+  // Card density on the board (the pinch size in percent): 90 or less shows only the family stripe and the title, 130 or more also
+  // a second line: the first line of the note, or else the card's focus total. Pure, so it is tested here.
+  var Dens = {
+    mode: function (pct) { return pct <= 90 ? 's' : (pct >= 130 ? 'l' : 'm'); },
+    sub: function (note, focusS) {
+      var lines = String(note || '').split(/\r?\n/);
+      for (var i = 0; i < lines.length; i++) { var t = lines[i].trim(); if (t) return t; }
+      var m = Math.floor((focusS || 0) / 60);
+      if (m < 1) return '';
+      return (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min') + ' focused';
+    }
+  };
+
+  var api = {create: create, CFG: CFG, Dens: Dens};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Gesture = api;
 })(typeof window !== 'undefined' ? window : this);

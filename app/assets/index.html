@@ -153,6 +153,20 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .anote .row{flex-wrap:wrap;margin-bottom:4px}
 .anote .sb{flex:1 1 110px;padding:0 6px}
 #xMsg{min-height:20px;margin:8px 0 0}
+/* density of the board (the pinch size): compact shows the stripe and the title only, large adds a second line */
+.card .sub{display:none;color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dens-s .card .rank,.dens-s .card .pg,.dens-s .card .wt,.dens-s .card .fb{display:none}
+.dens-s .card.fam{padding-left:10px}
+.dens-s .card{min-height:48px;padding-top:9px;padding-bottom:9px}
+.dens-l .card .sub{display:block}
+/* the focus is always visible; the live region is for screen readers only */
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sheet:focus-visible,#dlg:focus-visible{outline:none}
+#swbar.off{transform:translateY(300%);visibility:hidden}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.help p{margin:0 0 8px;font-size:15px}
+.help b{font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head><body>
 <header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
@@ -202,7 +216,15 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
   <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
   <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
+  <div class="row"><button class="sb big left" id="mnHelp" aria-label="How it works">How it works</button></div>
   <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
+</div>
+<div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
+  <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
+  <p><b>Doing</b> is home: up to three cards, the first one large. Tap <b>Start</b>, name a first small step if you like, pick a time. Stopping early still counts as work.</p>
+  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. On the full board (the icon at the top), swipe a card sideways to move it, or hold and drag it. The card's buttons do the same: Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
+  <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
   <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
@@ -227,7 +249,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div id="wnote" role="status" aria-live="polite" hidden></div>
 <div id="dscrim" hidden></div>
 <div id="dlg" role="alertdialog" aria-modal="true" aria-label="Question" hidden></div>
-<div id="swbar" role="status" aria-live="polite" hidden><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
+<div id="live" aria-live="polite" aria-atomic="true" role="status"></div>
+<div id="swbar" class="off" role="status" aria-live="polite" aria-atomic="true"><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
 <script src="gesture.js"></script>
 <script>
 var A=window.Android||{};
@@ -244,6 +267,11 @@ function find(id){
   return null;
 }
 var V='doing',pick=null,openSomeday={};
+// Density of the board (the pinch size): 'dens-s' shows only the stripe and the title, 'dens-l' also a second line. Java calls setDensity when the fingers are up.
+var DENS=A.density?A.density():100;
+function applyDens(){var m=Gesture.Dens.mode(DENS),c=document.documentElement.classList;c.toggle('dens-s',m==='s');c.toggle('dens-l',m==='l')}
+function setDensity(p){keepPlace();DENS=p;applyDens();backToPlace()}
+applyDens();
 function colRole(r){for(var i=0;i<B.columns.length;i++)if(B.columns[i].role===r)return B.columns[i];return null}
 var ICON_BOARD='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="4" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="10.5" y="4" width="5" height="12" rx="1.5" fill="currentColor"/><rect x="18" y="4" width="5" height="15" rx="1.5" fill="currentColor"/></svg>';
 var ICON_DOING='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="13" cy="13" r="3.6" fill="currentColor"/></svg>';
@@ -288,6 +316,13 @@ function famBadge(card,k){
   b.onkeydown=function(e){if(e.key==='Enter'){e.stopPropagation();showFamily(f.id)}};
   return b;
 }
+function cardLabel(k,colName,rank){
+  var f=famOf(k),s=(rank?'#'+rank+', ':'')+k.title+', in '+colName;
+  if(k.prog)s+=', '+k.prog[0]+' of '+k.prog[1]+' steps finished';
+  if(f&&f.name)s+=', family '+f.name;
+  if(k.waiting)s+=', waiting: '+k.waiting;
+  return s;
+}
 function progPill(k){
   if(!k.prog)return null;
   var p=el('span','pg',k.prog[0]+'/'+k.prog[1]);p.setAttribute('aria-label',k.prog[0]+' of '+k.prog[1]+' steps finished');
@@ -322,7 +357,7 @@ function showFamily(fid){
 function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
 function doingCard(k,i){
   var d=el('div','dcard'+(i===0?' d1':''));
-  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.prog?'. '+k.prog[0]+' of '+k.prog[1]+' steps finished':'')+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
+  var m=el('button','dmain');m.setAttribute('aria-label',cardLabel(k,'Doing',i+1)+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
   var fb=famBadge(d,k);if(fb)d.appendChild(fb);
   m.appendChild(el('span','rk','#'+(i+1)));
   var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
@@ -335,7 +370,7 @@ function doingCard(k,i){
     d.appendChild(t);
     var r=el('div','row'),rs=o.status==='paused';
     var p=el('button','sb golow',rs?'Resume':'Pause');p.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
-    p.onclick=function(){if(rs)A.resumeTimer();else A.pauseTimer();tick();render()};
+    p.onclick=function(){if(rs)A.resumeTimer();else A.pauseTimer();say(rs?'Focus resumed':'Focus paused');tick();render()};
     var s=el('button','sb golow','Stop');s.setAttribute('aria-label','Stop focus and log the time');
     s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
     r.appendChild(p);r.appendChild(s);d.appendChild(r);
@@ -437,14 +472,16 @@ function renderBoard(){
     function draw(k,i){
       var lv=level(i,c.role==='active'),d=el('div','card'+(lv?' p'+lv:''));
       d.setAttribute('role','button');d.tabIndex=0;d.dataset.id=k.id;d.dataset.ci=ci;
+      d.setAttribute('aria-label',cardLabel(k,c.name,lv)+'. Open the card');
       var fb=famBadge(d,k);if(fb)d.appendChild(fb);
       var tx=el('div','tx');
       if(lv)tx.appendChild(el('span','rank','#'+lv));
       var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
       if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
+      var sub=Gesture.Dens.sub(k.note,k.focusS);if(sub)tx.appendChild(el('span','sub',sub)); // shown only at large density (CSS)
       d.appendChild(tx);
-      var g=el('div','grip','⋮⋮');g.setAttribute('aria-label','Drag handle: drag up or down to change priority');d.appendChild(g);
-      d.onkeydown=function(e){if(e.key==='Enter')openSheet(k.id)};
+      var g=el('div','grip','⋮⋮');g.setAttribute('aria-hidden','true');d.appendChild(g); // a touch handle: the card's buttons (Up, Down, Move to…) do the same
+      d.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openSheet(k.id)}};
       d.onclick=function(){if(now()-lastTouchEnd>700)openSheet(k.id)};
       list.appendChild(d);
     }
@@ -469,7 +506,7 @@ function renderBoard(){
 
 // ---- Undo bar: four seconds after every change (pattern of Stash Reader's swBar) ----
 var barTimer=0;
-function swBar(text,undo){$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';$('swbar').hidden=!text}
+function swBar(text,undo){var b=$('swbar');$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';b.classList.toggle('off',!text);b.inert=!text}
 function hideBar(){clearTimeout(barTimer);swBar('',false)}
 function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
 $('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel()};
@@ -502,7 +539,7 @@ function apply(c,r){
   if(!d)return;
   var id=c.id;
   if(d.type==='scroll'){finish(c)}
-  else if(d.type==='tap'){finish(c);lastTouchEnd=now();openSheet(id)}
+  else if(d.type==='tap'){finish(c);lastTouchEnd=now();try{c.card.focus({preventScroll:true})}catch(x){}openSheet(id)} // focus the card first, so closing the sheet returns here
   else if(d.type==='spring'||d.type==='cancel'){reset(c);finish(c)}
   else if(d.type==='move'){
     var to=B.columns[c.ci+d.dir];finish(c);
@@ -681,6 +718,7 @@ $('scrim').onclick=function(){
   else if(!$('msheet').hidden)closeMenu();
   else if(!$('stsheet').hidden)closeStats();
   else if(!$('xsheet').hidden)closeX();
+  else if(!$('hsheet').hidden)closeHelp();
   else if(!$('menusheet').hidden)closeMain();
 };
 
@@ -705,10 +743,12 @@ function showNote(q,sub,buttons){
     var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);
     x.onclick=function(){hideNote();if(b.fn)b.fn()};r.appendChild(x);
   });
-  n.appendChild(r);n.hidden=false;
+  n.appendChild(r);n.hidden=false;say(q+(sub?'. '+sub:''));
   clearTimeout(wTimer);wTimer=setTimeout(hideNote,20000);
 }
 function hideNote(){clearTimeout(wTimer);$('wnote').hidden=true}
+// A hidden element that is shown does not always make a screen reader speak, so notes and timer changes are also written to #live.
+function say(t){var l=$('live');l.textContent='';if(t)setTimeout(function(){l.textContent=t},80)}
 function afterMove(){
   if(pendWait!==null){var w=pendWait;pendWait=null;pendFin=null;showWaitNote(w);return}
   if(pendFin!==null){var d=pendFin;pendFin=null;var p=A.parentToFinish?A.parentToFinish(''+d):'0';if(p&&p!=='0')showFinishNote(p)}
@@ -868,6 +908,9 @@ $('mnClose').onclick=closeMain;
 $('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
 $('mnX').onclick=function(){$('menusheet').hidden=true;openX()};
 $('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
+$('mnHelp').onclick=function(){$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
+function closeHelp(){$('hsheet').hidden=true;$('scrim').hidden=true}
+$('hClose').onclick=closeHelp;
 
 // ---- statistics: every number comes from Stats.java; this part only shows them. No scores, no streaks, no comparisons. ----
 var PERIODS=[['Today',0],['Week',1],['Month',2],['All',3]],per=1,moreOpen=false;
@@ -881,7 +924,8 @@ function dur(ms){
   return Math.floor(h/24)+' d'+(h%24?' '+(h%24)+' h':'');
 }
 function ftime(s){return s<=0?'0 min':hm(s)}
-function nOf(n,ms){return ms>=0?dur(ms)+' (n = '+n+')':'n = '+n} // with fewer than 3 cards only n is shown
+function nOf(n,ms){return ms>=0?dur(ms)+' (n = '+n+')':'n = '+n} // for the "More numbers" fold: with fewer than 3 cards only n is shown
+function typical(c){return c.median>=0?dur(c.median):'after 3 finished'} // the first row and the table: no n; a median needs 3 cards
 function tile(k,v,wide){var t=el('div','tile'+(wide?' wide':''));t.appendChild(el('div','k',k));t.appendChild(el('div','v',v));return t}
 function openStats(){$('scrim').hidden=false;$('stsheet').hidden=false;paintStats()}
 function closeStats(){$('stsheet').hidden=true;$('scrim').hidden=true}
@@ -901,19 +945,19 @@ function paintStats(){
   tiles.appendChild(tile('Finished',''+r.finished));
   tiles.appendChild(tile('Doing now',''+r.wip));
   tiles.appendChild(tile('Waiting now',''+r.waiting));
-  tiles.appendChild(tile('Median cycle time',nOf(r.cycle.n,r.cycle.median),true));
+  tiles.appendChild(tile('Typical time to finish',typical(r.cycle),true));
   box.appendChild(tiles);
   if(r.fams&&r.fams.length){
     box.appendChild(el('h3',null,'By family'));
     var wrap=el('div','tabwrap'),tb=el('table','ftab'),hd=el('tr');
-    ['Family','Focus','Finished / all','Median cycle','Waiting'].forEach(function(h){var th=el('th',null,h);th.setAttribute('scope','col');hd.appendChild(th)});
+    ['Family','Focus','Finished / all','Typical time','Waiting'].forEach(function(h){var th=el('th',null,h);th.setAttribute('scope','col');hd.appendChild(th)});
     tb.appendChild(hd);
     r.fams.forEach(function(f){
       var tr=el('tr');
       tr.appendChild(el('td','fn',f.name||'?'));
       tr.appendChild(el('td',null,ftime(f.focusS)));
       tr.appendChild(el('td',null,f.finished+'/'+f.total));
-      tr.appendChild(el('td',null,f.cycleMedian>=0?dur(f.cycleMedian):(f.cycleN?'n = '+f.cycleN:'–')));
+      tr.appendChild(el('td',null,f.cycleMedian>=0?dur(f.cycleMedian):'–'));
       tr.appendChild(el('td',null,f.waitMs>0?dur(f.waitMs):'–'));
       tb.appendChild(tr);
     });
@@ -943,16 +987,16 @@ function paintStats(){
   if(moreOpen){
     var dl=el('div',null);
     var item=function(k,v){var x=el('div','mi');x.appendChild(el('span','mk',k));x.appendChild(el('span','mv',v));dl.appendChild(x)};
-    item('Lead time, created to finished (median)',nOf(r.lead.n,r.lead.median));
+    item('Lead time, created to finished (typical)',nOf(r.lead.n,r.lead.median));
     item('Oldest card in progress',r.age.oldest>=0?dur(r.age.oldest):'nothing in progress');
     item('Age of cards in progress (median)',r.age.median>=0?dur(r.age.median)+' (n = '+r.age.n+')':'n = '+r.age.n);
     item('85th percentile of cycle time',r.cycle.p85>=0?dur(r.cycle.p85)+' (n = '+r.cycle.n+')':'n = '+r.cycle.n);
     item('Focus ÷ elapsed time (rough proxy)',r.flow>=0?(Math.round(r.flow*1000)/10)+' %':'not enough to say');
     item('Focus sessions: full · shorter · stopwatch',r.sessions.full+' · '+r.sessions.shorter+' · '+r.sessions.stopwatch);
     box.appendChild(dl);
-    box.appendChild(el('p','where','Focus ÷ elapsed time is the measured focus of the cards finished in the period divided by the time they took from start to finish. Full: a countdown that reached its target. Shorter: a countdown that ended earlier.'));
+    box.appendChild(el('p','where','Focus ÷ elapsed time: the focus of the cards finished in the period divided by the time they took. Full: a countdown that reached its target. Shorter: it ended earlier. In the table, Finished / all is the family\'s progress now; the other columns are for the period.'));
   }
-  box.appendChild(el('p','where','A column counts as Doing, Waiting or Finished by the role it has now; earlier roles are not stored. Doing now counts the cards in Doing and Waiting. In the family table Finished / all is the family\'s progress now; the other columns are for the period. Only steps are counted, never the card they belong to.'));
+  box.appendChild(el('p','where','Columns count by the role they have today. Doing now includes Waiting. Only steps are counted, not the card they belong to.'));
 }
 
 // ---- backup and export: Android's own file dialogs; the outcome is picked up by pollFile() ----
@@ -987,6 +1031,7 @@ function askRestore(r){
 }
 
 // ---- the adviser: one quiet note under the Doing cards, "Not now" keeps it away until the card's state changes ----
+var lastSaid='';
 function adviserNote(act){
   if(!$('wnote').hidden||pendWait!==null||pendFin!==null)return null; // another quiet note is on the screen: one at a time
   var n={};try{n=JSON.parse(A.adviser?A.adviser():'{}')}catch(e){}
@@ -1017,6 +1062,7 @@ function adviserNote(act){
     x.onclick=function(){b.fn()};row.appendChild(x);
   });
   box.appendChild(row);
+  var sig='adv:'+n.key+':'+n.sig;if(sig!==lastSaid){lastSaid=sig;say(q+(t?'. '+t:''))}
   return box;
 }
 
@@ -1180,7 +1226,7 @@ $('sF10').onclick=function(){startFocus('countdown',10)};
 $('sF25').onclick=function(){startFocus('countdown',25)};
 $('sF50').onclick=function(){startFocus('countdown',50)};
 $('sFSw').onclick=function(){startFocus('stopwatch',0)};
-$('sPause').onclick=function(){if(TS.open&&TS.open.status==='paused')A.resumeTimer();else A.pauseTimer();tick();paintSessions()};
+$('sPause').onclick=function(){var was=TS.open&&TS.open.status==='paused';if(was)A.resumeTimer();else A.pauseTimer();say(was?'Focus resumed':'Focus paused');tick();paintSessions()};
 $('sStop').onclick=function(){
   A.stopTimer();tick();paintSessions();
   var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused');
@@ -1207,6 +1253,60 @@ function backToPlace(){
     a.box.scrollTop+=a.el.getBoundingClientRect().top-a.box.getBoundingClientRect().top-a.off;
   })});
 }
+// ---- sheets and questions: focus goes into one when it opens, stays inside it (Tab wraps, the page behind is inert) and returns to what opened it ----
+var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','stsheet','xsheet','dlg'];
+var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',stsheet:'stClose',xsheet:'xClose'};
+var openers=[]; // one entry per open sheet, the last is the one on top: {id, el, key}
+function opKey(e){
+  if(!e||e===document.body)return null;
+  if(e.dataset&&e.dataset.id)return '[data-id="'+e.dataset.id+'"]';
+  if(e.id)return '#'+e.id;
+  var dc=e.closest&&e.closest('.dcard');
+  if(dc){var all=document.querySelectorAll('#doing .dcard');for(var i=0;i<all.length;i++)if(all[i]===dc)return 'dcard:'+i}
+  return null;
+}
+function backTo(o){
+  var e=o.el;
+  if(!e||!e.isConnected||e.closest('[inert]')){e=null;try{if(o.key&&o.key.indexOf('dcard:')===0){var dc=document.querySelectorAll('#doing .dcard')[+o.key.slice(6)];e=dc&&dc.querySelector('.dmain')}else if(o.key)e=document.querySelector(o.key)}catch(x){}}
+  if(!e||e.closest('[inert]'))e=$('view');
+  try{e.focus({preventScroll:true})}catch(x){}
+}
+function topSheet(){return openers.length?openers[openers.length-1].id:null}
+function updateInert(){
+  var top=topSheet();
+  Array.prototype.forEach.call(document.querySelectorAll('header,#doing,#board,#wnote,.sheet,#dlg'),function(x){x.inert=!!top&&x.id!==top});
+}
+function sheetChanged(id){
+  var e=$(id),open=!e.hidden,ix=-1;
+  for(var i=openers.length-1;i>=0;i--)if(openers[i].id===id){ix=i;break}
+  if(open&&ix<0){
+    var a=document.activeElement;openers.push({id:id,el:a,key:opKey(a)});updateInert();
+    e.setAttribute('tabindex','-1');try{e.focus({preventScroll:true})}catch(x){}
+  }else if(!open&&ix>=0){
+    var o=openers.splice(ix,1)[0];updateInert();backTo(o);
+  }
+}
+if(window.MutationObserver){
+  var mo=new MutationObserver(function(list){list.forEach(function(r){sheetChanged(r.target.id)})});
+  SHEETS.forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:['hidden']})});
+}
+function focusables(box){
+  return Array.prototype.filter.call(box.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])'),function(x){
+    return !x.disabled&&!x.hidden&&x.getClientRects().length>0&&!x.closest('[hidden]');
+  });
+}
+document.addEventListener('keydown',function(e){
+  var top=topSheet();if(!top)return;
+  var box=$(top);
+  if(e.key==='Escape'&&CLOSER[top]){e.preventDefault();$(CLOSER[top]).click();return}
+  if(e.key!=='Tab')return;
+  var fs=focusables(box);
+  if(!fs.length){e.preventDefault();box.focus();return}
+  var first=fs[0],last=fs[fs.length-1],a=document.activeElement;
+  if(!box.contains(a)||a===box){e.preventDefault();(e.shiftKey?last:first).focus()}
+  else if(e.shiftKey&&a===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&a===last){e.preventDefault();first.focus()}
+});
 render();
 tick();
 </script>

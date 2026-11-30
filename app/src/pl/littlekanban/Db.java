@@ -102,6 +102,10 @@ final class Db extends SQLiteOpenHelper {
         }
         long wall = System.currentTimeMillis();
         List<Family.Node> nodes = nodes(db);
+        java.util.Map<Long, Long> focus = new java.util.HashMap<>(); // seconds of focus per card (sessions the user has not settled are left out), for the large density
+        try (Cursor c = db.rawQuery("SELECT s.card_id, SUM(i.end_wall - i.start_wall) / 1000 FROM work_intervals i JOIN work_sessions s ON s.id=i.session_id WHERE s.status<>'uncertain' GROUP BY s.card_id", null)) {
+            while (c.moveToNext()) focus.put(c.getLong(0), c.getLong(1));
+        }
         JSONArray cols = new JSONArray();
         try (Cursor c = db.rawQuery("SELECT id, name, role, wip_limit FROM columns WHERE board_id=? AND archived=0 ORDER BY ord", new String[]{"" + board})) {
             while (c.moveToNext()) {
@@ -113,6 +117,8 @@ final class Db extends SQLiteOpenHelper {
                         JSONObject card = new JSONObject().put("id", k.getLong(0)).put("title", k.getString(1)).put("note", k.getString(2));
                         if (!k.isNull(3)) card.put("parent", k.getLong(3));
                         if (!k.isNull(4)) card.put("family", k.getLong(4));
+                        Long fs = focus.get(k.getLong(0));
+                        if (fs != null && fs > 0) card.put("focusS", fs);
                         if (!k.isNull(5)) card.put("next", k.getString(5)); // absent = never asked, empty = skipped
                         if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
                         if ("blocked".equals(col.getString("role")) && !k.isNull(7) && !k.getString(7).isEmpty()) card.put("waiting", k.getString(7)); // what the card waits on
