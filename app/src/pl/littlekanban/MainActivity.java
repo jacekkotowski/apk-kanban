@@ -15,7 +15,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-alpha3";
+    static final String VERSION = "0.2.0-alpha4";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -133,8 +133,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean shiftCard(String cardId, int delta) {
             try { return db.shiftCard(Long.parseLong(cardId), delta); } catch (Exception e) { return false; }
         }
-        @JavascriptInterface public boolean editCard(String cardId, String title, String note) {
-            try { return db.editCard(Long.parseLong(cardId), title, note); } catch (Exception e) { return false; }
+        /** next: the first step; null leaves it as it is, empty records "skipped". */
+        @JavascriptInterface public boolean editCard(String cardId, String title, String note, String next) {
+            try { return db.editCard(Long.parseLong(cardId), title, note, next); } catch (Exception e) { return false; }
         }
         @JavascriptInterface public boolean archiveCard(String cardId) {
             try { return db.archiveCard(Long.parseLong(cardId)); } catch (Exception e) { return false; }

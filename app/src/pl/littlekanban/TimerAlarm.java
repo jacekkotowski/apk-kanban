@@ -10,7 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * The alarm of a focus countdown and its "Focus done" notification (PLAN.md section 5). An inexact alarm that may run in
+ * The alarm of a focus countdown and its "Focus finished" notification (PLAN.md section 5). An inexact alarm that may run in
  * idle (setAndAllowWhileIdle): no exact-alarm permission, no foreground service, no boot receiver. The alarm is lost at a
  * reboot; the next app start settles the session from the clocks (Timer), so nothing depends on the alarm for the log.
  */
@@ -57,7 +57,7 @@ public class TimerAlarm extends BroadcastReceiver {
             Intent open = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent pi = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(c.getApplicationInfo().icon)
-                    .setContentTitle("Focus done").setContentText(d.title + " · " + d.activeS / 60 + " min")
+                    .setContentTitle("Focus finished").setContentText(d.title + " · " + d.activeS / 60 + " min")
                     .setContentIntent(pi).setAutoCancel(true).build();
             nm.notify(1, n); // without the notification permission Android drops it; the log is unaffected
         } catch (Exception e) { /* a missing notification never changes the log */ }

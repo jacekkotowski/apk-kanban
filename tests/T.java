@@ -20,6 +20,7 @@ public final class T {
         ranks();
         flow();
         timer();
+        calm();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -168,5 +169,31 @@ public final class T {
         eq("the part of a stretch before midnight is clipped to the first day", 10 * MIN, Timer.clipMs(ns, ne, midnight - 86_400_000L, midnight));
         eq("the part of a stretch after midnight is clipped to the second day", 20 * MIN, Timer.clipMs(ns, ne, midnight, midnight + 86_400_000L));
         eq("an interval outside the period adds nothing", 0L, Timer.clipMs(ns, ne, midnight + 86_400_000L, midnight + 2 * 86_400_000L));
+    }
+
+    static void calm() {
+        eq("the old default Backlog becomes Later", "Later", Calm.renamed("Backlog"));
+        eq("the old default Do Now becomes Doing", "Doing", Calm.renamed("Do Now"));
+        eq("the old default Blocked becomes Waiting", "Waiting", Calm.renamed("Blocked"));
+        eq("the old default Done becomes Finished", "Finished", Calm.renamed("Done"));
+        eq("a name the user changed is never renamed", null, Calm.renamed("Done by Friday"));
+        eq("a name that differs by one letter is never renamed", null, Calm.renamed("done"));
+        eq("a name with a space added is never renamed", null, Calm.renamed("Done "));
+        eq("a new default name is not renamed again", null, Calm.renamed("Finished"));
+        eq("an empty name is not renamed", null, Calm.renamed(null));
+        long now = 100L * 86_400_000L;
+        eq("a Later card untouched for 30 days is someday", true, Calm.someday("backlog", now - 30L * 86_400_000L, now));
+        eq("a Later card untouched for 29 days is not someday", false, Calm.someday("backlog", now - 29L * 86_400_000L, now));
+        eq("a card in Doing is never someday", false, Calm.someday("active", now - 90L * 86_400_000L, now));
+        eq("a card with no known event is never someday", false, Calm.someday("backlog", 0, now));
+        java.util.TimeZone w = java.util.TimeZone.getTimeZone("Europe/Warsaw");
+        long noon = 1_790_000_000_000L; // a fixed moment
+        long ds = Calm.dayStart(noon, w), de = Calm.dayEnd(noon, w);
+        eq("today starts at or before now", true, ds <= noon);
+        eq("today ends after now", true, de > noon);
+        eq("an ordinary day is 24 hours long", 86_400_000L, de - ds);
+        eq("the start of today is local midnight", 0, new java.util.GregorianCalendar(w) {{ setTimeInMillis(ds); }}.get(java.util.Calendar.HOUR_OF_DAY));
+        long fall = 1792929600000L; // 25 October 2026, the day Warsaw sets its clocks back
+        eq("the day the clocks go back is 25 hours long", 25L * 3_600_000L, Calm.dayEnd(fall, w) - Calm.dayStart(fall, w));
     }
 }

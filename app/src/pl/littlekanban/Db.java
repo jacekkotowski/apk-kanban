@@ -17,7 +17,7 @@ import java.util.List;
  * Every change of a card writes a row to card_events, so statistics can be computed from history later.
  */
 final class Db extends SQLiteOpenHelper {
-    static final int VERSION = 2;
+    static final int VERSION = 3;
     private static Db one;
     private final Context ctx;
 
@@ -37,7 +37,7 @@ final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE families(id INTEGER PRIMARY KEY, name TEXT, colour INTEGER NOT NULL, created INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE cards(id INTEGER PRIMARY KEY, board_id INTEGER NOT NULL REFERENCES boards(id), column_id INTEGER NOT NULL REFERENCES columns(id), rank INTEGER NOT NULL,"
                 + " parent_id INTEGER REFERENCES cards(id), family_id INTEGER REFERENCES families(id), title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',"
-                + " created INTEGER NOT NULL, started INTEGER, done INTEGER, archived INTEGER NOT NULL DEFAULT 0)");
+                + " created INTEGER NOT NULL, started INTEGER, done INTEGER, archived INTEGER NOT NULL DEFAULT 0, next_step TEXT)"); // next_step is the v3 column: NULL = never asked, empty = skipped
         db.execSQL("CREATE INDEX cards_col ON cards(column_id, rank)");
         db.execSQL("CREATE TABLE card_events(id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id), at INTEGER NOT NULL, type TEXT NOT NULL,"
                 + " from_col INTEGER, to_col INTEGER, from_rank INTEGER, to_rank INTEGER, info TEXT)");
@@ -55,7 +55,7 @@ final class Db extends SQLiteOpenHelper {
         ContentValues b = new ContentValues();
         b.put("name", "My board"); b.put("created", now);
         long board = db.insert("boards", null, b);
-        String[][] cols = {{"Backlog", "backlog"}, {"Do Now", "active"}, {"Blocked", "blocked"}, {"Done", "done"}};
+        String[][] cols = {{"Later", "backlog"}, {"Doing", "active"}, {"Waiting", "blocked"}, {"Finished", "done"}};
         for (int i = 0; i < cols.length; i++) {
             ContentValues c = new ContentValues();
             c.put("board_id", board); c.put("name", cols[i][0]); c.put("role", cols[i][1]); c.put("ord", i);
@@ -78,6 +78,16 @@ final class Db extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE work_sessions ADD COLUMN last_seen_wall INTEGER");
             db.execSQL(WORK_INTERVALS);
         }
+        if (from < 3) {
+            // v3: the calm "Doing" design (PLAN.md section 5b): a first step on each card, and the four old default column names get their new words.
+            // A column is renamed only when its name is exactly an old default; a name the user changed is never touched (Calm.renamed).
+            db.execSQL("ALTER TABLE cards ADD COLUMN next_step TEXT");
+            java.util.Map<Long, String> rename = new java.util.HashMap<>();
+            try (Cursor c = db.rawQuery("SELECT id, name FROM columns", null)) {
+                while (c.moveToNext()) { String n = Calm.renamed(c.getString(1)); if (n != null) rename.put(c.getLong(0), n); }
+            }
+            for (java.util.Map.Entry<Long, String> e : rename.entrySet()) db.execSQL("UPDATE columns SET name=? WHERE id=?", new Object[]{e.getValue(), e.getKey()});
+        }
     }
 
     /** The first board with its columns and their cards in order, as JSON for the page. */
@@ -90,17 +100,20 @@ final class Db extends SQLiteOpenHelper {
             board = c.getLong(0);
             out.put("id", board).put("name", c.getString(1));
         }
+        long wall = System.currentTimeMillis();
         JSONArray cols = new JSONArray();
         try (Cursor c = db.rawQuery("SELECT id, name, role, wip_limit FROM columns WHERE board_id=? AND archived=0 ORDER BY ord", new String[]{"" + board})) {
             while (c.moveToNext()) {
                 JSONObject col = new JSONObject().put("id", c.getLong(0)).put("name", c.getString(1)).put("role", c.getString(2));
                 if (!c.isNull(3)) col.put("wip", c.getInt(3));
                 JSONArray cards = new JSONArray();
-                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
+                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id, next_step, COALESCE((SELECT MAX(at) FROM card_events WHERE card_id=cards.id), created) FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
                     while (k.moveToNext()) {
                         JSONObject card = new JSONObject().put("id", k.getLong(0)).put("title", k.getString(1)).put("note", k.getString(2));
                         if (!k.isNull(3)) card.put("parent", k.getLong(3));
                         if (!k.isNull(4)) card.put("family", k.getLong(4));
+                        if (!k.isNull(5)) card.put("next", k.getString(5)); // absent = never asked, empty = skipped
+                        if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
                         cards.put(card);
                     }
                 }
@@ -108,7 +121,23 @@ final class Db extends SQLiteOpenHelper {
                 cols.put(col);
             }
         }
+        out.put("today", todayJson(db, wall));
         return out.put("columns", cols).toString();
+    }
+
+    /** "Today" in the phone's time zone: cards finished since local midnight, and focus seconds of work intervals clipped to today. Uncertain sessions are not counted until the user settles them. */
+    private static JSONObject todayJson(SQLiteDatabase db, long wall) throws Exception {
+        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        long from = Calm.dayStart(wall, tz), to = Calm.dayEnd(wall, tz), secs = 0;
+        int finished = 0;
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM cards WHERE done>=? AND done<?", new String[]{"" + from, "" + to})) {
+            if (c.moveToFirst()) finished = c.getInt(0);
+        }
+        try (Cursor c = db.rawQuery("SELECT i.start_wall, i.end_wall FROM work_intervals i JOIN work_sessions s ON s.id=i.session_id"
+                + " WHERE s.status<>'uncertain' AND i.end_wall>? AND i.start_wall<?", new String[]{"" + from, "" + to})) {
+            while (c.moveToNext()) secs += Timer.clipMs(c.getLong(0), c.getLong(1), from, to) / 1000;
+        }
+        return new JSONObject().put("finished", finished).put("focusSecs", secs);
     }
 
     /** A new card at the top of a column; returns its id, or 0 when the title is empty. */
@@ -212,19 +241,22 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
-    synchronized boolean editCard(final long cardId, String title, String note) {
+    /** next: the first step, trimmed and cut to 200; null leaves it as it is, empty records that it was skipped. */
+    synchronized boolean editCard(final long cardId, String title, String note, String next) {
         final String t = Flow.clean(title, 200);
         if (t == null) return false;
         final String n = note == null ? "" : note.trim();
+        final String x = next == null ? null : (next.trim().length() > 200 ? next.trim().substring(0, 200) : next.trim());
         return mutate((db, now) -> {
-            String ot, on;
-            try (Cursor c = db.rawQuery("SELECT title, note FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+            String ot, on, ox;
+            try (Cursor c = db.rawQuery("SELECT title, note, next_step FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
                 if (!c.moveToFirst()) return false;
-                ot = c.getString(0); on = c.getString(1);
+                ot = c.getString(0); on = c.getString(1); ox = c.isNull(2) ? null : c.getString(2);
             }
-            if (ot.equals(t) && on.equals(n)) return false;
+            if (ot.equals(t) && on.equals(n) && (x == null || x.equals(ox))) return false;
             ContentValues v = new ContentValues();
             v.put("title", t); v.put("note", n);
+            if (x != null) v.put("next_step", x);
             db.update("cards", v, "id=?", new String[]{"" + cardId});
             event(db, cardId, now, "edit", null, null, null, null);
             return true;
@@ -360,6 +392,7 @@ final class Db extends SQLiteOpenHelper {
                 v.put("title", o.getString("title")); v.put("note", o.getString("note")); v.put("archived", o.getInt("arch"));
                 if (o.isNull("started")) v.putNull("started"); else v.put("started", o.getLong("started"));
                 if (o.isNull("done")) v.putNull("done"); else v.put("done", o.getLong("done"));
+                if (o.isNull("next")) v.putNull("next_step"); else v.put("next_step", o.getString("next"));
                 db.update("cards", v, "id=?", new String[]{"" + id});
                 event(db, id, now, "undo", c2 == null ? null : Long.valueOf(c2.getLong("col")), o.getLong("col"),
                         c2 == null ? null : Integer.valueOf(c2.getInt("rank")), o.getInt("rank"));
@@ -383,11 +416,12 @@ final class Db extends SQLiteOpenHelper {
                 cols.put(j);
             }
         }
-        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived FROM cards ORDER BY id", null)) {
+        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived, next_step FROM cards ORDER BY id", null)) {
             while (c.moveToNext()) {
                 JSONObject j = new JSONObject().put("id", c.getLong(0)).put("col", c.getLong(1)).put("rank", c.getInt(2)).put("title", c.getString(3)).put("note", c.getString(4)).put("arch", c.getInt(7));
                 j.put("started", c.isNull(5) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(5)));
                 j.put("done", c.isNull(6) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(6)));
+                j.put("next", c.isNull(8) ? JSONObject.NULL : (Object) c.getString(8));
                 cards.put(j);
             }
         }
