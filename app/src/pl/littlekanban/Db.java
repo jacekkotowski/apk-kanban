@@ -117,7 +117,11 @@ final class Db extends SQLiteOpenHelper {
                         if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
                         if ("blocked".equals(col.getString("role")) && !k.isNull(7) && !k.getString(7).isEmpty()) card.put("waiting", k.getString(7)); // what the card waits on
                         int[] pr = Family.progress(nodes, k.getLong(0));
-                        if (pr[1] > 0) card.put("prog", new JSONArray().put(pr[0]).put(pr[1])); // a parent: finished leaves, all leaves
+                        if (pr[1] > 0) { // a parent: finished leaves, all leaves, and its first step that is not finished (the action it shows as "Next step")
+                            card.put("prog", new JSONArray().put(pr[0]).put(pr[1]));
+                            long nl = Family.firstOpenLeaf(nodes, k.getLong(0));
+                            if (nl > 0) card.put("nextLeaf", new JSONObject().put("id", nl).put("title", cardTitle(db, nl)));
+                        }
                         cards.put(card);
                     }
                 }
@@ -142,7 +146,7 @@ final class Db extends SQLiteOpenHelper {
     /** Every card that is not archived as the rules of splitting see it: its parent, and whether it sits in a column with the role done. */
     private static List<Family.Node> nodes(SQLiteDatabase db) {
         List<Family.Node> out = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT k.id, k.parent_id, o.role FROM cards k JOIN columns o ON o.id=k.column_id WHERE k.archived=0", null)) {
+        try (Cursor c = db.rawQuery("SELECT k.id, k.parent_id, o.role FROM cards k JOIN columns o ON o.id=k.column_id WHERE k.archived=0 ORDER BY k.id", null)) {
             while (c.moveToNext()) out.add(new Family.Node(c.getLong(0), c.isNull(1) ? null : Long.valueOf(c.getLong(1)), "done".equals(c.getString(2))));
         }
         return out;
@@ -778,6 +782,173 @@ final class Db extends SQLiteOpenHelper {
                     .put("started", c.getLong(3)).put("active", c.getLong(4)).put("status", c.getString(5)).put("corrected", c.getInt(6) > 0));
         }
         return a.toString();
+    }
+
+    // ---- Phase 5: statistics, the adviser, backup and exports. The rules are in Stats, Adviser, Backup and Export; this part reads rows and writes them back. ----
+
+    /** Every table the statistics need, as plain rows, with "now" and the phone's time zone. */
+    private static Stats.Input input(SQLiteDatabase db) {
+        Stats.Input in = new Stats.Input(System.currentTimeMillis(), java.util.TimeZone.getDefault());
+        try (Cursor c = db.rawQuery("SELECT id, name, role, ord, wip_limit, archived FROM columns ORDER BY id", null)) {
+            while (c.moveToNext()) in.cols.add(new Stats.Col(c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.isNull(4) ? 0 : c.getInt(4), c.getInt(5) != 0));
+        }
+        try (Cursor c = db.rawQuery("SELECT id, name FROM families ORDER BY id", null)) {
+            while (c.moveToNext()) in.fams.add(new Stats.Fam(c.getLong(0), c.isNull(1) ? "" : c.getString(1)));
+        }
+        try (Cursor c = db.rawQuery("SELECT id, parent_id, family_id, created, archived, column_id, rank, title, note, next_step FROM cards ORDER BY id", null)) {
+            while (c.moveToNext()) in.cards.add(new Stats.Card(c.getLong(0), longOrNull(c, 1), longOrNull(c, 2), c.getLong(3), c.getInt(4) != 0, c.getLong(5), c.getInt(6), c.getString(7), c.getString(8), c.isNull(9) ? null : c.getString(9)));
+        }
+        try (Cursor c = db.rawQuery("SELECT id, card_id, at, type, from_col, to_col, from_rank, to_rank, info FROM card_events ORDER BY id", null)) {
+            while (c.moveToNext()) in.events.add(new Stats.Ev(c.getLong(0), c.getLong(1), c.getLong(2), c.getString(3), longOrNull(c, 4), longOrNull(c, 5),
+                    c.isNull(6) ? null : Integer.valueOf(c.getInt(6)), c.isNull(7) ? null : Integer.valueOf(c.getInt(7)), c.isNull(8) ? null : c.getString(8)));
+        }
+        try (Cursor c = db.rawQuery("SELECT id, card_id, mode, planned_s, status, active_s, started_wall, COALESCE(ended_wall, 0) FROM work_sessions ORDER BY id", null)) {
+            while (c.moveToNext()) in.sessions.add(new Stats.Sess(c.getLong(0), c.getLong(1), c.getString(2), c.getLong(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7)));
+        }
+        try (Cursor c = db.rawQuery("SELECT id, session_id, start_wall, end_wall FROM work_intervals ORDER BY id", null)) {
+            while (c.moveToNext()) in.intervals.add(new Stats.Iv(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3)));
+        }
+        try (Cursor c = db.rawQuery("SELECT session_id, old_active_s, new_active_s FROM session_corrections ORDER BY id", null)) {
+            while (c.moveToNext()) in.corrections.add(new Stats.Corr(c.getLong(0), c.getLong(1), c.getLong(2)));
+        }
+        return in;
+    }
+
+    /** The numbers of one period (0 today, 1 week, 2 month, 3 all) for the statistics screen. -1 means "not enough to say". */
+    synchronized String statsJson(int period) throws Exception {
+        if (period < Stats.TODAY || period > Stats.ALL) period = Stats.WEEK;
+        Stats.Input in = input(getReadableDatabase());
+        Stats.Result r = Stats.compute(in, period);
+        JSONObject o = new JSONObject().put("period", period).put("from", r.from).put("to", r.to).put("focusS", r.focusS).put("finished", r.finished)
+                .put("wip", r.wip).put("waiting", r.waitingNow);
+        o.put("cycle", new JSONObject().put("n", r.cycleN).put("median", r.cycleMedianMs).put("p85", r.cycleP85Ms));
+        o.put("lead", new JSONObject().put("n", r.leadN).put("median", r.leadMedianMs));
+        o.put("age", new JSONObject().put("n", r.ageN).put("oldest", r.ageOldestMs).put("median", r.ageMedianMs));
+        o.put("flow", r.flow).put("flowN", r.flowN);
+        o.put("sessions", new JSONObject().put("full", r.sessFull).put("shorter", r.sessShorter).put("stopwatch", r.sessStopwatch));
+        if (r.daily != null) {
+            JSONArray days = new JSONArray();
+            for (int i = 0; i < r.daily.length; i++) days.put(new JSONObject().put("start", r.dayStarts[i]).put("secs", r.daily[i]));
+            o.put("days", days);
+        }
+        JSONArray fams = new JSONArray();
+        for (Stats.FamRow f : r.fams)
+            fams.put(new JSONObject().put("id", f.id).put("name", f.name).put("focusS", f.focusS).put("finished", f.finished).put("total", f.total)
+                    .put("cycleN", f.cycleN).put("cycleMedian", f.cycleMedianMs).put("waitMs", f.waitMs));
+        return o.put("fams", fams).toString();
+    }
+
+    private static final String ADV = "adv:";
+
+    /** The one quiet note for the Doing screen, or "{}". */
+    synchronized String adviserJson() throws Exception {
+        SQLiteDatabase db = getReadableDatabase();
+        java.util.Map<String, String> dismissed = new java.util.HashMap<>();
+        try (Cursor c = db.rawQuery("SELECT k, v FROM prefs WHERE k LIKE 'adv:%'", null)) {
+            while (c.moveToNext()) dismissed.put(c.getString(0), c.isNull(1) ? "" : c.getString(1));
+        }
+        Adviser.Note n = Adviser.pick(input(db), dismissed);
+        if (n == null) return "{}";
+        JSONObject o = new JSONObject().put("rule", n.rule).put("card", n.card).put("key", n.key).put("sig", n.sig);
+        if (n.card > 0) o.put("title", cardTitle(db, n.card));
+        if (n.reason != null) o.put("reason", n.reason);
+        return o.toString();
+    }
+
+    /** "Not now": the note of this key stays away while the state it was dismissed in is the same. */
+    synchronized boolean adviserDismiss(String key, String sig) {
+        if (key == null || !key.startsWith(ADV) || key.length() > 40 || sig == null || sig.length() > 40) return false;
+        SQLiteDatabase db = getWritableDatabase();
+        db.execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{key, sig});
+        return true;
+    }
+
+    /** Every table as it is, for the backup file. Nothing is left out and nothing is changed on the way. */
+    synchronized Backup.Snap backupSnap(String appVersion) throws Exception {
+        SQLiteDatabase db = getReadableDatabase();
+        Backup.Snap s = new Backup.Snap();
+        long now = System.currentTimeMillis();
+        s.schema = VERSION; s.app = appVersion; s.exportedMs = now; s.exported = Export.iso(now, java.util.TimeZone.getDefault());
+        for (String t : Backup.TABLES) {
+            try (Cursor c = db.rawQuery("SELECT * FROM " + t + " ORDER BY " + (t.equals("prefs") ? "k" : "id"), null)) {
+                Backup.Table tb = new Backup.Table(java.util.Arrays.asList(c.getColumnNames()));
+                while (c.moveToNext()) {
+                    List<Object> row = new ArrayList<>();
+                    for (int i = 0; i < c.getColumnCount(); i++) {
+                        switch (c.getType(i)) {
+                            case Cursor.FIELD_TYPE_NULL: row.add(null); break;
+                            case Cursor.FIELD_TYPE_INTEGER: row.add(Long.valueOf(c.getLong(i))); break;
+                            case Cursor.FIELD_TYPE_FLOAT: row.add(Double.valueOf(c.getDouble(i))); break;
+                            case Cursor.FIELD_TYPE_STRING: row.add(c.getString(i)); break;
+                            default: throw new Exception("Table " + t + " holds a value that is not a number or text");
+                        }
+                    }
+                    tb.rows.add(row);
+                }
+                s.tables.put(t, tb);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Replaces every table by the rows of a backup, in one transaction. The file is checked first (Backup.check); the foreign keys are
+     * checked inside the transaction before it is committed; any failure rolls everything back and the board stays as it was.
+     * Returns null when done, else the reason in plain words.
+     */
+    synchronized String restore(Backup.Snap s) {
+        String bad = Backup.check(s, VERSION);
+        if (bad != null) return bad;
+        SQLiteDatabase db = getWritableDatabase();
+        db.setForeignKeyConstraintsEnabled(false); // parents and children are inserted together; the check below is the guard
+        db.beginTransaction();
+        String why = null;
+        try {
+            for (int i = Backup.TABLES.length - 1; i >= 0; i--) db.delete(Backup.TABLES[i], null, null);
+            for (String t : Backup.TABLES) {
+                Backup.Table tb = s.tables.get(t);
+                if (tb == null) continue;
+                for (List<Object> row : tb.rows) {
+                    ContentValues v = new ContentValues();
+                    for (int i = 0; i < tb.cols.size(); i++) {
+                        Object x = row.get(i);
+                        String col = tb.cols.get(i);
+                        if (x == null) v.putNull(col);
+                        else if (x instanceof Long) v.put(col, (Long) x);
+                        else if (x instanceof Double) v.put(col, (Double) x);
+                        else v.put(col, (String) x);
+                    }
+                    db.insertOrThrow(t, null, v);
+                }
+            }
+            try (Cursor c = db.rawQuery("PRAGMA foreign_key_check", null)) {
+                if (c.moveToFirst()) throw new IllegalStateException("some rows point to rows that are not there");
+            }
+            db.setTransactionSuccessful();
+        } catch (Exception e) {
+            why = "The backup could not be restored (" + e.getMessage() + "). Nothing was changed.";
+        } finally {
+            db.endTransaction();
+            db.setForeignKeyConstraintsEnabled(true);
+        }
+        if (why == null) undoSnap = null;
+        return why;
+    }
+
+    /** The text of one export: "backup", "markdown", "csv_sessions", "csv_intervals" or "csv_events"; null for another kind. */
+    synchronized String exportText(String kind, String appVersion) throws Exception {
+        if ("backup".equals(kind)) return Backup.write(backupSnap(appVersion));
+        SQLiteDatabase db = getReadableDatabase();
+        Stats.Input in = input(db);
+        if ("markdown".equals(kind)) {
+            String board = "";
+            try (Cursor c = db.rawQuery("SELECT name FROM boards ORDER BY ord, id LIMIT 1", null)) { if (c.moveToFirst()) board = c.getString(0); }
+            return Export.markdown(in, Stats.compute(in, Stats.WEEK), board, appVersion);
+        }
+        if ("csv_sessions".equals(kind)) return Export.sessionsCsv(in);
+        if ("csv_intervals".equals(kind)) return Export.intervalsCsv(in);
+        if ("csv_events".equals(kind)) return Export.eventsCsv(in);
+        return null;
     }
 
     private static List<Long> columnIds(SQLiteDatabase db, long columnId, long except) {

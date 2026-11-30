@@ -554,6 +554,8 @@ final class T5 {
         eq("a column with an unknown role is refused", true, bad(role) != null);
         Backup.Snap noBoards = sample(); noBoards.tables.put("boards", new Backup.Table(cols("id", "name", "ord", "created")));
         eq("a backup with no board is refused", true, bad(noBoards) != null);
+        Backup.Snap noColumns = sample(); noColumns.tables.put("columns", new Backup.Table(cols("id", "board_id", "name", "role", "ord", "wip_limit", "archived")));
+        eq("a backup with a board but no columns is refused", true, bad(noColumns) != null);
         eq("the number of cards is known for the question", 2, sample().count("cards"));
     }
 

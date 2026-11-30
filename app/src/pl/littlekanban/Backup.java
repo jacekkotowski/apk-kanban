@@ -151,6 +151,7 @@ final class Backup {
             if (!e.getValue().cols.contains(e.getKey().equals("prefs") ? "k" : "id")) return "Table " + e.getKey() + " has no key column";
         }
         if (s.count("boards") < 1) return "The backup has no board";
+        if (s.count("columns") < 1) return "The backup has no columns";
         Map<String, Set<Object>> ids = new HashMap<>();
         for (String t : TABLES) {
             Table tb = s.tables.get(t);

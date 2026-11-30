@@ -2,7 +2,9 @@ package pl.littlekanban;
 
 import android.app.Activity;
 import android.content.res.Configuration;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -15,12 +17,15 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-alpha5";
+    static final String VERSION = "0.2.0-alpha6";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
     private Db db;
     private android.content.SharedPreferences prefs;
+    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42;
+    private Backup.Snap pendingRestore; // a chosen backup file that was read and checked, waiting for the user's yes
+    private String fileResult = "";     // what the page picks up (takeFileResult): the outcome of the last file dialog
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -216,6 +221,120 @@ public class MainActivity extends Activity {
             long left = prefs.getLong("breakEnd", 0) - System.currentTimeMillis();
             return left > 5 * 60_000L ? 0 : (int) Math.max(0, left / 1000);
         }
+
+        // ---- phase 5: statistics, the quiet adviser, backup and exports ----
+        /** The numbers of a period: 0 today, 1 week, 2 month, 3 all. */
+        @JavascriptInterface public String stats(String period) {
+            try { return db.statsJson(Integer.parseInt(period)); } catch (Exception e) { android.util.Log.e("kanban", "stats failed", e); return "{}"; }
+        }
+        /** The one note for the Doing screen, or "{}". */
+        @JavascriptInterface public String adviser() {
+            try { return db.adviserJson(); } catch (Exception e) { android.util.Log.e("kanban", "adviser failed", e); return "{}"; }
+        }
+        @JavascriptInterface public boolean adviserDismiss(String key, String sig) {
+            try { return db.adviserDismiss(key, sig); } catch (Exception e) { return false; }
+        }
+        /** Opens the system "save as" dialog for backup, markdown, csv_sessions, csv_intervals or csv_events. The outcome comes back by takeFileResult(). */
+        @JavascriptInterface public boolean exportFile(String kind) {
+            final String[] info = exportInfo(kind);
+            if (info == null) return false;
+            prefs.edit().putString("pendingExport", kind).apply();
+            final Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(info[0]).putExtra(Intent.EXTRA_TITLE, info[1]);
+            runOnUiThread(() -> {
+                try { startActivityForResult(i, REQ_EXPORT); } catch (Exception e) { putFileResult("{\"kind\":\"error\",\"ok\":false,\"msg\":\"This phone has no app to save files with\"}"); }
+            });
+            return true;
+        }
+        /** Opens the system "open file" dialog for a backup. The file is read and checked; the page then asks the user before anything is replaced. */
+        @JavascriptInterface public boolean restoreFile() {
+            final Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            runOnUiThread(() -> {
+                try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { putFileResult("{\"kind\":\"error\",\"ok\":false,\"msg\":\"This phone has no app to open files with\"}"); }
+            });
+            return true;
+        }
+        /** The user said yes: a copy of the current data goes to the app's files, then the board is replaced in one transaction. Returns {"ok":..,"msg":..}. */
+        @JavascriptInterface public String confirmRestore() {
+            Backup.Snap s = pendingRestore;
+            if (s == null) return restoreAnswer(false, "Choose a backup file first");
+            try {
+                String text = Backup.write(db.backupSnap(VERSION));
+                String name = "before-restore-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".json";
+                java.io.File f = new java.io.File(getFilesDir(), name);
+                try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                pruneAutoBackups();
+            } catch (Exception e) {
+                android.util.Log.e("kanban", "automatic backup failed", e);
+                return restoreAnswer(false, "A copy of the current data could not be saved first, so nothing was changed");
+            }
+            String why = db.restore(s);
+            if (why != null) return restoreAnswer(false, why);
+            pendingRestore = null;
+            TimerAlarm.sync(MainActivity.this, db);
+            return restoreAnswer(true, "Restored. The data from before is kept in the app's files");
+        }
+        /** The outcome of the last file dialog (JSON), once; then "". */
+        @JavascriptInterface public String takeFileResult() { synchronized (MainActivity.this) { String r = fileResult; fileResult = ""; return r; } }
+    }
+
+    private static String restoreAnswer(boolean ok, String msg) {
+        try { return new org.json.JSONObject().put("ok", ok).put("msg", msg).toString(); } catch (Exception e) { return "{\"ok\":false}"; }
+    }
+
+    private synchronized void putFileResult(String json) { fileResult = json; }
+
+    /** {mime type, file name} of an export, or null for a kind that does not exist. */
+    private static String[] exportInfo(String kind) {
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+        if ("backup".equals(kind)) return new String[]{"application/json", "little-kanban-backup-" + day + ".json"};
+        if ("markdown".equals(kind)) return new String[]{"text/markdown", "little-kanban-board-" + day + ".md"};
+        if ("csv_sessions".equals(kind)) return new String[]{"text/csv", "little-kanban-sessions-" + day + ".csv"};
+        if ("csv_intervals".equals(kind)) return new String[]{"text/csv", "little-kanban-intervals-" + day + ".csv"};
+        if ("csv_events".equals(kind)) return new String[]{"text/csv", "little-kanban-card-events-" + day + ".csv"};
+        return null;
+    }
+
+    /** Only the last three automatic copies made before a restore are kept. */
+    private void pruneAutoBackups() {
+        java.io.File[] fs = getFilesDir().listFiles((d, n) -> n.startsWith("before-restore-") && n.endsWith(".json"));
+        if (fs == null || fs.length <= 3) return;
+        java.util.Arrays.sort(fs, (a, b) -> a.getName().compareTo(b.getName()));
+        for (int i = 0; i < fs.length - 3; i++) fs[i].delete();
+    }
+
+    /** The system file dialogs answer here. The file work runs off the main thread; the page picks the outcome up with takeFileResult(). */
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_EXPORT && req != REQ_RESTORE) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) return; // cancelled: nothing to say
+        final Uri uri = data.getData();
+        final String kind = req == REQ_EXPORT ? prefs.getString("pendingExport", "") : "restore";
+        new Thread(() -> {
+            try {
+                if (req == REQ_EXPORT) {
+                    String text = db.exportText(kind, VERSION);
+                    if (text == null) throw new Exception("unknown export " + kind);
+                    try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+                    putFileResult(new org.json.JSONObject().put("kind", kind).put("ok", true).toString());
+                } else {
+                    java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                    try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                        byte[] b = new byte[16384]; int n; long total = 0;
+                        while ((n = in.read(b)) > 0) { total += n; if (total > 64L * 1024 * 1024) throw new Exception("This file is too big to be a backup"); buf.write(b, 0, n); }
+                    }
+                    Backup.Snap s = Backup.read(new String(buf.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+                    String bad = Backup.check(s, Db.VERSION);
+                    if (bad != null) throw new Exception(bad);
+                    pendingRestore = s;
+                    putFileResult(new org.json.JSONObject().put("kind", "restore-chosen").put("ok", true).put("cards", s.count("cards")).put("sessions", s.count("work_sessions"))
+                            .put("saved", s.exported).put("app", s.app).toString());
+                }
+            } catch (Exception e) {
+                android.util.Log.e("kanban", "file dialog failed", e);
+                try { putFileResult(new org.json.JSONObject().put("kind", req == REQ_EXPORT ? kind : "restore-chosen").put("ok", false)
+                        .put("msg", req == REQ_EXPORT ? "The file could not be saved" : (e.getMessage() == null ? "The file could not be read" : e.getMessage())).toString()); } catch (Exception x) { putFileResult(""); }
+            }
+        }).start();
     }
 
     /** From Android 13 notifications need a runtime permission; it is asked once, at the first session start. Refusing changes nothing in the log. */
