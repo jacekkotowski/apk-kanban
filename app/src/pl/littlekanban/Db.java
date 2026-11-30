@@ -5,6 +5,8 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.os.SystemClock;
+import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -15,15 +17,16 @@ import java.util.List;
  * Every change of a card writes a row to card_events, so statistics can be computed from history later.
  */
 final class Db extends SQLiteOpenHelper {
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     private static Db one;
+    private final Context ctx;
 
     static synchronized Db get(Context c) {
         if (one == null) one = new Db(c.getApplicationContext());
         return one;
     }
 
-    private Db(Context c) { super(c, "kanban.db", null, VERSION); }
+    private Db(Context c) { super(c, "kanban.db", null, VERSION); ctx = c; }
 
     @Override public void onConfigure(SQLiteDatabase db) { db.setForeignKeyConstraintsEnabled(true); }
 
@@ -41,8 +44,10 @@ final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX events_card ON card_events(card_id, at)");
         // status: active, paused, done, stopped, uncertain. At most one row may be active or paused (index below).
         db.execSQL("CREATE TABLE work_sessions(id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id), mode TEXT NOT NULL, planned_s INTEGER,"
-                + " started_wall INTEGER NOT NULL, run_since_wall INTEGER, active_s INTEGER NOT NULL DEFAULT 0, ended_wall INTEGER, status TEXT NOT NULL, note TEXT)");
+                + " started_wall INTEGER NOT NULL, run_since_wall INTEGER, active_s INTEGER NOT NULL DEFAULT 0, ended_wall INTEGER, status TEXT NOT NULL, note TEXT,"
+                + " run_wall INTEGER, run_elapsed INTEGER, boot_count INTEGER, last_seen_wall INTEGER)"); // the last four are the v2 columns (onUpgrade adds them with ALTER)
         db.execSQL("CREATE UNIQUE INDEX one_open_session ON work_sessions((1)) WHERE status IN ('active','paused')");
+        db.execSQL(WORK_INTERVALS);
         db.execSQL("CREATE TABLE session_corrections(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES work_sessions(id), at INTEGER NOT NULL,"
                 + " old_active_s INTEGER NOT NULL, new_active_s INTEGER NOT NULL, reason TEXT)");
         db.execSQL("CREATE TABLE prefs(k TEXT PRIMARY KEY, v TEXT)");
@@ -59,7 +64,21 @@ final class Db extends SQLiteOpenHelper {
         }
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { /* additive migrations go here, one block per version */ }
+    /** One row per running stretch of a session, closed on pause, stop or finish. end_wall = start_wall + secs * 1000. */
+    private static final String WORK_INTERVALS = "CREATE TABLE work_intervals(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES work_sessions(id),"
+            + " start_wall INTEGER NOT NULL, end_wall INTEGER NOT NULL, secs INTEGER NOT NULL)";
+
+    /** Additive migrations, one block per version: only ALTER TABLE ADD COLUMN and CREATE, never a rewrite of existing rows. */
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        if (from < 2) {
+            // v2: the focus timer (PLAN.md section 5). No session was ever written by v1 builds, so no data needs converting.
+            db.execSQL("ALTER TABLE work_sessions ADD COLUMN run_wall INTEGER");
+            db.execSQL("ALTER TABLE work_sessions ADD COLUMN run_elapsed INTEGER");
+            db.execSQL("ALTER TABLE work_sessions ADD COLUMN boot_count INTEGER");
+            db.execSQL("ALTER TABLE work_sessions ADD COLUMN last_seen_wall INTEGER");
+            db.execSQL(WORK_INTERVALS);
+        }
+    }
 
     /** The first board with its columns and their cards in order, as JSON for the page. */
     synchronized String boardJson() throws Exception {
@@ -373,6 +392,204 @@ final class Db extends SQLiteOpenHelper {
             }
         }
         return o.put("cols", cols).put("cards", cards);
+    }
+
+    // ---- Phase 3: focus sessions. The rules are in Timer.java; this part only stores them. Each write is one transaction
+    // and none of them touches the board's Undo snapshot (a session is not a board change). ----
+
+    /** A countdown that just reached its target, for the notification. */
+    static final class Done {
+        final long sessionId, cardId, activeS; final String title;
+        Done(long sessionId, long cardId, long activeS, String title) { this.sessionId = sessionId; this.cardId = cardId; this.activeS = activeS; this.title = title; }
+    }
+
+    private static final class Open { long id, cardId; Timer.S s; }
+
+    private interface SBody { boolean run(SQLiteDatabase db, long wall, long elapsed, long boot) throws Exception; }
+
+    private int bootCount() {
+        try { return Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.BOOT_COUNT, 0); } catch (Exception e) { return 0; }
+    }
+
+    private synchronized boolean tx(SBody body) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (!body.run(db, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount())) return false;
+            db.setTransactionSuccessful();
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally { db.endTransaction(); }
+    }
+
+    /** The one session that is active or paused, or null. The unique index allows at most one. */
+    private static Open openSession(SQLiteDatabase db) {
+        try (Cursor c = db.rawQuery("SELECT id, card_id, mode, planned_s, active_s, status, run_wall, run_elapsed, boot_count, last_seen_wall"
+                + " FROM work_sessions WHERE status IN ('active','paused') LIMIT 1", null)) {
+            if (!c.moveToFirst()) return null;
+            Open o = new Open();
+            o.id = c.getLong(0); o.cardId = c.getLong(1);
+            o.s = new Timer.S("countdown".equals(c.getString(2)), c.getLong(3), c.getLong(4), c.getString(5), c.getLong(6), c.getLong(7), c.getLong(8), c.getLong(9));
+            return o;
+        }
+    }
+
+    private static String cardTitle(SQLiteDatabase db, long cardId) {
+        try (Cursor c = db.rawQuery("SELECT title FROM cards WHERE id=?", new String[]{"" + cardId})) {
+            return c.moveToFirst() ? c.getString(0) : "";
+        }
+    }
+
+    /** Writes what Timer decided: the session row and, when a stretch was closed, its interval. */
+    private static void write(SQLiteDatabase db, long id, Timer.Outcome r) {
+        ContentValues v = new ContentValues();
+        v.put("status", r.status); v.put("active_s", r.activeS); v.put("last_seen_wall", r.lastSeen);
+        if ("active".equals(r.status)) { v.put("run_wall", r.runWall); v.put("run_elapsed", r.runElapsed); v.put("boot_count", r.boot); }
+        else { v.putNull("run_wall"); v.putNull("run_elapsed"); v.putNull("boot_count"); }
+        if (r.endWall > 0) v.put("ended_wall", r.endWall);
+        db.update("work_sessions", v, "id=?", new String[]{"" + id});
+        if (r.ivSecs > 0) {
+            ContentValues iv = new ContentValues();
+            iv.put("session_id", id); iv.put("start_wall", r.ivStart); iv.put("end_wall", r.ivStart + r.ivSecs * 1000); iv.put("secs", r.ivSecs);
+            db.insert("work_intervals", null, iv);
+        }
+    }
+
+    /** Settles the open session against the clocks now (a countdown past its target, an unknown or unwatched stretch). Idempotent. Returns the countdown that finished, if one did. */
+    synchronized Done recover() {
+        final Done[] out = {null};
+        tx((db, wall, el, boot) -> {
+            Open o = openSession(db);
+            if (o == null) return false;
+            Timer.Outcome r = Timer.settle(o.s, wall, el, boot, Timer.RECOVER, 0);
+            if (!r.changed) return false;
+            write(db, o.id, r);
+            if ("done".equals(r.status)) out[0] = new Done(o.id, o.cardId, r.activeS, cardTitle(db, o.cardId));
+            return true;
+        });
+        return out[0];
+    }
+
+    /** Starts a session on a card; returns its id, or 0 when another session is open, the card is gone or the numbers are wrong. */
+    synchronized long startSession(final long cardId, final String mode, final long plannedS) {
+        final boolean countdown = "countdown".equals(mode);
+        if (!countdown && !"stopwatch".equals(mode)) return 0;
+        if (countdown && (plannedS < 60 || plannedS > 12 * 3600)) return 0;
+        final long[] id = {0};
+        tx((db, wall, el, boot) -> {
+            if (openSession(db) != null) return false; // one at a time (the unique index says the same)
+            try (Cursor c = db.rawQuery("SELECT 1 FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+            }
+            ContentValues v = new ContentValues();
+            v.put("card_id", cardId); v.put("mode", mode); v.put("started_wall", wall); v.put("active_s", 0); v.put("status", "active");
+            if (countdown) v.put("planned_s", plannedS);
+            v.put("run_wall", wall); v.put("run_elapsed", el); v.put("boot_count", boot); v.put("last_seen_wall", wall);
+            id[0] = db.insertOrThrow("work_sessions", null, v);
+            return true;
+        });
+        return id[0];
+    }
+
+    synchronized boolean pauseSession() { return closeOpen(Timer.PAUSE); }
+
+    synchronized boolean stopSession() { return closeOpen(Timer.STOP); }
+
+    private boolean closeOpen(final int action) {
+        return tx((db, wall, el, boot) -> {
+            Open o = openSession(db);
+            if (o == null) return false;
+            long pausedEnd = 0;
+            if (action == Timer.STOP && "paused".equals(o.s.status)) {
+                try (Cursor c = db.rawQuery("SELECT COALESCE(MAX(end_wall), (SELECT started_wall FROM work_sessions WHERE id=?)) FROM work_intervals WHERE session_id=?", new String[]{"" + o.id, "" + o.id})) {
+                    if (c.moveToFirst()) pausedEnd = c.getLong(0);
+                }
+            }
+            Timer.Outcome r = Timer.settle(o.s, wall, el, boot, action, pausedEnd);
+            if (!r.changed) return false;
+            write(db, o.id, r);
+            return true;
+        });
+    }
+
+    synchronized boolean resumeSession() {
+        return tx((db, wall, el, boot) -> {
+            Open o = openSession(db);
+            if (o == null) return false;
+            Timer.Outcome r = Timer.resume(o.s, wall, el, boot);
+            if (!r.changed) return false;
+            write(db, o.id, r);
+            return true;
+        });
+    }
+
+    /** The user's own number for a finished, stopped or uncertain session. The old value is kept in session_corrections; an uncertain session becomes stopped. */
+    synchronized boolean correctSession(final long sessionId, final int minutes, String reason) {
+        final String why = Flow.clean(reason, 200);
+        if (why == null || minutes < 0 || minutes > 24 * 60) return false;
+        return tx((db, wall, el, boot) -> {
+            String status; long old;
+            try (Cursor c = db.rawQuery("SELECT status, active_s FROM work_sessions WHERE id=?", new String[]{"" + sessionId})) {
+                if (!c.moveToFirst()) return false;
+                status = c.getString(0); old = c.getLong(1);
+            }
+            boolean uncertain = "uncertain".equals(status);
+            if (!uncertain && !"done".equals(status) && !"stopped".equals(status)) return false; // an open session is stopped, not corrected
+            long now = minutes * 60L;
+            if (now == old && !uncertain) return false;
+            ContentValues cv = new ContentValues();
+            cv.put("session_id", sessionId); cv.put("at", wall); cv.put("old_active_s", old); cv.put("new_active_s", now); cv.put("reason", why);
+            db.insert("session_corrections", null, cv);
+            ContentValues v = new ContentValues();
+            v.put("active_s", now);
+            if (uncertain) v.put("status", "stopped");
+            db.update("work_sessions", v, "id=?", new String[]{"" + sessionId});
+            return true;
+        });
+    }
+
+    /** When the alarm should ring (elapsedRealtime clock), or -1 when no alarm is needed. */
+    synchronized long alarmElapsed() {
+        Open o = openSession(getReadableDatabase());
+        return o == null ? -1 : Timer.alarmElapsed(o.s, bootCount());
+    }
+
+    /** What the page needs each second: the open session with its live seconds, every uncertain session, and the latest closed one. */
+    synchronized String timerJson() throws Exception {
+        SQLiteDatabase db = getReadableDatabase();
+        JSONObject out = new JSONObject();
+        Open o = openSession(db);
+        if (o == null) out.put("open", JSONObject.NULL);
+        else {
+            long wall = System.currentTimeMillis(), el = SystemClock.elapsedRealtime();
+            out.put("open", new JSONObject().put("id", o.id).put("card", o.cardId).put("title", cardTitle(db, o.cardId))
+                    .put("countdown", o.s.countdown).put("planned", o.s.plannedS).put("status", o.s.status)
+                    .put("active", Timer.liveSecs(o.s, wall, el, bootCount())));
+        }
+        JSONArray unsure = new JSONArray();
+        try (Cursor c = db.rawQuery("SELECT s.id, s.card_id, c.title, s.active_s FROM work_sessions s JOIN cards c ON c.id=s.card_id WHERE s.status='uncertain' ORDER BY s.id", null)) {
+            while (c.moveToNext()) unsure.put(new JSONObject().put("id", c.getLong(0)).put("card", c.getLong(1)).put("title", c.getString(2)).put("active", c.getLong(3)));
+        }
+        out.put("uncertain", unsure);
+        try (Cursor c = db.rawQuery("SELECT s.id, s.card_id, c.title, s.status, s.mode, s.active_s, s.ended_wall FROM work_sessions s JOIN cards c ON c.id=s.card_id"
+                + " WHERE s.status IN ('done','stopped','uncertain') ORDER BY s.id DESC LIMIT 1", null)) {
+            if (c.moveToFirst()) out.put("last", new JSONObject().put("id", c.getLong(0)).put("card", c.getLong(1)).put("title", c.getString(2)).put("status", c.getString(3))
+                    .put("countdown", "countdown".equals(c.getString(4))).put("active", c.getLong(5)).put("ended", c.isNull(6) ? 0 : c.getLong(6)));
+        }
+        return out.toString();
+    }
+
+    /** A card's sessions, newest first, for its sheet. */
+    synchronized String sessionsJson(long cardId) throws Exception {
+        SQLiteDatabase db = getReadableDatabase();
+        JSONArray a = new JSONArray();
+        try (Cursor c = db.rawQuery("SELECT id, mode, planned_s, started_wall, active_s, status, (SELECT COUNT(*) FROM session_corrections WHERE session_id=work_sessions.id)"
+                + " FROM work_sessions WHERE card_id=? ORDER BY started_wall DESC, id DESC LIMIT 30", new String[]{"" + cardId})) {
+            while (c.moveToNext()) a.put(new JSONObject().put("id", c.getLong(0)).put("countdown", "countdown".equals(c.getString(1))).put("planned", c.getLong(2))
+                    .put("started", c.getLong(3)).put("active", c.getLong(4)).put("status", c.getString(5)).put("corrected", c.getInt(6) > 0));
+        }
+        return a.toString();
     }
 
     private static List<Long> columnIds(SQLiteDatabase db, long columnId, long except) {

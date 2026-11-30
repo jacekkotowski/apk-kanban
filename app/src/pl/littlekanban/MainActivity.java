@@ -15,7 +15,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-alpha2";
+    static final String VERSION = "0.2.0-alpha3";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -49,6 +49,13 @@ public class MainActivity extends Activity {
         setContentView(root);
         applyTheme();
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Every time the app comes forward, a session that ran while it was away is settled from the clocks and its alarm re-armed. */
+    @Override protected void onResume() {
+        super.onResume();
+        TimerAlarm.ensureChannel(this);
+        TimerAlarm.handle(this);
     }
 
     private ScaleGestureDetector pinch;
@@ -149,5 +156,42 @@ public class MainActivity extends Activity {
             try { return "" + db.addColumn(name); } catch (Exception e) { return "0"; }
         }
         @JavascriptInterface public int textZoom() { return prefs.getInt("textZoom", 100); }
+
+        // ---- focus timer: the rules are in Timer.java, the storage in Db; session writes never touch the board's Undo ----
+        /** The open session with its live seconds, the uncertain ones and the latest closed one. Also settles what must be settled. */
+        @JavascriptInterface public String timerState() {
+            try { TimerAlarm.tick(MainActivity.this); return db.timerJson(); } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public String startTimer(String cardId, String mode, int minutes) {
+            try {
+                TimerAlarm.handle(MainActivity.this); // a countdown that ended while the app was away is settled first
+                long id = db.startSession(Long.parseLong(cardId), mode, minutes * 60L);
+                if (id > 0) { TimerAlarm.sync(MainActivity.this, db); askNotificationPermissionOnce(); }
+                return "" + id;
+            } catch (Exception e) { return "0"; }
+        }
+        @JavascriptInterface public boolean pauseTimer() { boolean ok = db.pauseSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
+        @JavascriptInterface public boolean resumeTimer() { boolean ok = db.resumeSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
+        @JavascriptInterface public boolean stopTimer() { boolean ok = db.stopSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
+        @JavascriptInterface public String cardSessions(String cardId) {
+            try { return db.sessionsJson(Long.parseLong(cardId)); } catch (Exception e) { return "[]"; }
+        }
+        @JavascriptInterface public boolean correctSession(String sessionId, int minutes, String reason) {
+            try { return db.correctSession(Long.parseLong(sessionId), minutes, reason); } catch (Exception e) { return false; }
+        }
+        /** A 5 minute break is only a countdown in the preferences: it is never written to the work log. */
+        @JavascriptInterface public boolean startBreak() { prefs.edit().putLong("breakEnd", System.currentTimeMillis() + 5 * 60_000L).apply(); return true; }
+        @JavascriptInterface public int breakLeft() {
+            long left = prefs.getLong("breakEnd", 0) - System.currentTimeMillis();
+            return left > 5 * 60_000L ? 0 : (int) Math.max(0, left / 1000);
+        }
+    }
+
+    /** From Android 13 notifications need a runtime permission; it is asked once, at the first session start. Refusing changes nothing in the log. */
+    private void askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotifications", false)) return;
+        prefs.edit().putBoolean("askedNotifications", true).apply();
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7));
     }
 }
