@@ -76,6 +76,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .sb.big{min-height:60px;font-size:17px;font-weight:600}
 .sb.go{width:100%;min-height:64px;font-size:20px}
 .sb.golow{min-height:48px;padding:0 22px}
+.choices{flex-wrap:wrap}.choices .sb{flex:1 1 68px;padding:0 6px}
 .sb.someday{width:100%;margin:2px 0 8px;color:var(--muted);border-style:dashed;background:none}
 .sb.quiet{border:0;background:none;color:var(--muted);flex:none;min-width:48px;padding:0 10px}
 /* Doing screen: calm, one thing at a time, no warning colours */
@@ -113,7 +114,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus">Start</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
-  <div class="row" id="sFocusBox" hidden><button class="sb primary" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
+  <div class="row choices" id="sFocusBox" hidden><button class="sb primary" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
   <div class="row" id="sBreak" hidden><button class="sb" id="sBreakBtn" aria-label="Break 5 min">Break 5 min</button></div>
   <div class="where" id="sBreakText" hidden></div>
   <div id="sMoreBox" hidden>
@@ -196,7 +197,7 @@ function doingCard(k,i){
     s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
     r.appendChild(p);r.appendChild(s);d.appendChild(r);
   }else if(pick!==null&&String(pick)===String(k.id)){
-    var r2=el('div','row');
+    var r2=el('div','row choices');
     [['10 min','countdown',10,true],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
       var b=el('button','sb golow'+(x[3]?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch'));
       b.onclick=function(){startOn(k.id,x[1],x[2])};r2.appendChild(b);
