@@ -106,14 +106,273 @@ final class Db extends SQLiteOpenHelper {
             }
             long now = System.currentTimeMillis();
             ContentValues v = new ContentValues();
+            String role = role(db, columnId);
             v.put("board_id", board); v.put("column_id", columnId); v.put("rank", 0); v.put("title", title); v.put("created", now);
+            Long st = Flow.started(null, role, now), dn = Flow.done(null, null, role, now);
+            if (st != null) v.put("started", st);
+            if (dn != null) v.put("done", dn);
             long id = db.insert("cards", null, v);
             List<Long> order = Ranks.place(columnIds(db, columnId, id), id, 0);
             writeOrder(db, order);
             event(db, id, now, "create", null, columnId, null, 0);
             db.setTransactionSuccessful();
+            undoSnap = null; // an Undo that came before this card would be stale
             return id;
         } finally { db.endTransaction(); }
+    }
+
+    // ---- Phase 2 writes. Each one is a single transaction and keeps a snapshot of the board for Undo. ----
+
+    private interface Body { boolean run(SQLiteDatabase db, long now) throws Exception; }
+    private JSONObject undoSnap;
+
+    /** Runs a write in one transaction; when it reports a change, the state before it becomes the one Undo restores. */
+    private synchronized boolean mutate(Body body) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            JSONObject before = snapshot(db);
+            if (!body.run(db, System.currentTimeMillis())) return false;
+            db.setTransactionSuccessful();
+            undoSnap = before;
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally { db.endTransaction(); }
+    }
+
+    private static String role(SQLiteDatabase db, long columnId) {
+        try (Cursor c = db.rawQuery("SELECT role FROM columns WHERE id=? AND archived=0", new String[]{"" + columnId})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
+    }
+
+    private static Long longOrNull(Cursor c, int i) { return c.isNull(i) ? null : Long.valueOf(c.getLong(i)); }
+
+    /** Moves a card to another column (index < 0 = the top) or to another place in its own column. */
+    synchronized boolean moveCard(final long cardId, final long toCol, final int index) {
+        return mutate((db, now) -> {
+            long from; Long started, done;
+            try (Cursor c = db.rawQuery("SELECT column_id, started, done FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                from = c.getLong(0); started = longOrNull(c, 1); done = longOrNull(c, 2);
+            }
+            String toRole = role(db, toCol), fromRole = role(db, from);
+            if (toRole == null) return false;
+            int oldIndex = columnIds(db, from, 0).indexOf(cardId);
+            List<Long> dst = Ranks.place(columnIds(db, toCol, cardId), cardId, index < 0 ? 0 : index);
+            int newIndex = dst.indexOf(cardId);
+            if (from == toCol && newIndex == oldIndex) return false;
+            if (from != toCol) writeOrder(db, columnIds(db, from, cardId));
+            ContentValues v = new ContentValues();
+            v.put("column_id", toCol);
+            Long st = Flow.started(started, toRole, now), dn = Flow.done(done, fromRole, toRole, now);
+            if (st == null) v.putNull("started"); else v.put("started", st);
+            if (dn == null) v.putNull("done"); else v.put("done", dn);
+            db.update("cards", v, "id=?", new String[]{"" + cardId});
+            writeOrder(db, dst);
+            event(db, cardId, now, "move", from, toCol, oldIndex, newIndex);
+            return true;
+        });
+    }
+
+    /** Moves a card up (negative) or down (positive) inside its column by that many places. */
+    synchronized boolean shiftCard(final long cardId, final int delta) {
+        return mutate((db, now) -> {
+            long colId;
+            try (Cursor c = db.rawQuery("SELECT column_id FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                colId = c.getLong(0);
+            }
+            List<Long> ids = columnIds(db, colId, 0);
+            List<Long> moved = Ranks.shift(ids, cardId, delta);
+            if (moved.equals(ids)) return false;
+            writeOrder(db, moved);
+            event(db, cardId, now, "rank", colId, colId, ids.indexOf(cardId), moved.indexOf(cardId));
+            return true;
+        });
+    }
+
+    synchronized boolean editCard(final long cardId, String title, String note) {
+        final String t = Flow.clean(title, 200);
+        if (t == null) return false;
+        final String n = note == null ? "" : note.trim();
+        return mutate((db, now) -> {
+            String ot, on;
+            try (Cursor c = db.rawQuery("SELECT title, note FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                ot = c.getString(0); on = c.getString(1);
+            }
+            if (ot.equals(t) && on.equals(n)) return false;
+            ContentValues v = new ContentValues();
+            v.put("title", t); v.put("note", n);
+            db.update("cards", v, "id=?", new String[]{"" + cardId});
+            event(db, cardId, now, "edit", null, null, null, null);
+            return true;
+        });
+    }
+
+    /** Soft delete: the card stays in the database with archived=1 and keeps its history. */
+    synchronized boolean archiveCard(final long cardId) {
+        return mutate((db, now) -> {
+            long colId;
+            try (Cursor c = db.rawQuery("SELECT column_id FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                colId = c.getLong(0);
+            }
+            int idx = columnIds(db, colId, 0).indexOf(cardId);
+            db.execSQL("UPDATE cards SET archived=1 WHERE id=?", new Object[]{cardId});
+            writeOrder(db, columnIds(db, colId, 0));
+            event(db, cardId, now, "archive", colId, null, idx, null);
+            return true;
+        });
+    }
+
+    synchronized boolean renameColumn(final long columnId, String name) {
+        final String n = Flow.clean(name, 40);
+        if (n == null) return false;
+        return mutate((db, now) -> {
+            ContentValues v = new ContentValues();
+            v.put("name", n);
+            return db.update("columns", v, "id=? AND archived=0 AND name<>?", new String[]{"" + columnId, n}) > 0;
+        });
+    }
+
+    synchronized boolean setColumnRole(final long columnId, final String role) {
+        if (!Flow.validRole(role)) return false;
+        return mutate((db, now) -> {
+            ContentValues v = new ContentValues();
+            v.put("role", role);
+            return db.update("columns", v, "id=? AND archived=0 AND role<>?", new String[]{"" + columnId, role}) > 0;
+        });
+    }
+
+    /** limit: a positive number, or empty / 0 for no limit. Advisory only. */
+    synchronized boolean setWipLimit(final long columnId, String limit) {
+        final Integer n = Flow.wipLimit(limit);
+        return mutate((db, now) -> {
+            Integer old = null;
+            try (Cursor c = db.rawQuery("SELECT wip_limit FROM columns WHERE id=? AND archived=0", new String[]{"" + columnId})) {
+                if (!c.moveToFirst()) return false;
+                if (!c.isNull(0)) old = c.getInt(0);
+            }
+            if (n == null ? old == null : n.equals(old)) return false;
+            ContentValues v = new ContentValues();
+            if (n == null) v.putNull("wip_limit"); else v.put("wip_limit", n);
+            db.update("columns", v, "id=?", new String[]{"" + columnId});
+            return true;
+        });
+    }
+
+    /** Moves a column left (negative) or right (positive) by that many places. */
+    synchronized boolean moveColumn(final long columnId, final int delta) {
+        return mutate((db, now) -> {
+            List<Long> ids = new ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT id FROM columns WHERE board_id=(SELECT board_id FROM columns WHERE id=?) AND archived=0 ORDER BY ord", new String[]{"" + columnId})) {
+                while (c.moveToNext()) ids.add(c.getLong(0));
+            }
+            List<Long> out = Ranks.shift(ids, columnId, delta);
+            if (out.equals(ids)) return false;
+            for (int i = 0; i < out.size(); i++) db.execSQL("UPDATE columns SET ord=? WHERE id=?", new Object[]{i, out.get(i)});
+            return true;
+        });
+    }
+
+    /** A new custom column at the right end; returns its id or 0. */
+    synchronized long addColumn(String name) {
+        final String n = Flow.clean(name, 40);
+        if (n == null) return 0;
+        final long[] id = {0};
+        mutate((db, now) -> {
+            long board;
+            try (Cursor c = db.rawQuery("SELECT id FROM boards ORDER BY ord, id LIMIT 1", null)) {
+                if (!c.moveToFirst()) return false;
+                board = c.getLong(0);
+            }
+            int ord = 0;
+            try (Cursor c = db.rawQuery("SELECT COALESCE(MAX(ord), -1) + 1 FROM columns WHERE board_id=?", new String[]{"" + board})) {
+                if (c.moveToFirst()) ord = c.getInt(0);
+            }
+            ContentValues v = new ContentValues();
+            v.put("board_id", board); v.put("name", n); v.put("role", "custom"); v.put("ord", ord);
+            id[0] = db.insert("columns", null, v);
+            return id[0] > 0;
+        });
+        return id[0];
+    }
+
+    /** Puts the board back to the state before the last write. Returns false when there is nothing to undo. */
+    synchronized boolean undo() {
+        if (undoSnap == null) return false;
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            JSONObject was = undoSnap, cur = snapshot(db);
+            long now = System.currentTimeMillis();
+            JSONArray cs = was.getJSONArray("cols");
+            java.util.Set<Long> known = new java.util.HashSet<>();
+            for (int i = 0; i < cs.length(); i++) {
+                JSONObject o = cs.getJSONObject(i);
+                known.add(o.getLong("id"));
+                ContentValues v = new ContentValues();
+                v.put("name", o.getString("name")); v.put("role", o.getString("role")); v.put("ord", o.getInt("ord")); v.put("archived", o.getInt("arch"));
+                if (o.isNull("wip")) v.putNull("wip_limit"); else v.put("wip_limit", o.getInt("wip"));
+                db.update("columns", v, "id=?", new String[]{"" + o.getLong("id")});
+            }
+            JSONArray nowCols = cur.getJSONArray("cols");
+            for (int i = 0; i < nowCols.length(); i++) {
+                long id = nowCols.getJSONObject(i).getLong("id");
+                if (known.contains(id)) continue;
+                // a column made after the snapshot: removed, or hidden if cards ever pointed at it
+                db.execSQL("DELETE FROM columns WHERE id=? AND NOT EXISTS (SELECT 1 FROM cards WHERE column_id=?)", new Object[]{id, id});
+                db.execSQL("UPDATE columns SET archived=1 WHERE id=?", new Object[]{id});
+            }
+            java.util.Map<Long, JSONObject> curCards = new java.util.HashMap<>();
+            JSONArray cc = cur.getJSONArray("cards");
+            for (int i = 0; i < cc.length(); i++) curCards.put(cc.getJSONObject(i).getLong("id"), cc.getJSONObject(i));
+            JSONArray ks = was.getJSONArray("cards");
+            for (int i = 0; i < ks.length(); i++) {
+                JSONObject o = ks.getJSONObject(i);
+                long id = o.getLong("id");
+                JSONObject c2 = curCards.get(id);
+                if (c2 != null && o.toString().equals(c2.toString())) continue;
+                ContentValues v = new ContentValues();
+                v.put("column_id", o.getLong("col")); v.put("rank", o.getInt("rank"));
+                v.put("title", o.getString("title")); v.put("note", o.getString("note")); v.put("archived", o.getInt("arch"));
+                if (o.isNull("started")) v.putNull("started"); else v.put("started", o.getLong("started"));
+                if (o.isNull("done")) v.putNull("done"); else v.put("done", o.getLong("done"));
+                db.update("cards", v, "id=?", new String[]{"" + id});
+                event(db, id, now, "undo", c2 == null ? null : Long.valueOf(c2.getLong("col")), o.getLong("col"),
+                        c2 == null ? null : Integer.valueOf(c2.getInt("rank")), o.getInt("rank"));
+            }
+            db.setTransactionSuccessful();
+            undoSnap = null;
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally { db.endTransaction(); }
+    }
+
+    /** Every column and card as it is now (small: a personal board), so Undo can restore it exactly. */
+    private static JSONObject snapshot(SQLiteDatabase db) throws Exception {
+        JSONObject o = new JSONObject();
+        JSONArray cols = new JSONArray(), cards = new JSONArray();
+        try (Cursor c = db.rawQuery("SELECT id, name, role, ord, wip_limit, archived FROM columns ORDER BY id", null)) {
+            while (c.moveToNext()) {
+                JSONObject j = new JSONObject().put("id", c.getLong(0)).put("name", c.getString(1)).put("role", c.getString(2)).put("ord", c.getInt(3)).put("arch", c.getInt(5));
+                j.put("wip", c.isNull(4) ? JSONObject.NULL : (Object) Integer.valueOf(c.getInt(4)));
+                cols.put(j);
+            }
+        }
+        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived FROM cards ORDER BY id", null)) {
+            while (c.moveToNext()) {
+                JSONObject j = new JSONObject().put("id", c.getLong(0)).put("col", c.getLong(1)).put("rank", c.getInt(2)).put("title", c.getString(3)).put("note", c.getString(4)).put("arch", c.getInt(7));
+                j.put("started", c.isNull(5) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(5)));
+                j.put("done", c.isNull(6) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(6)));
+                cards.put(j);
+            }
+        }
+        return o.put("cols", cols).put("cards", cards);
     }
 
     private static List<Long> columnIds(SQLiteDatabase db, long columnId, long except) {

@@ -18,6 +18,7 @@ public final class T {
     public static void main(String[] a) {
         pinch();
         ranks();
+        flow();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -41,5 +42,32 @@ public final class T {
         eq("the third card of the active column is priority 3", 3, Ranks.level(2, true));
         eq("the fourth card of the active column has no priority style", 0, Ranks.level(3, true));
         eq("cards in other columns have no priority style", 0, Ranks.level(0, false));
+    }
+
+    static void flow() {
+        eq("a card entering an active column gets its started time", 100L, Flow.started(null, "active", 100));
+        eq("a card entering a blocked column gets its started time", 100L, Flow.started(null, "blocked", 100));
+        eq("a card entering a backlog column has no started time", null, Flow.started(null, "backlog", 100));
+        eq("a card entering a custom column has no started time", null, Flow.started(null, "custom", 100));
+        eq("a card that already started keeps its first started time", 50L, Flow.started(50L, "active", 100));
+        eq("entering a done column sets the done time", 100L, Flow.done(null, "active", "done", 100));
+        eq("leaving a done column clears the done time", null, Flow.done(70L, "done", "active", 100));
+        eq("moving between two done columns keeps the done time", 70L, Flow.done(70L, "done", "done", 100));
+        eq("moving between other columns leaves the done time empty", null, Flow.done(null, "backlog", "active", 100));
+        eq("a known role is valid", true, Flow.validRole("blocked"));
+        eq("an unknown role is refused", false, Flow.validRole("Do Now"));
+        eq("a column name is trimmed", "Review", Flow.clean("  Review ", 40));
+        eq("an empty column name is refused", null, Flow.clean("   ", 40));
+        eq("a long column name is cut", 5, Flow.clean("abcdefghij", 5).length());
+        eq("a WIP limit of 3 is read", 3, Flow.wipLimit(" 3 "));
+        eq("a WIP limit of zero means no limit", null, Flow.wipLimit("0"));
+        eq("a WIP limit that is not a number means no limit", null, Flow.wipLimit("abc"));
+        eq("a WIP limit left empty means no limit", null, Flow.wipLimit(""));
+        List<List<Long>> m = Ranks.moveBetween(L(1, 2, 3), L(7, 8), 2, 0);
+        eq("a card moved to another column leaves the source order without it", L(1, 3), m.get(0));
+        eq("a card moved to another column goes to the top of the target", L(2, 7, 8), m.get(1));
+        eq("a card moved to a chosen index lands there", L(7, 2, 8), Ranks.moveBetween(L(1, 2), L(7, 8), 2, 1).get(1));
+        eq("a card moved into an empty column is its only card", L(2), Ranks.moveBetween(L(1, 2), L(), 2, 0).get(1));
+        eq("columns can be reordered with the same shift", L(2, 1, 3), Ranks.shift(L(1, 2, 3), 1, 1));
     }
 }

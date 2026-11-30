@@ -26,6 +26,19 @@ final class Ranks {
         return out;
     }
 
+    /**
+     * A card taken out of one column and put at index (clamped) in another. Returns the two new orders:
+     * element 0 is the source column without the card, element 1 the target column with it.
+     */
+    static List<List<Long>> moveBetween(List<Long> from, List<Long> to, long id, int index) {
+        List<Long> src = new ArrayList<>(from);
+        src.remove(Long.valueOf(id));
+        List<List<Long>> out = new ArrayList<>();
+        out.add(src);
+        out.add(place(to, id, index));
+        return out;
+    }
+
     /** Priority level for styling: 1, 2 or 3 for the top three of the active column, 0 for every other card. */
     static int level(int index, boolean activeColumn) {
         return activeColumn && index >= 0 && index < 3 ? index + 1 : 0;

@@ -15,7 +15,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-alpha1";
+    static final String VERSION = "0.2.0-alpha2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -119,6 +119,34 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String addCard(String columnId, String title) {
             try { return "" + db.addCard(Long.parseLong(columnId), title); } catch (Exception e) { return "0"; }
+        }
+        @JavascriptInterface public boolean moveCard(String cardId, String columnId, int index) {
+            try { return db.moveCard(Long.parseLong(cardId), Long.parseLong(columnId), index); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean shiftCard(String cardId, int delta) {
+            try { return db.shiftCard(Long.parseLong(cardId), delta); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean editCard(String cardId, String title, String note) {
+            try { return db.editCard(Long.parseLong(cardId), title, note); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean archiveCard(String cardId) {
+            try { return db.archiveCard(Long.parseLong(cardId)); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean undo() { return db.undo(); }
+        @JavascriptInterface public boolean renameColumn(String columnId, String name) {
+            try { return db.renameColumn(Long.parseLong(columnId), name); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean setColumnRole(String columnId, String role) {
+            try { return db.setColumnRole(Long.parseLong(columnId), role); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean setWipLimit(String columnId, String limit) {
+            try { return db.setWipLimit(Long.parseLong(columnId), limit); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean moveColumn(String columnId, int delta) {
+            try { return db.moveColumn(Long.parseLong(columnId), delta); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public String addColumn(String name) {
+            try { return "" + db.addColumn(name); } catch (Exception e) { return "0"; }
         }
         @JavascriptInterface public int textZoom() { return prefs.getInt("textZoom", 100); }
     }
