@@ -67,6 +67,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash tests/smoke.sh
+      - name: Keep the files of run 1
+        if: steps.run1.outcome == 'failure'
+        run: mkdir -p run1 && mv smoke*.png smoke_ui.xml logcat*.txt run1/ || true
       - name: Emulator run 2 (retry once)
         if: steps.run1.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@v2
@@ -84,6 +87,8 @@ jobs:
             smoke*.png
             logcat.txt
             logcat_upgrade.txt
+            smoke_ui.xml
+            run1/
           if-no-files-found: warn
 
   release:

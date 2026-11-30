@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         // ---- focus timer: the rules are in Timer.java, the storage in Db; session writes never touch the board's Undo ----
         /** The open session with its live seconds, the uncertain ones and the latest closed one. Also settles what must be settled. */
         @JavascriptInterface public String timerState() {
-            try { TimerAlarm.tick(MainActivity.this); return db.timerJson(); } catch (Exception e) { return "{}"; }
+            try { TimerAlarm.tick(MainActivity.this); return db.timerJson(); } catch (Exception e) { android.util.Log.e("kanban", "timerState failed", e); return "{}"; }
         }
         @JavascriptInterface public String startTimer(String cardId, String mode, int minutes) {
             try {
@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
                 long id = db.startSession(Long.parseLong(cardId), mode, minutes * 60L);
                 if (id > 0) { TimerAlarm.sync(MainActivity.this, db); askNotificationPermissionOnce(); }
                 return "" + id;
-            } catch (Exception e) { return "0"; }
+            } catch (Exception e) { android.util.Log.e("kanban", "startTimer failed", e); return "0"; }
         }
         @JavascriptInterface public boolean pauseTimer() { boolean ok = db.pauseSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
         @JavascriptInterface public boolean resumeTimer() { boolean ok = db.resumeSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }

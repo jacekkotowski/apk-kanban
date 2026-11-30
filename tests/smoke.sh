@@ -67,6 +67,7 @@ if [ -n "$Q" ]; then
         fi
       else
         echo "The timer chip did not appear after starting a focus"; FAIL=1
+        adb shell cat /sdcard/ui.xml > smoke_ui.xml
       fi
     else
       echo "No 25 min choice after Start focus"; FAIL=1
