@@ -1,25 +1,45 @@
 # Little Kanban
 
-A small, calm, offline Kanban for one person on Android. No account, no internet permission, no libraries.
+A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries.
 
-**What it does**
-- Opens on **Doing**: up to three cards, the first one large. Tap Start, pick 10, 25 or 50 minutes or a stopwatch.
-- Four columns by role: Later, Doing, Waiting, Finished. You can rename, reorder and add columns.
-- Move cards by swipe, drag or buttons (Previous / Next column, Up, Down, Move to...). Every change has a 4 second Undo.
-- Split a big card into steps; steps share a family colour and the parent shows its next step.
-- A focus timer that logs real time only; a session the app is not sure about is yours to keep or correct.
-- Statistics behind the menu: focus time, finished, typical time to finish, by family. No scores, no streaks.
-- Backup and restore (JSON), the board as Markdown, sessions and events as CSV. Files go where you choose.
-- Pinch to change card density; follows the phone's font size, dark theme, screen readers and reduced motion.
+<p>
+<img src="docs/screenshots/doing.png" width="200" alt="Doing screen: one card, its next step and a Start button">
+<img src="docs/screenshots/focus-dark.png" width="200" alt="A focus running on a step, dark theme">
+<img src="docs/screenshots/split.png" width="200" alt="Splitting a card into small steps">
+<img src="docs/screenshots/statistics-dark.png" width="200" alt="Statistics for the week, dark theme">
+</p>
 
-**Download** the latest APK from [Releases](../../releases). Pre-releases are work in progress.
+<sub>Screenshots from the automatic emulator test, so the cards say "Smoke test card".</sub>
 
-**Build** (needs the Android SDK, platform 36, build-tools 36.0.0, and a `signing.env` next to `build.sh`):
+## Try it (beta)
 
-```
-KS_FILE=kanban.keystore
-KS_PASS=...
-```
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.2.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.2.0-beta1/LittleKanban.apk)** (about 95 KB).
+2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
+3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
-Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`. GitHub Actions tests, builds, runs an emulator test (with an upgrade from the previous release) and publishes a release for every `v*` tag.
-Plan, decisions and known limits: `PLAN.md`.
+Later versions install over this one and keep your board (same signing key). All versions: [Releases](https://github.com/jacekkotowski/apk-kanban/releases).
+
+## What it does
+
+- **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button (10, 25 or 50 minutes, or a stopwatch).
+- **Four columns by role:** Later, Waiting, Doing, Finished. Rename, reorder, add more.
+- **Move cards** by swipe, by holding and dragging, or by buttons. Every change has a 4-second **Undo**.
+- **Waiting** asks quietly what the card waits on. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
+- **Honest focus time:** only real time is logged; stopping early is fine.
+- **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
+- **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose. Nothing leaves the phone otherwise.
+- Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
+
+## Help test it
+
+Nothing has been tested on a real phone yet. Especially useful to hear:
+- Does a sideways swipe move a card when you mean it, and never when you scroll?
+- Is the ⋮⋮ strip on a card easy to hit for moving it up or down?
+- Does the "Focus finished" notification come when the phone is locked?
+- Do backup and restore work on your phone?
+
+Report anything at **[Issues](https://github.com/jacekkotowski/apk-kanban/issues)** (phone model and Android version help).
+
+## Build
+
+Needs the Android SDK (platform 36, build-tools 36.0.0) and a `signing.env` next to `build.sh` (`KS_FILE=…`, `KS_PASS=…`). Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`. GitHub Actions tests, builds, runs an emulator test with an upgrade from the previous release, and publishes a release for every `v*` tag. Plan, decisions and known limits: `PLAN.md`.
