@@ -103,9 +103,51 @@ Why: the person this is for gave up on bloated organizers and gets discouraged. 
 
 Schema v1 (in `Db.onCreate`): `boards`, `columns(role, ord, wip_limit)`, `families(colour, name)`, `cards(column_id, rank, parent_id, family_id, title, note, created, started, done, archived)`, `card_events(type, from/to column, from/to rank, info)`, `work_sessions`, `session_corrections`, `prefs`. Later versions only add columns/tables. Backup = one JSON file of all tables (lossless, restorable); Markdown and CSV exports via the share sheet.
 
-## 7. Statistics (phase 5)
+## 7. Statistics, adviser, backup and exports (phase 5) — exact definitions (Opus, 2026-11-30)
 
-Period: Today / Week / Month / All, in the phone's time zone; a period is [local midnight of the first day, local midnight after the last day). Snapshot numbers (WIP, blocked now, age) are labelled "now"; period numbers are clipped to the period. Focus time = sum of active intervals intersecting the period. Completed = unique leaf cards whose latest entry to `done` is in the period; a reopened card counts once, at its last completion. Parent cards are never counted as completed actions or WIP. Family progress = done leaves / all leaves. Missing history shows "—", never a guess. Fixtures for every rule.
+All rules live in one Android-free class `Stats.java` that takes plain rows (columns with roles, cards, card_events, work_sessions, work_intervals, session_corrections, now, the zone's day boundaries from `Calm`) and returns numbers. Db only reads rows and passes them. The page shows the numbers. Interface words follow §5b (Finished, Waiting, focused; no "done").
+
+**Periods.** Today, Week (Monday 00:00 local to next Monday), Month (calendar month), All (from the first event). Boundaries are local midnights in the phone's current zone ([from, to)); a 23- or 25-hour day is whatever the zone says (use the `Calm` day helpers). Snapshot numbers say "now"; period numbers are clipped to the period.
+
+**Card history from events.** A card's column at any time is rebuilt from its events in time order: `create` sets the column (to_col); `move` and `undo` set to_col; `archive` ends the card's presence at that time. A column's role is today's role (historic roles are not stored — known limit, written on the screen's info line).
+
+**Actions.** A leaf = a card with no children. Only leaves count as actions (finished, WIP, cycle time, age). Parents never count; their own focus time still counts in focus time and in their family.
+
+**Definitions.**
+- *Started at* = first time the card entered an active or blocked column.
+- *Finished at* = the last entry into a done column, if the card is in a done column now (or was when archived). A reopened card counts once, at its last finish; a card reopened and not finished again does not count.
+- *Finished (period)* = leaves whose finished-at is in the period. Archived cards count.
+- *Cycle time* = finished-at − started-at. A card that went to Finished without ever being started has no cycle time: it counts as finished but is left out of cycle time (n says how many had one). Show median and 85th percentile (nearest rank) and n; with n < 3 show only "n = 2".
+- *Lead time* = finished-at − created.
+- *Doing now (WIP)* = non-archived leaves in an active or blocked column now.
+- *Age* = now − started-at for WIP cards; show the oldest and the median.
+- *Waiting time* = time spent in blocked columns, clipped to the period; per card and per family.
+- *Focus time* = sum of `work_intervals` clipped to the period, from sessions not `uncertain`; plus each session's corrections (new − old, summed) placed at the session's end time if that falls in the period. An `uncertain` session counts only after it is kept or corrected.
+- *Focus sessions* = sessions ended in the period: "full" (reached target), "shorter" (stopped early), "stopwatch".
+- *Flow efficiency (proxy)* = focus time of the period's finished leaves (all their time) / the sum of their cycle times; labelled "measured focus ÷ elapsed; a rough proxy".
+- *Family progress* = finished leaves / all leaves of the family (archived unfinished leaves are left out).
+- *Daily focus* (Week, Month) = focus minutes per local day, a row of small bars.
+
+**Screen.** Behind ⋮ → Statistics. Period selector. First row: Focus time · Finished · Doing now · Waiting now · Median cycle time (n). Then one table by family: Family · Focus · Finished/total · Median cycle · Waiting time; "No family" row for loose cards. Then Daily focus bars. A "More numbers" fold: lead time, age (oldest, median), 85th percentile, flow efficiency proxy, sessions full/shorter/stopwatch. No scores, no streaks, no comparisons with other periods.
+
+**Adviser** (local, deterministic, quiet). At most one note at a time, on the Doing screen under the cards, with "Not now". Each (rule, card) shows once until the card's state changes; dismissals kept in prefs.
+1. Doing over its WIP limit → "Finishing one first usually helps." (once a day).
+2. Three or more focus sessions on one leaf on two or more days without finishing → "Bigger than it looks? Split it into steps."
+3. A card in Waiting for 7 days → "Still waiting on <reason>? A nudge, or a different step?"
+4. A WIP leaf older than the 85th percentile cycle time (needs n ≥ 5) → "This one has been open a while. Split it, or move it to Later?"
+5. All steps finished → finish the parent (already built in phase 4; adviser reuses it).
+No notifications, no automatic moves.
+
+**Backup and exports** (⋮ → Backup & export), through the Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`; no extra permission, no library):
+- *Backup (JSON)*: every table, plus schema version, app version and export time. Lossless.
+- *Restore*: confirms first ("This replaces the board on this phone"), writes an automatic backup of the current data to the app's files first, validates the file (schema version ≤ current, all ids consistent), then replaces everything in one transaction.
+- *Markdown*: the board (columns, cards in order, first steps, notes, families with progress) and this week's statistics first row.
+- *CSV* (one file each, chosen in the dialog): sessions, intervals, card events. UTF-8, header row, ISO-8601 local times with offset.
+
+**Fixtures** (sentence-named tests on `Stats`, one hand-made history with known answers):
+a reopened card counts once, at its last finish; a card reopened and left open does not count; a parent is never an action and its children are; an archived finished card still counts as finished; a card finished without being started counts as finished but has no cycle time; a stopped-early session counts its minutes; an interval across midnight splits between the two days; a waiting stretch is clipped to the period; an uncertain session does not count until kept; a correction adds its difference at the session's end; a family's progress counts only leaves; median and 85th percentile on a known list; the 25-hour day when clocks go back is one day; a session in Week but not Today counts only in Week.
+
+**Also in phase 5 (alpha5 review):** a parent card in Doing shows its first unfinished step (in step order) as the action: "Next step: Write draft" with Start acting on that step (the step moves into Doing above the parent when started). The parent itself has no Start while it has open steps.
 
 ## 8. Phases and model routing
 
@@ -129,3 +171,4 @@ Orchestrator: the main session (Opus 5.5) — design, review of each diff and CI
 - Review of alpha3 (Opus): fixed a reboot case — on phones whose boot count reads 0, a focus across a reboot after which the phone ran longer than before it was measured on the restarted monotonic clock; now the boot moment seen by the wall clock decides (3 new checks, 89 core). Phase 5 must not count `uncertain` sessions as work until the user keeps or corrects them. Emulator image changed to `default` (Play services kept killing the app on `google_apis`). Not verified: alarm in Doze, the notification itself, the Android 13 permission dialog, a real reboot mid-focus.
 - alpha4 (calm Doing design, section 5b): schema v3 (`cards.next_step`; the four old default column names renamed only where still exact, `Calm.renamed`), the Doing screen as home, first-step question, slim card panel (Start, Finish, More), Someday fold (`Calm.someday`, 30 days, view only), "N min focused" wording, a 10 minute countdown, today numbers from `work_intervals` (uncertain sessions not counted) and cards finished since local midnight (`Calm.dayStart`). 107 core checks. Choices where the spec was open: "Add something" on an empty Doing adds to Doing; the Someday fold changes only the view, so Up/Down in the card panel move by database order. Not tested on a real phone: how the screen feels in use, Someday on real old data.
 - alpha5 (phase 4: blocked work and splitting): the Waiting note (`#wnote`, one quiet note, never a dialog) after every move into a column with role blocked (not for a move inside Waiting); "What is it?" is saved as `card_events.info` of that move and shown as "Waiting: ..." (`Db.setImpediment`). Split editor (`Db.splitCard`): non-empty rows become child cards at the top of Later in row order, in the card's family or a new family named after the top card; the card stays where it is. Copy prompt (`MainActivity.copyText`, clipboard only) holds the title, first step and note. Families: 8 fixed colours in creation order (`Family.nextColour`: least used, lowest index) = Blue #1F6FB5/#6EB0F0, Vermilion #C2410C/#FF9A6B, Green #1B7F4B/#5FCB8E, Purple #7B4FA8/#B79BEB, Ochre #946200/#E5BF4A, Magenta #B0306F/#F08DB5, Teal #0E7C86/#4FD0D6, Slate #5B6472/#B4BDC9 (light/dark; contrast on the card at least 4.9:1 light, 5.2:1 dark; closest pair CIE Lab distance 24.9); stripe + initial badge, tap the badge to list the family. Progress "2/5" from leaves (`Family.progress`), "All steps finished" note (`Family.parentToFinish`), archive with or without the steps (detached steps keep the family), parents not counted in "Finished today". The cycle rule (`Family.wouldCycle`) is tested but no screen lets a card change its parent, so nothing calls it yet. Alpha4 review fixes: Today line hidden at zero, header chip hidden while the running card is on the Doing screen. Schema stays 3. 150 core checks. Choices where the spec was open: a split is not undoable (like adding a card, it clears Undo); the Waiting note fades after 20 s; there is no screen to add a reason after Not now. Not tested on a real phone: the note and editor in use, the clipboard, colours on a real screen.
+- Review of alpha5 (Opus): the first emulator attempt failed while downloading the emulator ("Premature EOF", adb could not connect) — CI network, not the app; the retry passed. Split screen and family stripe checked in screenshots. Flaw found: after a split the parent stays in Doing with its own Start while its steps sit in Later; fixed in phase 5 (§7).
