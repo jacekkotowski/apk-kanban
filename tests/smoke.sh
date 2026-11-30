@@ -49,15 +49,20 @@ if [ -n "$Q" ]; then
     M=$(find_text '(25 min|Start focus 25 min)')
     if [ -n "$M" ]; then
       adb shell input tap $M; sleep 3   # starting a focus closes the card sheet
-      CH=$(wait_text '(Focus timer[^"]*|[0-9][0-9]*:[0-9][0-9])')
-      adb exec-out screencap -p > smoke_timer.png
+      # The page's accessibility tree can lag behind it, so the chip is looked for in the screenshot (tests/chip.py).
+      CH=""
+      for i in 1 2 3 4 5; do
+        adb exec-out screencap -p > smoke_timer.png
+        CH=$(python3 tests/chip.py smoke_timer.png); [ -n "$CH" ] && break
+        sleep 3
+      done
       if [ -n "$CH" ]; then
         adb shell input tap $CH; sleep 2
         ST=$(wait_text '(Stop|Stop focus and log the time)')
         if [ -n "$ST" ]; then
           adb shell input tap $ST; sleep 2
           adb exec-out screencap -p > smoke_stopped.png
-          if [ -n "$(find_text 'Focus timer[^"]*')" ]; then echo "The timer chip is still there after Stop"; FAIL=1; fi
+          if [ -z "$(wait_text '[^"]*stopped')" ]; then echo "The stopped session is not listed after Stop"; FAIL=1; fi
         else
           echo "The card sheet has no Stop button while a focus runs"; FAIL=1
         fi
