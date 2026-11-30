@@ -179,6 +179,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean correctSession(String sessionId, int minutes, String reason) {
             try { return db.correctSession(Long.parseLong(sessionId), minutes, reason); } catch (Exception e) { return false; }
         }
+        @JavascriptInterface public boolean keepSession(String sessionId) {
+            try { return db.keepSession(Long.parseLong(sessionId)); } catch (Exception e) { return false; }
+        }
         /** A 5 minute break is only a countdown in the preferences: it is never written to the work log. */
         @JavascriptInterface public boolean startBreak() { prefs.edit().putLong("breakEnd", System.currentTimeMillis() + 5 * 60_000L).apply(); return true; }
         @JavascriptInterface public int breakLeft() {

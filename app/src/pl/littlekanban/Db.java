@@ -549,6 +549,24 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
+    /** "Keep": the user accepts what the clocks measured for an uncertain session. It becomes stopped; the choice is logged in session_corrections (old = new). */
+    synchronized boolean keepSession(final long sessionId) {
+        return tx((db, wall, el, boot) -> {
+            long active;
+            try (Cursor c = db.rawQuery("SELECT active_s FROM work_sessions WHERE id=? AND status='uncertain'", new String[]{"" + sessionId})) {
+                if (!c.moveToFirst()) return false;
+                active = c.getLong(0);
+            }
+            ContentValues cv = new ContentValues();
+            cv.put("session_id", sessionId); cv.put("at", wall); cv.put("old_active_s", active); cv.put("new_active_s", active); cv.put("reason", "Kept as measured");
+            db.insert("session_corrections", null, cv);
+            ContentValues v = new ContentValues();
+            v.put("status", "stopped");
+            db.update("work_sessions", v, "id=?", new String[]{"" + sessionId});
+            return true;
+        });
+    }
+
     /** When the alarm should ring (elapsedRealtime clock), or -1 when no alarm is needed. */
     synchronized long alarmElapsed() {
         Open o = openSession(getReadableDatabase());

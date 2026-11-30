@@ -55,9 +55,26 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #swbar[hidden]{display:none}
 #swtext{flex:1}
 #swundo{min-width:72px;font-size:16px;font-weight:700;color:inherit}
+[hidden]{display:none!important}
+.chip{min-height:48px;padding:0 16px;border:0;border-radius:24px;background:var(--accent);color:var(--bg);font:700 16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.chip[hidden]{display:none}
+.timer{border:1px solid var(--line);border-radius:12px;padding:8px 10px 2px;margin-bottom:8px;background:var(--card)}
+.timer .big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.srow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0;font-size:14px}
+.srow span{flex:1}
+.srow .sb{flex:0 0 72px}
+.srow.unsure span{color:var(--warn);font-weight:600}
+#dscrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:45}
+#dlg{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);z-index:50;background:var(--bg);border-radius:16px;padding:16px;box-shadow:0 8px 28px rgba(0,0,0,.4);max-height:90%;overflow-y:auto}
+#dscrim[hidden],#dlg[hidden]{display:none}
+#dlg p{margin:0 0 12px;font-size:16px}
+#dlg label{display:block;font-size:14px;color:var(--muted);margin:0 0 2px}
+#dlg input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;margin-bottom:8px}
+#dlg .sb{width:100%;margin-bottom:8px;flex:none}
+#dlg .sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
+<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
 <main id="board" aria-label="Board"></main>
 <div id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
@@ -68,7 +85,12 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
   <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
   <div id="sCols" hidden></div>
-  <div class="row"><button class="sb" id="sFocus" disabled aria-label="Start focus (available in a later version)">Start focus</button><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
+  <div class="row"><button class="sb" id="sFocus" aria-label="Start focus">Start focus</button><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
+  <div class="row" id="sFocusBox" hidden><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
+  <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
+  <div class="row" id="sBreak" hidden><button class="sb" id="sBreakBtn" aria-label="Break 5 min">Break 5 min</button></div>
+  <div class="where" id="sBreakText" hidden></div>
+  <div id="sSess"></div>
 </div>
 <div class="sheet" id="msheet" role="dialog" aria-modal="true" aria-label="Edit columns" hidden>
   <h2>Edit columns</h2>
@@ -76,6 +98,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row" style="margin-top:8px"><input id="mNew" aria-label="Name of a new column" placeholder="New column name" maxlength="40" style="margin-bottom:0"><button class="sb" id="mAdd" aria-label="Add the column" style="flex:0 0 110px">Add column</button></div>
   <div class="row" style="margin-top:8px"><button class="sb" id="mClose" aria-label="Close column editor">Close</button></div>
 </div>
+<div id="dscrim" hidden></div>
+<div id="dlg" role="alertdialog" aria-modal="true" aria-label="Question" hidden></div>
 <div id="swbar" role="status" aria-live="polite" hidden><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
 <script src="gesture.js"></script>
 <script>
@@ -166,13 +190,22 @@ function apply(c,r){
   else if(d.type==='spring'||d.type==='cancel'){reset(c);finish(c)}
   else if(d.type==='move'){
     var to=B.columns[c.ci+d.dir];finish(c);
-    if(to&&A.moveCard&&A.moveCard(''+id,''+to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
+    if(!to||!A.moveCard){reset(c);return}
+    guardMove(id,to.role,to.id,function(stop){
+      if(stop)A.stopTimer();
+      if(A.moveCard(''+id,''+to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
+    },function(){reset(c)},false);
   }else if(d.type==='rank'){
     finish(c);
     if(A.shiftCard&&A.shiftCard(''+id,d.steps)){render();bar(d.steps<0?'Moved up':'Moved down')}else reset(c);
   }else if(d.type==='drop'){
     var t=c.target;finish(c);stopDrag(c);
-    if(t&&A.moveCard&&A.moveCard(''+id,''+t.colId,t.idx)){render();bar('Moved')}else render();
+    if(!t||!A.moveCard){render();return}
+    var tc=colById(t.colId);
+    guardMove(id,tc&&tc.role,t.colId,function(stop){
+      if(stop)A.stopTimer();
+      if(A.moveCard(''+id,''+t.colId,t.idx)){render();bar('Moved')}else render();
+    },function(){render()},false);
   }
 }
 board.addEventListener('touchstart',function(e){
@@ -258,8 +291,9 @@ function openSheet(id){
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length;
   $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
-  $('sCols').hidden=true;$('sCols').textContent='';
+  $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;
   $('scrim').hidden=false;$('sheet').hidden=false;
+  getTS();paintTimer();paintSessions();
 }
 function saveText(){
   if(!S)return false;
@@ -273,23 +307,29 @@ function closeSheet(){
   S=null;$('sheet').hidden=true;$('scrim').hidden=$('msheet').hidden;
   if(saved){render();bar('Saved')}
 }
-function act(fn,msg){
+// role / destCol: where a card is going (for the "Stop and log" question); archive: true when the card leaves the board
+function act(fn,msg,role,destCol,archive){
   if(!S)return;
-  var id=S.id;saveText();S=null;
-  $('sheet').hidden=true;$('scrim').hidden=true;
-  var ok=fn(id);render();if(ok)bar(msg);
+  var id=S.id;
+  guardMove(id,role,destCol,function(stop){
+    if(!S)return;
+    saveText();S=null;
+    $('sheet').hidden=true;$('scrim').hidden=true;
+    if(stop)A.stopTimer();
+    var ok=fn(id);render();tick();if(ok)bar(msg);
+  },null,archive);
 }
-$('sPrev').onclick=function(){var f=find(S.id);act(function(id){return A.moveCard(''+id,''+B.columns[f.ci-1].id,-1)},'Moved to '+(B.columns[f.ci-1]||{}).name)};
-$('sNext').onclick=function(){var f=find(S.id);act(function(id){return A.moveCard(''+id,''+B.columns[f.ci+1].id,-1)},'Moved to '+(B.columns[f.ci+1]||{}).name)};
+$('sPrev').onclick=function(){var f=find(S.id),to=B.columns[f.ci-1];act(function(id){return A.moveCard(''+id,''+to.id,-1)},'Moved to '+to.name,to.role,to.id)};
+$('sNext').onclick=function(){var f=find(S.id),to=B.columns[f.ci+1];act(function(id){return A.moveCard(''+id,''+to.id,-1)},'Moved to '+to.name,to.role,to.id)};
 $('sUp').onclick=function(){act(function(id){return A.shiftCard(''+id,-1)},'Moved up')};
 $('sDown').onclick=function(){act(function(id){return A.shiftCard(''+id,1)},'Moved down')};
-$('sArchive').onclick=function(){act(function(id){return A.archiveCard(''+id)},'Archived')};
+$('sArchive').onclick=function(){act(function(id){return A.archiveCard(''+id)},'Archived',null,null,true)};
 $('sMoveTo').onclick=function(){
   var f=find(S.id),box=$('sCols');box.textContent='';
   B.columns.forEach(function(c){
     if(c.id===f.col.id)return;
     var b=el('button','sb',c.name);b.style.cssText='width:100%;margin-bottom:8px';b.setAttribute('aria-label','Move to column '+c.name);
-    b.onclick=function(){act(function(id){return A.moveCard(''+id,''+c.id,-1)},'Moved to '+c.name)};
+    b.onclick=function(){act(function(id){return A.moveCard(''+id,''+c.id,-1)},'Moved to '+c.name,c.role,c.id)};
     box.appendChild(b);
   });
   box.hidden=!box.hidden;
@@ -325,6 +365,156 @@ function closeMenu(){$('msheet').hidden=true;$('scrim').hidden=true}
 $('menu').onclick=openMenu;$('mClose').onclick=closeMenu;
 $('mAdd').onclick=function(){var v=$('mNew').value;if(A.addColumn(v)!=='0'){$('mNew').value='';render();buildPanel();bar('Column added')}};
 
+// ---- focus timer: Java holds the truth (Timer.java); this page only shows it, asking once a second while it is visible ----
+var TS={open:null,uncertain:[],last:null},dlgOpen=false,askedU={};
+function getTS(){try{TS=JSON.parse(A.timerState?A.timerState():'{}')}catch(e){TS={}}TS.uncertain=TS.uncertain||[];return TS}
+function two(n){return n<10?'0'+n:''+n}
+function clock(s){s=Math.max(0,Math.floor(s));return two(Math.floor(s/60))+':'+two(s%60)}
+function hm(s){var m=Math.floor(s/60);return m<1?'under 1 min':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
+function note(t){swBar(t,false);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
+function colById(id){for(var i=0;i<B.columns.length;i++)if(String(B.columns[i].id)===String(id))return B.columns[i];return null}
+function paintChip(){
+  var o=TS.open,ch=$('chip');
+  if(!o){ch.hidden=true;return}
+  var t=clock(o.countdown?o.planned-o.active:o.active);
+  ch.hidden=false;ch.textContent=(o.status==='paused'?'⏸ ':'')+t;
+  ch.setAttribute('aria-label','Focus timer '+t+(o.status==='paused'?', paused':'')+': open its card');
+}
+function tick(){
+  var prev=TS.open;getTS();paintChip();
+  if(prev&&!TS.open){
+    render();
+    var l=TS.last;
+    if(l&&String(l.id)===String(prev.id)&&l.status==='done')note('Focus done: '+l.title);
+    if(S)paintSessions();
+  }
+  if(S)paintTimer();
+  if(!dlgOpen&&TS.uncertain.length){var u=TS.uncertain[0];if(!askedU[u.id]){askedU[u.id]=1;askUncertain(u)}}
+}
+function paintTimer(){
+  var o=TS.open,mine=!!o&&String(o.card)===String(S.id),fb=$('sFocus');
+  $('sTimer').hidden=!mine;
+  if(mine){
+    fb.hidden=true;$('sFocusBox').hidden=true;
+    $('sTimerText').textContent=(o.countdown?clock(o.planned-o.active)+' left':clock(o.active))+(o.status==='paused'?' (paused)':'');
+    var pb=$('sPause'),rs=o.status==='paused';pb.textContent=rs?'Resume':'Pause';pb.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
+  }else{
+    fb.hidden=false;fb.disabled=!!o;
+    fb.textContent=o?'Focus runs on another card':'Start focus';fb.setAttribute('aria-label',fb.textContent);
+    if(o)$('sFocusBox').hidden=true;
+  }
+  // a break is offered after a countdown has finished, never started by itself, and never written to the work log
+  var l=TS.last,br=!o&&!!l&&String(l.card)===String(S.id)&&l.countdown&&l.status==='done'&&l.ended>0&&Date.now()-l.ended<3600000;
+  var left=br&&A.breakLeft?A.breakLeft():0;
+  $('sBreak').hidden=!br||left>0;$('sBreakText').hidden=!(br&&left>0);
+  if(left>0)$('sBreakText').textContent='Break: '+clock(left)+' left (not logged as work)';
+}
+var LBL={done:'finished',stopped:'stopped',uncertain:'not sure',active:'running',paused:'paused'};
+function paintSessions(){
+  var box=$('sSess');box.textContent='';
+  if(!S||!A.cardSessions)return;
+  var list=[];try{list=JSON.parse(A.cardSessions(''+S.id))}catch(e){}
+  if(!list.length)return;
+  box.appendChild(el('div','where','Focus sessions'));
+  list.forEach(function(x){
+    var d=new Date(x.started),when=d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    var r=el('div','srow'+(x.status==='uncertain'?' unsure':''));
+    r.appendChild(el('span',null,when+' · '+hm(x.active)+' · '+(LBL[x.status]||x.status)+(x.corrected?' · corrected':'')));
+    if(x.status==='done'||x.status==='stopped'){
+      var b=el('button','sb','Edit');b.setAttribute('aria-label','Edit the time of the session of '+when);b.onclick=function(){editSession(x)};r.appendChild(b);
+    }else if(x.status==='uncertain'){
+      var q=el('button','sb','Decide');q.setAttribute('aria-label','Decide the time of the session of '+when);
+      q.onclick=function(){askUncertain({id:x.id,title:S?S.title:'',active:x.active})};r.appendChild(q);
+    }
+    box.appendChild(r);
+  });
+}
+// A small question box. fn returns a string (shown as an error, the box stays), false (the box stays, e.g. another one was opened) or nothing (the box closes).
+function dlg(o){
+  var box=$('dlg');box.textContent='';dlgOpen=true;
+  box.appendChild(el('p',null,o.text));
+  var inputs={},err=el('p',null,'');err.style.color='var(--red)';
+  (o.fields||[]).forEach(function(f){
+    var l=el('label',null,f.label),i=el('input');i.id='dlg_'+f.name;l.htmlFor=i.id;
+    if(f.type==='number'){i.type='number';i.inputMode='numeric';i.min='0'}
+    i.value=f.value==null?'':f.value;box.appendChild(l);box.appendChild(i);inputs[f.name]=i;
+  });
+  box.appendChild(err);
+  (o.buttons||[]).forEach(function(b){
+    var x=el('button','sb'+(b.primary?' primary':''),b.label);
+    x.onclick=function(){
+      var vals={};for(var k in inputs)vals[k]=inputs[k].value;
+      var r=b.fn?b.fn(vals):undefined;
+      if(typeof r==='string'){err.textContent=r;return}
+      if(r===false)return;
+      closeDlg();
+    };
+    box.appendChild(x);
+  });
+  $('dscrim').hidden=false;box.hidden=false;
+}
+function closeDlg(){$('dlg').hidden=true;$('dscrim').hidden=true;dlgOpen=false}
+// Moving or archiving a card whose focus is running asks first when it goes to a blocked or done column (or leaves the board).
+function guardMove(id,role,destCol,go,cancel,archive){
+  var o=A.timerState?getTS().open:null,f=find(id);
+  var leaves=!!archive||role==='blocked'||role==='done';
+  if(!o||String(o.card)!==String(id)||!leaves||(!archive&&f&&String(f.col.id)===String(destCol))){go(false);return}
+  dlg({text:'Stop and log '+hm(o.active)+'?',buttons:[
+    {label:archive?'Stop and archive':'Stop and move',primary:true,fn:function(){go(true)}},
+    {label:archive?'Archive and keep running':'Move and keep running',fn:function(){go(false)}},
+    {label:'Cancel',fn:function(){if(cancel)cancel()}}]});
+}
+function askUncertain(u){
+  dlg({text:'Still working? “'+u.title+'”: the clocks measured '+hm(u.active)+', but nobody checked the timer, so not all of it may be work.',buttons:[
+    {label:'Keep '+hm(u.active),primary:true,fn:function(){A.keepSession(''+u.id);tick();if(S)paintSessions()}},
+    {label:'Set the real time',fn:function(){setReal(u);return false}},
+    {label:'Decide later'}]});
+}
+function setReal(u){
+  dlg({text:'How many minutes did you really work on “'+u.title+'”?',fields:[{name:'m',label:'Minutes',type:'number',value:Math.floor(u.active/60)},{name:'why',label:'Reason',value:'My real time'}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      var m=parseInt(v.m,10);
+      if(isNaN(m)||m<0||m>1440)return 'Minutes: 0 to 1440';
+      if(!v.why.trim())return 'A reason is needed';
+      if(!A.correctSession(''+u.id,m,v.why))return 'Could not save';
+      tick();if(S)paintSessions();
+    }},
+    {label:'Back',fn:function(){askUncertain(u);return false}}]});
+}
+function editSession(x){
+  dlg({text:'Change the logged time of this session. The old value stays in its history.',fields:[{name:'m',label:'Minutes',type:'number',value:Math.floor(x.active/60)},{name:'why',label:'Reason',value:''}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      var m=parseInt(v.m,10);
+      if(isNaN(m)||m<0||m>1440)return 'Minutes: 0 to 1440';
+      if(!v.why.trim())return 'A reason is needed';
+      if(!A.correctSession(''+x.id,m,v.why))return 'Same as now, or could not save';
+      paintSessions();
+    }},
+    {label:'Cancel'}]});
+}
+function startFocus(mode,min){
+  if(!S||!A.startTimer)return;
+  if(A.startTimer(''+S.id,mode,min)==='0')note('Could not start: a focus may already be running');
+  $('sFocusBox').hidden=true;tick();paintSessions();
+}
+$('sFocus').onclick=function(){$('sFocusBox').hidden=!$('sFocusBox').hidden};
+$('sF25').onclick=function(){startFocus('countdown',25)};
+$('sF50').onclick=function(){startFocus('countdown',50)};
+$('sFSw').onclick=function(){startFocus('stopwatch',0)};
+$('sPause').onclick=function(){if(TS.open&&TS.open.status==='paused')A.resumeTimer();else A.pauseTimer();tick();paintSessions()};
+$('sStop').onclick=function(){
+  A.stopTimer();tick();paintSessions();
+  var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':'Logged '+hm(l.active));
+};
+$('sBreakBtn').onclick=function(){if(A.startBreak)A.startBreak();paintTimer()};
+$('chip').onclick=function(){
+  var o=TS.open;if(!o)return;
+  if(find(o.card)){openSheet(o.card);return}
+  dlg({text:'This focus is on an archived card. Stop and log '+hm(o.active)+'?',buttons:[{label:'Stop and log',primary:true,fn:function(){A.stopTimer();tick()}},{label:'Keep running'}]});
+};
+setInterval(function(){if(!document.hidden)tick()},1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)tick()});
+
 // a pinch changes density: the card at the top of the visible column stays where it was (ported from Stash Reader)
 var zAnchor=null;
 function keepPlace(){
@@ -339,5 +529,6 @@ function backToPlace(){
   })});
 }
 render();
+tick();
 </script>
 </body></html>
