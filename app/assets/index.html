@@ -122,10 +122,38 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #splitsheet .row input{margin-bottom:0}
 #splitsheet .arrow{flex:0 0 48px}
 .err{color:var(--red);font-size:14px;margin:0 0 8px}
-.big3 .sb{flex:1}
+/* menu, statistics, backup and the adviser's note: quiet, no warning colours, meaning never by colour alone */
+.sb.big.left{text-align:left;padding:0 14px}
+.sb.sel{border-width:2px;font-weight:700}
+#stsheet h3,#xsheet h3{font-size:15px;margin:14px 0 6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card);min-width:0}
+.tile.wide{grid-column:1 / -1}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tabwrap{overflow-x:auto;margin:0 0 8px}
+.ftab{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.ftab th{text-align:left;color:var(--muted);font-weight:600;padding:4px 4px;border-bottom:1px solid var(--line)}
+.ftab td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.ftab td.fn{font-weight:600;overflow-wrap:anywhere}
+.bars{display:flex;gap:3px;margin:4px 0 4px}
+.bcol{flex:1;min-width:0;text-align:center}
+.bw{height:72px;display:flex;align-items:flex-end}
+.bar{width:100%;background:var(--accent);border-radius:3px 3px 0 0}
+.bar.z{height:1px;background:var(--line)}
+.bv,.bl{font-size:11px;color:var(--muted);height:15px;line-height:15px;white-space:nowrap}
+.mi{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mi .mk{flex:1}
+.mi .mv{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.anote{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 6px;margin:0 0 12px}
+.anote .q{font-weight:600;margin:0 0 2px}
+.anote .w2{color:var(--muted);font-size:14px;margin:0 0 8px;overflow-wrap:anywhere}
+.anote .row{flex-wrap:wrap;margin-bottom:4px}
+.anote .sb{flex:1 1 110px;padding:0 6px}
+#xMsg{min-height:20px;margin:8px 0 0}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
+<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
 <div id="doing" aria-label="Doing"></div>
 <main id="board" aria-label="Board" hidden></main>
 <div id="scrim" hidden></div>
@@ -134,6 +162,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
+  <div class="where" id="sNextHint" hidden></div>
   <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus">Start</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
   <div class="row choices" id="sFocusBox" hidden><button class="sb primary" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
   <div class="row" id="sBreak" hidden><button class="sb" id="sBreakBtn" aria-label="Break 5 min">Break 5 min</button></div>
@@ -165,6 +194,33 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb primary big" id="spAccept" aria-label="Accept: make these steps">Accept</button><button class="sb big" id="spCancel" aria-label="Cancel: do not split">Cancel</button></div>
   <div class="where" id="spLine"></div>
   <div class="row"><button class="sb" id="spCopy" aria-label="Copy a prompt for Claude to the clipboard">Copy prompt for Claude</button></div>
+</div>
+<div class="sheet" id="menusheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <h2>Menu</h2>
+  <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
+  <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
+  <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
+  <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
+</div>
+<div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
+  <h2>Statistics</h2>
+  <div class="row choices" id="stPer" role="group" aria-label="Period"></div>
+  <div id="stBody"></div>
+  <div class="row"><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
+</div>
+<div class="sheet" id="xsheet" role="dialog" aria-modal="true" aria-label="Backup and export" hidden>
+  <h2>Backup &amp; export</h2>
+  <div class="where">Files are saved where you choose, with Android's own file dialog. Nothing leaves the phone by itself.</div>
+  <h3>Backup</h3>
+  <div class="row"><button class="sb" id="xBackup" aria-label="Save a backup file of everything (JSON)">Save a backup (JSON)</button></div>
+  <div class="row"><button class="sb" id="xRestore" aria-label="Restore the board from a backup file">Restore from a backup</button></div>
+  <h3>Export</h3>
+  <div class="row"><button class="sb" id="xMd" aria-label="Export the board as a Markdown page">Board as Markdown</button></div>
+  <div class="row"><button class="sb" id="xCsvS" aria-label="Export focus sessions as a CSV file">Focus sessions (CSV)</button></div>
+  <div class="row"><button class="sb" id="xCsvI" aria-label="Export work intervals as a CSV file">Work intervals (CSV)</button></div>
+  <div class="row"><button class="sb" id="xCsvE" aria-label="Export card events as a CSV file">Card events (CSV)</button></div>
+  <div class="where" id="xMsg" role="status" aria-live="polite"></div>
+  <div class="row"><button class="sb" id="xClose" aria-label="Close backup and export">Close</button></div>
 </div>
 <div id="wnote" role="status" aria-live="polite" hidden></div>
 <div id="dscrim" hidden></div>
@@ -264,11 +320,12 @@ function showFamily(fid){
 function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
 function doingCard(k,i){
   var d=el('div','dcard'+(i===0?' d1':''));
-  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.prog?'. '+k.prog[0]+' of '+k.prog[1]+' steps finished':'')+(k.next?'. First step: '+k.next:'')+'. Open the card');
+  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.prog?'. '+k.prog[0]+' of '+k.prog[1]+' steps finished':'')+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
   var fb=famBadge(d,k);if(fb)d.appendChild(fb);
   m.appendChild(el('span','rk','#'+(i+1)));
   var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
-  if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
+  if(k.nextLeaf)m.appendChild(el('span','nx','Next step: '+k.nextLeaf.title));
+  else if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
   m.onclick=function(){openSheet(k.id)};d.appendChild(m);
   if(runningCard(k)){
     var o=TS.open,t=el('div','dtime',o.countdown?clock(o.planned-o.active)+' left':clock(o.active));t.id='dtime';t.setAttribute('role','timer');
@@ -284,14 +341,16 @@ function doingCard(k,i){
     var r2=el('div','row choices');
     [['10 min','countdown',10,true],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
       var b=el('button','sb golow'+(x[3]?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch'));
-      b.onclick=function(){startOn(k.id,x[1],x[2])};r2.appendChild(b);
+      b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k);else startOn(k.id,x[1],x[2])};r2.appendChild(b);
     });
     d.appendChild(r2);
+  }else if(k.nextLeaf&&TS.open&&String(TS.open.card)===String(k.nextLeaf.id)){
+    // the next step is the focus that runs (its own card is above this one): no second Start here
   }else{
     var g=el('button','sb primary '+(i===0?'go':'golow'),'Start');
-    g.setAttribute('aria-label','Start focus on '+k.title);
+    g.setAttribute('aria-label',k.nextLeaf?'Start focus on the next step: '+k.nextLeaf.title:'Start focus on '+k.title);
     if(TS.open){g.disabled=true;g.setAttribute('aria-label','Start focus: a focus already runs on another card')}
-    g.onclick=function(){beginStart(k)};
+    g.onclick=function(){if(k.nextLeaf){pick=k.id;render()}else beginStart(k)}; // a step is itself the first small step: no question about it
     d.appendChild(g);
   }
   return d;
@@ -322,6 +381,7 @@ function renderDoing(){
       mb.onclick=function(){showBoard(act.id)};d.appendChild(mb);
     }
   }
+  var an=act?adviserNote(act):null;if(an)d.appendChild(an);
   var foot=el('div','foot'),parts=[],lc=colRole('backlog'),wc=colRole('blocked'),fc=colRole('done');
   if(lc)parts.push(['Later '+lc.cards.length,lc.id,'Later: '+lc.cards.length+' cards. Open the board']);
   if(wc)parts.push(['Waiting '+wc.cards.length,wc.id,'Waiting: '+wc.cards.length+' cards. Open the board']);
@@ -345,9 +405,17 @@ function beginStart(k){
   var go=function(){pick=k.id;render()};
   if(k.next===undefined)askFirst(k,go);else go();
 }
-function startOn(id,mode,min){
+// parent: when the focus starts on the next step of a card, the step moves into Doing, above that card
+function startOn(id,mode,min,parent){
   if(!A.startTimer)return;
   if(A.startTimer(''+id,mode,min)==='0'){pick=null;note('Could not start: a focus may already be running');tick();render();return}
+  if(parent){
+    var act=colRole('active'),f=find(id);
+    if(act&&f&&String(f.col.id)!==String(act.id)){
+      var ix=0;act.cards.forEach(function(c,j){if(String(c.id)===String(parent.id))ix=j});
+      mv(id,act.id,ix);
+    }
+  }
   pick=null;tick();render();note('Focus started: Pause or Stop it in its card');
 }
 
@@ -537,7 +605,8 @@ var S=null; // {id, title, note, next (undefined = never asked), skipped}
 function setMore(on){$('sMoreBox').hidden=!on;$('sMore').setAttribute('aria-expanded',on?'true':'false')}
 function openSheet(id){
   var f=find(id);if(!f)return;
-  S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false};
+  S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf};
+  $('sNextHint').hidden=!f.card.nextLeaf;$('sNextHint').textContent=f.card.nextLeaf?'Next step: '+f.card.nextLeaf.title+'. Start the step, not this card.':'';
   $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
@@ -605,7 +674,13 @@ $('sMoveTo').onclick=function(){
   box.hidden=!box.hidden;
 };
 $('sClose').onclick=closeSheet;
-$('scrim').onclick=function(){if(!$('sheet').hidden)closeSheet();else if(!$('msheet').hidden)closeMenu()};
+$('scrim').onclick=function(){
+  if(!$('sheet').hidden)closeSheet();
+  else if(!$('msheet').hidden)closeMenu();
+  else if(!$('stsheet').hidden)closeStats();
+  else if(!$('xsheet').hidden)closeX();
+  else if(!$('menusheet').hidden)closeMain();
+};
 
 // ---- moves: every move goes through mv(), which remembers when a card ENTERED Waiting (a quiet question follows) or Finished (a parent may be offered) ----
 var pendWait=null,pendFin=null,wTimer=0;
@@ -657,14 +732,15 @@ function askWaiting(id){
 function showFinishNote(pid){
   var f=find(pid);if(!f)return;
   showNote('All steps finished — finish “'+f.card.title+'” too?',null,[
-    {label:'Finish',primary:true,aria:'Finish '+f.card.title,fn:function(){
-      var d=colRole('done');if(!d)return;
-      guardMove(pid,'done',d.id,function(stop){
-        if(stop)A.stopTimer();
-        if(mv(pid,d.id,-1)){render();tick();bar('Finished')}
-      },null,false);
-    }},
-    {label:'Not yet',aria:'Not yet: leave this card as it is'}]);
+    {label:'Finish',primary:true,aria:'Finish '+f.card.title,fn:function(){finishParent(pid)}},
+    {label:'Not yet',aria:'Not yet: leave this card as it is',fn:function(){if(A.adviserDismiss&&f.card.prog)A.adviserDismiss('adv:5:'+pid,''+f.card.prog[0])}}]);
+}
+function finishParent(pid){
+  var d=colRole('done');if(!d)return;
+  guardMove(pid,'done',d.id,function(stop){
+    if(stop)A.stopTimer();
+    if(mv(pid,d.id,-1)){render();tick();bar('Finished')}
+  },null,false);
 }
 
 // ---- split editor: rows of steps (3 empty ones to start); pasting lines fills rows; Copy prompt puts a plain prompt on the clipboard ----
@@ -780,8 +856,167 @@ function buildPanel(){
 }
 function openMenu(){buildPanel();$('scrim').hidden=false;$('msheet').hidden=false}
 function closeMenu(){$('msheet').hidden=true;$('scrim').hidden=true}
-$('menu').onclick=openMenu;$('mClose').onclick=closeMenu;
+$('menu').onclick=openMain;$('mClose').onclick=closeMenu;
 $('mAdd').onclick=function(){var v=$('mNew').value;if(A.addColumn(v)!=='0'){$('mNew').value='';render();buildPanel();bar('Column added')}};
+
+// ---- main menu: Statistics, Backup & export, Edit columns ----
+function openMain(){hideNote();$('scrim').hidden=false;$('menusheet').hidden=false}
+function closeMain(){$('menusheet').hidden=true;$('scrim').hidden=true}
+$('mnClose').onclick=closeMain;
+$('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
+$('mnX').onclick=function(){$('menusheet').hidden=true;openX()};
+$('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
+
+// ---- statistics: every number comes from Stats.java; this part only shows them. No scores, no streaks, no comparisons. ----
+var PERIODS=[['Today',0],['Week',1],['Month',2],['All',3]],per=1,moreOpen=false;
+var DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function dur(ms){
+  var m=Math.floor(ms/60000);
+  if(m<1)return'under 1 min';
+  if(m<60)return m+' min';
+  var h=Math.floor(m/60);
+  if(h<24)return h+' h'+(m%60?' '+(m%60)+' min':'');
+  return Math.floor(h/24)+' d'+(h%24?' '+(h%24)+' h':'');
+}
+function ftime(s){return s<=0?'0 min':hm(s)}
+function nOf(n,ms){return ms>=0?dur(ms)+' (n = '+n+')':'n = '+n} // with fewer than 3 cards only n is shown
+function tile(k,v,wide){var t=el('div','tile'+(wide?' wide':''));t.appendChild(el('div','k',k));t.appendChild(el('div','v',v));return t}
+function openStats(){$('scrim').hidden=false;$('stsheet').hidden=false;paintStats()}
+function closeStats(){$('stsheet').hidden=true;$('scrim').hidden=true}
+$('stClose').onclick=closeStats;
+function paintStats(){
+  var r={};try{r=JSON.parse(A.stats?A.stats(''+per):'{}')}catch(e){}
+  var pb=$('stPer');pb.textContent='';
+  PERIODS.forEach(function(p){
+    var on=p[1]===per,b=el('button','sb'+(on?' primary sel':''),p[0]);b.type='button';
+    b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label',p[0]+(on?', selected':''));
+    b.onclick=function(){per=p[1];paintStats()};pb.appendChild(b);
+  });
+  var box=$('stBody');box.textContent='';
+  if(r.focusS===undefined){box.appendChild(el('p','where','The numbers could not be read.'));return}
+  var tiles=el('div','tiles');
+  tiles.appendChild(tile('Focus time',ftime(r.focusS)));
+  tiles.appendChild(tile('Finished',''+r.finished));
+  tiles.appendChild(tile('Doing now',''+r.wip));
+  tiles.appendChild(tile('Waiting now',''+r.waiting));
+  tiles.appendChild(tile('Median cycle time',nOf(r.cycle.n,r.cycle.median),true));
+  box.appendChild(tiles);
+  if(r.fams&&r.fams.length){
+    box.appendChild(el('h3',null,'By family'));
+    var wrap=el('div','tabwrap'),tb=el('table','ftab'),hd=el('tr');
+    ['Family','Focus','Finished / all','Median cycle','Waiting'].forEach(function(h){var th=el('th',null,h);th.setAttribute('scope','col');hd.appendChild(th)});
+    tb.appendChild(hd);
+    r.fams.forEach(function(f){
+      var tr=el('tr');
+      tr.appendChild(el('td','fn',f.name||'?'));
+      tr.appendChild(el('td',null,ftime(f.focusS)));
+      tr.appendChild(el('td',null,f.finished+'/'+f.total));
+      tr.appendChild(el('td',null,f.cycleMedian>=0?dur(f.cycleMedian):(f.cycleN?'n = '+f.cycleN:'–')));
+      tr.appendChild(el('td',null,f.waitMs>0?dur(f.waitMs):'–'));
+      tb.appendChild(tr);
+    });
+    wrap.appendChild(tb);box.appendChild(wrap);
+  }
+  if(r.days&&r.days.length){
+    box.appendChild(el('h3',null,'Focus per day'));
+    var mx=0,week=r.days.length<=8;
+    r.days.forEach(function(d){if(d.secs>mx)mx=d.secs});
+    var bars=el('div','bars');
+    r.days.forEach(function(d){
+      var dt=new Date(d.start),col=el('div','bcol');
+      col.setAttribute('role','img');col.setAttribute('aria-label',DAYN[dt.getDay()]+' '+dt.getDate()+': '+ftime(d.secs)+' of focus');
+      if(week)col.appendChild(el('div','bv',d.secs>0?''+Math.round(d.secs/60):''));
+      var bw=el('div','bw'),b=el('div','bar'+(d.secs>0?'':' z'));
+      if(d.secs>0)b.style.height=Math.max(3,Math.round(d.secs/mx*70))+'px';
+      bw.appendChild(b);col.appendChild(bw);
+      col.appendChild(el('div','bl',week?DAYN[dt.getDay()]:((dt.getDate()-1)%7===0?''+dt.getDate():'')));
+      bars.appendChild(col);
+    });
+    box.appendChild(bars);
+    box.appendChild(el('p','where',week?'Minutes of focus on each day.':'Focus on each day of the month; the number under a bar is the day.'));
+  }
+  var mb=el('button','sb','More numbers'+(moreOpen?' ▾':' ▸'));mb.type='button';
+  mb.setAttribute('aria-expanded',moreOpen?'true':'false');mb.onclick=function(){moreOpen=!moreOpen;paintStats()};
+  mb.style.cssText='width:100%;margin:8px 0';box.appendChild(mb);
+  if(moreOpen){
+    var dl=el('div',null);
+    var item=function(k,v){var x=el('div','mi');x.appendChild(el('span','mk',k));x.appendChild(el('span','mv',v));dl.appendChild(x)};
+    item('Lead time, created to finished (median)',nOf(r.lead.n,r.lead.median));
+    item('Oldest card in progress',r.age.oldest>=0?dur(r.age.oldest):'nothing in progress');
+    item('Age of cards in progress (median)',r.age.median>=0?dur(r.age.median)+' (n = '+r.age.n+')':'n = '+r.age.n);
+    item('85th percentile of cycle time',r.cycle.p85>=0?dur(r.cycle.p85)+' (n = '+r.cycle.n+')':'n = '+r.cycle.n);
+    item('Focus ÷ elapsed time (rough proxy)',r.flow>=0?(Math.round(r.flow*1000)/10)+' %':'not enough to say');
+    item('Focus sessions: full · shorter · stopwatch',r.sessions.full+' · '+r.sessions.shorter+' · '+r.sessions.stopwatch);
+    box.appendChild(dl);
+    box.appendChild(el('p','where','Focus ÷ elapsed time is the measured focus of the cards finished in the period divided by the time they took from start to finish. Full: a countdown that reached its target. Shorter: a countdown that ended earlier.'));
+  }
+  box.appendChild(el('p','where','A column counts as Doing, Waiting or Finished by the role it has now; earlier roles are not stored. Doing now counts the cards in Doing and Waiting. In the family table Finished / all is the family\'s progress now; the other columns are for the period. Only steps are counted, never the card they belong to.'));
+}
+
+// ---- backup and export: Android's own file dialogs; the outcome is picked up by pollFile() ----
+function openX(){$('xMsg').textContent='';$('scrim').hidden=false;$('xsheet').hidden=false}
+function closeX(){$('xsheet').hidden=true;$('scrim').hidden=true}
+$('xClose').onclick=closeX;
+function sayX(m){$('xMsg').textContent=m;note(m)}
+function ask(kind){if(!(A.exportFile&&A.exportFile(kind)))sayX('Could not open the file dialog')}
+$('xBackup').onclick=function(){ask('backup')};
+$('xMd').onclick=function(){ask('markdown')};
+$('xCsvS').onclick=function(){ask('csv_sessions')};
+$('xCsvI').onclick=function(){ask('csv_intervals')};
+$('xCsvE').onclick=function(){ask('csv_events')};
+$('xRestore').onclick=function(){if(!(A.restoreFile&&A.restoreFile()))sayX('Could not open the file dialog')};
+var SAVED={backup:'Backup saved',markdown:'Board saved as Markdown',csv_sessions:'Focus sessions saved (CSV)',csv_intervals:'Work intervals saved (CSV)',csv_events:'Card events saved (CSV)'};
+function pollFile(){
+  if(!A.takeFileResult)return;
+  var t=A.takeFileResult();if(!t)return;
+  var r;try{r=JSON.parse(t)}catch(e){return}
+  if(r.kind==='restore-chosen'){if(r.ok)askRestore(r);else sayX(r.msg||'This file cannot be restored');return}
+  sayX(r.ok?(SAVED[r.kind]||'File saved'):(r.msg||'The file could not be saved'));
+}
+function askRestore(r){
+  var when=r.saved?' saved '+r.saved.slice(0,16).replace('T',' '):'';
+  dlg({text:'This replaces the board on this phone with the backup'+when+' ('+r.cards+' cards, '+r.sessions+' focus sessions). A copy of what is on the phone now is kept in the app first.',buttons:[
+    {label:'Replace the board',primary:true,fn:function(){
+      var a={};try{a=JSON.parse(A.confirmRestore())}catch(e){}
+      if(!a.ok)return a.msg||'Could not restore';
+      S=null;pick=null;openSomeday={};$('sheet').hidden=true;closeX();hideBar();render();tick();note(a.msg);
+    }},
+    {label:'Cancel'}]});
+}
+
+// ---- the adviser: one quiet note under the Doing cards, "Not now" keeps it away until the card's state changes ----
+function adviserNote(act){
+  if(!$('wnote').hidden||pendWait!==null||pendFin!==null)return null; // another quiet note is on the screen: one at a time
+  var n={};try{n=JSON.parse(A.adviser?A.adviser():'{}')}catch(e){}
+  if(!n.rule)return null;
+  var t=n.title||'',q,btns=[];
+  var notNow={label:'Not now',aria:'Not now: do not show this again until something changes',fn:function(){if(A.adviserDismiss)A.adviserDismiss(n.key,n.sig);render()}};
+  if(n.rule===1){q='Finishing one first usually helps.'}
+  else if(n.rule===2){q='Bigger than it looks? Split it into steps.';btns.push({label:'Split into steps',fn:function(){openSplit(''+n.card)}})}
+  else if(n.rule===3){
+    q='Still waiting'+(n.reason?' on '+n.reason:'')+'? A nudge, or a different step?';
+    btns.push({label:'Open the card',fn:function(){openSheet(''+n.card)}});
+  }else if(n.rule===4){
+    q='This one has been open a while. Split it, or move it to Later?';
+    btns.push({label:'Split into steps',fn:function(){openSplit(''+n.card)}});
+    var lat=colRole('backlog');
+    if(lat)btns.push({label:'Later',aria:'Move this card to '+lat.name,fn:function(){if(mv(''+n.card,lat.id,-1)){render();bar('Moved to '+lat.name)}}});
+  }else if(n.rule===5){
+    q='All steps finished — finish “'+t+'” too?';t='';
+    btns.push({label:'Finish',primary:true,aria:'Finish '+n.title,fn:function(){finishParent(''+n.card)}});
+  }else return null;
+  btns.push(notNow);
+  var box=el('div','anote');box.setAttribute('role','status');
+  box.appendChild(el('p','q',q));
+  if(t)box.appendChild(el('p','w2','“'+t+'”'));
+  var row=el('div','row');
+  btns.forEach(function(b){
+    var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);
+    x.onclick=function(){b.fn()};row.appendChild(x);
+  });
+  box.appendChild(row);
+  return box;
+}
 
 // ---- focus timer: Java holds the truth (Timer.java); this page only shows it, asking once a second while it is visible ----
 var TS={open:null,uncertain:[],last:null},dlgOpen=false,askedU={};
@@ -804,6 +1039,7 @@ function paintChip(){
   ch.setAttribute('aria-label','Focus timer '+t+(o.status==='paused'?', paused':'')+': open its card');
 }
 function tick(){
+  pollFile();
   var prev=TS.open;getTS();paintChip();
   var sig=function(o){return o?o.id+o.status:''};
   if(prev&&!TS.open){
@@ -825,7 +1061,7 @@ function paintTimer(){
     $('sTimerText').textContent=(o.countdown?clock(o.planned-o.active)+' left':clock(o.active))+(o.status==='paused'?' (paused)':'');
     var pb=$('sPause'),rs=o.status==='paused';pb.textContent=rs?'Resume':'Pause';pb.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
   }else{
-    fb.hidden=false;fb.disabled=!!o;
+    fb.hidden=!!S.openSteps;fb.disabled=!!o;
     fb.setAttribute('aria-label',o?'Start focus: a focus already runs on another card':'Start focus');
     if(o)$('sFocusBox').hidden=true;
   }
