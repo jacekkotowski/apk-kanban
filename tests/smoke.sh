@@ -46,7 +46,7 @@ if [ -n "$S" ]; then
       adb exec-out screencap -p > smoke_running.png
       # Stop sits in the running Doing card: tried by name once, else by its place (about 70 % across; the first card has one line and no first step).
       ST=$(find_once '(Stop|Stop focus and log the time)')
-      [ -n "$ST" ] || ST="$((W * 70 / 100)) $((H * 27 / 100))"
+      [ -n "$ST" ] || ST="$((W * 70 / 100)) $((H * 39 / 100))"
       adb shell input tap $ST; sleep 2
       adb exec-out screencap -p > smoke_stopped.png
       if [ -n "$(python3 tests/chip.py smoke_stopped.png)" ]; then echo "The timer chip is still there after Stop"; FAIL=1; fi
@@ -63,7 +63,7 @@ fi
 
 # The header icon opens the full board; the card must be in Doing ("1 / 3").
 V=$(find_text '(Show the full board)')
-[ -n "$V" ] || V="$((W * 80 / 100)) $((H * 6 / 100))"
+[ -n "$V" ] || V="$((W * 71 / 100)) $((H * 7 / 100))"
 adb shell input tap $V; sleep 2
 adb exec-out screencap -p > smoke_board.png
 if [ -z "$(find_text '[^"]*1 / 3[^"]*')" ]; then echo "The board does not show 1 / 3 in Doing"; FAIL=1; fi
