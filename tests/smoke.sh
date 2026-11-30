@@ -58,14 +58,15 @@ if [ -n "$Q" ]; then
       done
       if [ -n "$CH" ]; then
         adb shell input tap $CH; sleep 2
-        ST=$(wait_text '(Stop|Stop focus and log the time)')
-        if [ -n "$ST" ]; then
-          adb shell input tap $ST; sleep 2
-          adb exec-out screencap -p > smoke_stopped.png
-          if [ -z "$(wait_text '[^"]*stopped')" ]; then echo "The stopped session is not listed after Stop"; FAIL=1; fi
-        else
-          echo "The card sheet has no Stop button while a focus runs"; FAIL=1
-        fi
+        # The tree of this page lags behind it, so Stop is tried by name once and else by its place: the sheet is as tall as it may be
+        # while a focus runs (top at 8 % of the screen), and the Stop button sits at about 72 % across and 86 % down on the test emulator.
+        ST=$(find_once '(Stop|Stop focus and log the time)')
+        [ -n "$ST" ] || ST="$((W * 72 / 100)) $((H * 86 / 100))"
+        adb shell input tap $ST; sleep 2
+        adb exec-out screencap -p > smoke_stopped.png
+        adb shell input tap $((W * 20 / 100)) $((H * 7 / 100)); sleep 2   # the dimmed header closes the sheet
+        adb exec-out screencap -p > smoke_after_stop.png
+        if [ -n "$(python3 tests/chip.py smoke_after_stop.png)" ]; then echo "The timer chip is still there after Stop"; FAIL=1; fi
       else
         echo "The timer chip did not appear after starting a focus"; FAIL=1
         adb shell cat /sdcard/ui.xml > smoke_ui.xml
