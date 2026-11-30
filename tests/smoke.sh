@@ -1,0 +1,35 @@
+#!/bin/bash
+# Runs inside the emulator job: installs the APK, starts it, adds a card, looks at the result.
+# Pictures: smoke.png (the board at start), smoke_added.png (after adding a card). logcat.txt is the log.
+cd "$(dirname "$0")/.."
+adb install -r LittleKanban.apk || exit 1
+adb logcat -c
+adb shell am start -n pl.littlekanban/.MainActivity
+sleep 15
+adb exec-out screencap -p > smoke.png
+
+# Centre of the on-screen element whose text or hint is this, as "x y"; empty when not visible.
+find_text() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | sed 's/></>\n</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
+}
+
+FAIL=0
+for c in "Backlog" "Do Now"; do
+  if [ -z "$(find_text "$c")" ]; then echo "Missing column: $c"; FAIL=1; fi
+done
+P=$(find_text "Add a card( to Backlog)?")
+if [ -n "$P" ]; then
+  adb shell input tap $P; sleep 1
+  adb shell input text "Smoke%stest%scard"; adb shell input keyevent 66; sleep 2
+  if [ -z "$(find_text "Smoke test card")" ]; then echo "The added card is not on the board"; FAIL=1; fi
+else
+  echo "No Add a card field"; FAIL=1
+fi
+adb exec-out screencap -p > smoke_added.png
+adb logcat -d > logcat.txt
+if grep -q "FATAL EXCEPTION" logcat.txt; then echo "The app crashed"; FAIL=1; fi
+[ $FAIL = 0 ] && echo "Smoke test passed"
+exit $FAIL

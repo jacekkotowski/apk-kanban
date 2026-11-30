@@ -1,0 +1,16 @@
+# Little Kanban
+
+Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, javac, d8, zipalign, apksigner (`build.sh`). WebView UI in `app/assets/index.html` (vanilla JS/CSS), a small `@JavascriptInterface` bridge in `MainActivity`, SQLite in `Db.java`. Package `pl.littlekanban`. Interface text is English. Built on the pattern of `jacekkotowski/apk-news-reader` (Stash Reader); leave that repo untouched.
+
+- Plan, decisions, research, phases: `PLAN.md`. One phase at a time; each ends with green CI for the exact commit and a GitHub pre-release.
+- No third-party libraries, no network permission, no account, no analytics, no AI API in the APK.
+- Core classes (listed in `tests/core.txt`) have no Android imports so `bash tests/run.sh` tests them on a PC. Test names are sentences. JS logic that matters (gesture state machine) is tested by `node tests/*.js`.
+- minSdk 26, Java 11 source level: avoid `List.of`, `Map.of`, `String.isBlank`, `strip`, `repeat`.
+- Behaviour and statistics read a column's `role` (backlog/active/blocked/done/custom), never its name.
+- Schema changes are additive: raise `Db.VERSION`, add one block in `onUpgrade`, test upgrade from the previous release. Every card change writes a `card_events` row in the same transaction.
+- Time logs are never invented: a session's time comes from stored timestamps; when recovery is unsure the session is marked `uncertain` and the user corrects it (audit row in `session_corrections`).
+- Never commit `*.keystore` or `signing.env`; never print a password. The key is in the private repo `apk-signing-keys/apk-kanban/`. CI refuses a tag whose APK is not signed with the release key (SHA-256 19:C5:51:AE:…:E9:44).
+- Raise `versionCode`, `versionName` (manifest) and `MainActivity.VERSION` with every release; rewrite `release-notes.md`.
+- Don't call anything working unless the CI run for that exact commit is green. State plainly what was not tested on a phone.
+- Every gesture has a tap alternative in the card sheet (WCAG 2.5.1 / 2.5.7). Touch targets at least 48 px.
+- Plain English in docs and commit messages.
