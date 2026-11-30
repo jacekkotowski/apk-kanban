@@ -36,7 +36,8 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setBlockNetworkLoads(true); // the app never goes online
-        s.setTextZoom(prefs.getInt("textZoom", 100));
+        density = Pinch.clamp(prefs.getInt("textZoom", 100));
+        s.setTextZoom(zoom());
         web.addJavascriptInterface(new Bridge(), "Android");
         setUpPinch();
         // A WebView ignores its own padding, so the system-bar insets go on a parent layout (edge-to-edge, targetSdk 36).
@@ -64,7 +65,14 @@ public class MainActivity extends Activity {
     }
 
     private ScaleGestureDetector pinch;
-    private int pinchStart, pinchZoom;
+    private int density = 100;     // the pinch size of the board in percent (saved); the WebView zoom is this times the phone's font size
+    private int pinchStart;
+
+    /** The WebView text zoom: the pinch density times the phone's font size setting (Settings, Display, Font size). */
+    private int zoom() { return Pinch.effective(density, getResources().getConfiguration().fontScale); }
+
+    /** Tells the page the density, so cards can show less (compact) or more (large). */
+    private void sayDensity() { web.evaluateJavascript("window.setDensity&&setDensity(" + density + ")", null); }
 
     /**
      * Two fingers apart or together change the board density (70 to 170%, steps of 10), ported from Stash Reader.
@@ -77,22 +85,22 @@ public class MainActivity extends Activity {
             private float total = 1f;
             @Override public boolean onScaleBegin(ScaleGestureDetector d) {
                 total = 1f;
-                pinchStart = pinchZoom = web.getSettings().getTextZoom();
+                pinchStart = density;
                 web.evaluateJavascript("window.keepPlace&&keepPlace()", null);
                 return true;
             }
             @Override public boolean onScale(ScaleGestureDetector d) {
                 total *= d.getScaleFactor();
                 int z = Pinch.zoomFor(pinchStart, total);
-                if (z != pinchZoom) {
-                    pinchZoom = z;
-                    web.getSettings().setTextZoom(z);
+                if (z != density) {
+                    density = z;
+                    web.getSettings().setTextZoom(zoom());
                     web.evaluateJavascript("window.backToPlace&&backToPlace()", null);
                 }
                 return true;
             }
             @Override public void onScaleEnd(ScaleGestureDetector d) {
-                if (pinchZoom != pinchStart) prefs.edit().putInt("textZoom", pinchZoom).apply();
+                if (density != pinchStart) { prefs.edit().putInt("textZoom", density).apply(); sayDensity(); } // the cards are redrawn once, when the fingers are up
             }
         });
         pinch.setQuickScaleEnabled(false);
@@ -119,6 +127,7 @@ public class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         applyTheme();
+        web.getSettings().setTextZoom(zoom()); // the phone's font size may have changed
         web.evaluateJavascript("window.render&&render()", null);
     }
 
@@ -188,7 +197,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String addColumn(String name) {
             try { return "" + db.addColumn(name); } catch (Exception e) { return "0"; }
         }
-        @JavascriptInterface public int textZoom() { return prefs.getInt("textZoom", 100); }
+        @JavascriptInterface public int density() { return density; }
 
         // ---- focus timer: the rules are in Timer.java, the storage in Db; session writes never touch the board's Undo ----
         /** The open session with its live seconds, the uncertain ones and the latest closed one. Also settles what must be settled. */

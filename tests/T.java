@@ -32,6 +32,14 @@ public final class T {
         eq("a pinch never goes above the largest density", 170, Pinch.zoomFor(100, 5f));
         eq("a pinch moves in steps of ten percent", 120, Pinch.zoomFor(100, 1.18f));
         eq("a broken scale keeps the size", 100, Pinch.zoomFor(100, Float.NaN));
+        eq("a normal font size leaves the density as it is", 120, Pinch.effective(120, 1f));
+        eq("a large font size of 1.3 makes the text 130 percent of the density", 130, Pinch.effective(100, 1.3f));
+        eq("the density and the font size multiply", 156, Pinch.effective(120, 1.3f));
+        eq("the text zoom never goes above 250 percent", 250, Pinch.effective(170, 2f));
+        eq("the text zoom never goes below 70 percent", 70, Pinch.effective(70, 0.5f));
+        eq("a broken font size counts as normal", 100, Pinch.effective(100, Float.NaN));
+        eq("a zero font size counts as normal", 100, Pinch.effective(100, 0f));
+        eq("a density outside its range is first brought into it", 170, Pinch.effective(500, 1f));
     }
 
     static void ranks() {
