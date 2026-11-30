@@ -18,8 +18,9 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .colhead .n{color:var(--muted);font-weight:400;font-size:14px}
 .colhead .n.over{color:var(--warn);font-weight:600}
 .cards{overflow-y:auto;padding:4px 8px 12px;flex:1;min-height:0}
-.card{position:relative;min-height:56px;background:var(--card);border-radius:10px;padding:12px 52px 12px 14px;margin:0 0 8px;border-left:6px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;will-change:transform}
+.card{position:relative;min-height:56px;background:var(--card);border-radius:10px;padding:12px 52px 12px 14px;margin:0 0 8px;border-left:6px solid var(--fc,transparent);box-shadow:0 1px 2px rgba(0,0,0,.08);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;will-change:transform}
 .card .t{font-size:15px;overflow-wrap:anywhere}
+.tx{min-width:0;flex:1}
 .p1 .t{font-size:20px;font-weight:700}.p2 .t,.p3 .t{font-size:17px;font-weight:600}
 .p1{background:color-mix(in srgb,var(--card) 88%,var(--accent))}
 .p2,.p3{background:color-mix(in srgb,var(--card) 94%,var(--accent))}
@@ -101,6 +102,26 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .foot button{min-height:48px;min-width:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 8px;text-decoration:underline}
 .foot span{opacity:.6}
 .big3{margin-top:4px}
+/* families: a thick stripe in the family colour AND an initial badge (meaning is never by colour alone); progress "2/5" on a parent */
+.card.fam{display:flex;align-items:center;gap:4px;border-left-width:8px;padding-left:4px}
+.dcard.fam{border-left:8px solid var(--fc);position:relative;padding-right:56px}
+.dcard .fb{position:absolute;top:4px;right:4px}
+.fb{flex:0 0 48px;width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fbc{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font:700 15px system-ui,sans-serif;color:#fff}
+.dark .fbc{color:#1B2A41}
+.pg{display:inline-block;margin-left:8px;padding:0 8px;border-radius:10px;background:var(--col);color:var(--fg);font:600 13px/20px system-ui,sans-serif;font-variant-numeric:tabular-nums;vertical-align:2px}
+.wt{display:block;color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.flist .sb{display:block;width:100%;text-align:left;margin-bottom:6px;min-height:48px;padding:6px 10px}
+.flist .sb small{display:block;color:var(--muted);font-size:13px}
+/* the quiet note at the bottom: one question, a few buttons, never a dialog */
+#wnote{position:fixed;left:12px;right:12px;bottom:76px;z-index:39;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:10px 12px 6px;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+#wnote .q{font-weight:600;margin:0 0 2px}
+#wnote .w2{color:var(--muted);font-size:14px;margin:0 0 8px;overflow-wrap:anywhere}
+#wnote .row{flex-wrap:wrap;margin-bottom:4px}
+#wnote .sb{flex:1 1 120px;padding:0 6px}
+#splitsheet .row input{margin-bottom:0}
+#splitsheet .arrow{flex:0 0 48px}
+.err{color:var(--red);font-size:14px;margin:0 0 8px}
 .big3 .sb{flex:1}
 </style>
 </head><body>
@@ -122,6 +143,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
     <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
     <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
     <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
+    <div class="row"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button></div>
     <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
     <div id="sCols" hidden></div>
     <div id="sSess"></div>
@@ -134,6 +156,17 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row" style="margin-top:8px"><input id="mNew" aria-label="Name of a new column" placeholder="New column name" maxlength="40" style="margin-bottom:0"><button class="sb" id="mAdd" aria-label="Add the column" style="flex:0 0 110px">Add column</button></div>
   <div class="row" style="margin-top:8px"><button class="sb" id="mClose" aria-label="Close column editor">Close</button></div>
 </div>
+<div class="sheet" id="splitsheet" role="dialog" aria-modal="true" aria-label="Split into steps" hidden>
+  <h2 id="spTitle">Split into steps</h2>
+  <div class="where">One verb, one result you can see. About 10&ndash;30 minutes each.</div>
+  <div id="spRows"></div>
+  <div class="row"><button class="sb" id="spAdd" aria-label="Add another step">Add a step</button></div>
+  <div class="err" id="spErr" role="alert"></div>
+  <div class="row"><button class="sb primary big" id="spAccept" aria-label="Accept: make these steps">Accept</button><button class="sb big" id="spCancel" aria-label="Cancel: do not split">Cancel</button></div>
+  <div class="where" id="spLine"></div>
+  <div class="row"><button class="sb" id="spCopy" aria-label="Copy a prompt for Claude to the clipboard">Copy prompt for Claude</button></div>
+</div>
+<div id="wnote" role="status" aria-live="polite" hidden></div>
 <div id="dscrim" hidden></div>
 <div id="dlg" role="alertdialog" aria-modal="true" aria-label="Question" hidden></div>
 <div id="swbar" role="status" aria-live="polite" hidden><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
@@ -166,6 +199,7 @@ function render(){
   $('title').textContent=V==='doing'?'Doing':(B.name||'Little Kanban');
   $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';
   if(V==='doing')renderDoing();else renderBoard();
+  paintChip();afterMove();
 }
 function showBoard(colId){
   V='board';render();
@@ -179,11 +213,61 @@ function addTo(col,input){
   var v=input.value;
   if(A.addCard&&A.addCard(''+col.id,v)!=='0'){input.value='';hideBar();render()}
 }
+// ---- families: a colour stripe and an initial badge on every card of a family; "2/5" on a parent; tap the badge for the family's cards ----
+function famOf(k){
+  if(!k.family)return null;var fs=B.families||[];
+  for(var i=0;i<fs.length;i++)if(String(fs[i].id)===String(k.family))return fs[i];
+  return null;
+}
+function famColour(f){return document.documentElement.classList.contains('dark')?f.dark:f.light}
+function famBadge(card,k){
+  var f=famOf(k);if(!f)return null;
+  card.classList.add('fam');card.style.setProperty('--fc',famColour(f));
+  var b=el('div','fb');b.setAttribute('role','button');b.tabIndex=0;
+  b.setAttribute('aria-label','Family '+f.letter+', '+f.name+' ('+f.colourName+'). List its cards');
+  var c=el('span','fbc',f.letter);c.style.background=famColour(f);c.setAttribute('aria-hidden','true');b.appendChild(c);
+  b.onclick=function(e){e.stopPropagation();showFamily(f.id)};
+  b.onkeydown=function(e){if(e.key==='Enter'){e.stopPropagation();showFamily(f.id)}};
+  return b;
+}
+function progPill(k){
+  if(!k.prog)return null;
+  var p=el('span','pg',k.prog[0]+'/'+k.prog[1]);p.setAttribute('aria-label',k.prog[0]+' of '+k.prog[1]+' steps finished');
+  return p;
+}
+function kidsOf(id){var n=0;B.columns.forEach(function(c){c.cards.forEach(function(k){if(k.parent!==undefined&&String(k.parent)===String(id))n++})});return n}
+function showFamily(fid){
+  var f=null,fs=B.families||[];for(var i=0;i<fs.length;i++)if(String(fs[i].id)===String(fid))f=fs[i];
+  if(!f)return;
+  var all=[],ids={};
+  B.columns.forEach(function(c){c.cards.forEach(function(k){if(String(k.family)===String(fid)){all.push({k:k,col:c});ids[k.id]=1}})});
+  var out=[];
+  (function walk(parent,depth){
+    all.forEach(function(x){
+      var isRoot=x.k.parent===undefined||!ids[x.k.parent];
+      if(parent===null?isRoot:(x.k.parent!==undefined&&String(x.k.parent)===String(parent))){out.push({x:x,d:depth});walk(x.k.id,depth+1)}
+    });
+  })(null,0);
+  dlg({text:f.letter+' · '+f.name+' ('+f.colourName+'): '+all.length+' card'+(all.length===1?'':'s'),buttons:[{label:'Close'}]});
+  var list=el('div','flist'),box=$('dlg');
+  out.forEach(function(o){
+    var k=o.x.k,b=el('button','sb');b.type='button';b.style.marginLeft=Math.min(o.d,3)*14+'px';b.style.width='calc(100% - '+Math.min(o.d,3)*14+'px)';
+    var fin=o.x.col.role==='done';
+    b.appendChild(document.createTextNode((fin?'✓ ':'')+k.title+(k.prog?' ('+k.prog[0]+'/'+k.prog[1]+')':'')));
+    b.appendChild(el('small',null,o.x.col.name));
+    b.setAttribute('aria-label',k.title+', in '+o.x.col.name+(fin?', finished':'')+'. Open the card');
+    b.onclick=function(){closeDlg();openSheet(k.id)};
+    list.appendChild(b);
+  });
+  box.insertBefore(list,box.querySelector('p').nextSibling);
+}
 function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
 function doingCard(k,i){
   var d=el('div','dcard'+(i===0?' d1':''));
-  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.next?'. First step: '+k.next:'')+'. Open the card');
-  m.appendChild(el('span','rk','#'+(i+1)));m.appendChild(el('span','t',k.title));
+  var m=el('button','dmain');m.setAttribute('aria-label',k.title+(k.prog?'. '+k.prog[0]+' of '+k.prog[1]+' steps finished':'')+(k.next?'. First step: '+k.next:'')+'. Open the card');
+  var fb=famBadge(d,k);if(fb)d.appendChild(fb);
+  m.appendChild(el('span','rk','#'+(i+1)));
+  var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
   if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
   m.onclick=function(){openSheet(k.id)};d.appendChild(m);
   if(runningCard(k)){
@@ -215,7 +299,7 @@ function doingCard(k,i){
 function renderDoing(){
   var d=$('doing');d.textContent='';getTS();
   var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
-  d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused'));
+  if(t.finished>0||Math.floor(t.focusSecs/60)>0)d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused')); // nothing while both are zero
   if(!act){
     d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
   }else if(!cards.length){
@@ -224,7 +308,7 @@ function renderDoing(){
     if(later)later.cards.forEach(function(k){
       if(n>=5||k.someday)return;n++;
       var b=el('button','pull',k.title);b.setAttribute('aria-label','Do this now: '+k.title);
-      b.onclick=function(){if(A.moveCard(''+k.id,''+act.id,-1)){render();bar('Moved to Doing')}};
+      b.onclick=function(){if(mv(k.id,act.id,-1)){render();bar('Moved to Doing')}};
       d.appendChild(b);
     });
     var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.maxLength=200;inp.setAttribute('aria-label','Add something to Doing');
@@ -283,8 +367,12 @@ function renderBoard(){
     function draw(k,i){
       var lv=level(i,c.role==='active'),d=el('div','card'+(lv?' p'+lv:''));
       d.setAttribute('role','button');d.tabIndex=0;d.dataset.id=k.id;d.dataset.ci=ci;
-      if(lv)d.appendChild(el('span','rank','#'+lv));
-      d.appendChild(el('span','t',k.title));
+      var fb=famBadge(d,k);if(fb)d.appendChild(fb);
+      var tx=el('div','tx');
+      if(lv)tx.appendChild(el('span','rank','#'+lv));
+      var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
+      if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
+      d.appendChild(tx);
       var g=el('div','grip','⋮⋮');g.setAttribute('aria-label','Drag handle: drag up or down to change priority');d.appendChild(g);
       d.onkeydown=function(e){if(e.key==='Enter')openSheet(k.id)};
       d.onclick=function(){if(now()-lastTouchEnd>700)openSheet(k.id)};
@@ -351,7 +439,7 @@ function apply(c,r){
     if(!to||!A.moveCard){reset(c);return}
     guardMove(id,to.role,to.id,function(stop){
       if(stop)A.stopTimer();
-      if(A.moveCard(''+id,''+to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
+      if(mv(id,to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
     },function(){reset(c)},false);
   }else if(d.type==='rank'){
     finish(c);
@@ -362,12 +450,13 @@ function apply(c,r){
     var tc=colById(t.colId);
     guardMove(id,tc&&tc.role,t.colId,function(stop){
       if(stop)A.stopTimer();
-      if(A.moveCard(''+id,''+t.colId,t.idx)){render();bar('Moved')}else render();
+      if(mv(id,t.colId,t.idx)){render();bar('Moved')}else render();
     },function(){render()},false);
   }
 }
 board.addEventListener('touchstart',function(e){
   if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
+  if(e.target.closest&&e.target.closest('.fb'))return; // the family badge is a button of its own
   var card=e.target.closest&&e.target.closest('.card');
   if(!card||!window.Gesture)return;
   if(cur){clearTimeout(cur.timer);cur=null}
@@ -450,7 +539,7 @@ function openSheet(id){
   var f=find(id);if(!f)return;
   S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false};
   $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';
-  $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length;
+  $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
   var fin=colRole('done'),lat=colRole('backlog'),wai=colRole('blocked');
@@ -487,27 +576,184 @@ function act(fn,msg,role,destCol,archive){
     var ok=fn(id);render();tick();if(ok)bar(msg);
   },null,archive);
 }
-$('sPrev').onclick=function(){var f=find(S.id),to=B.columns[f.ci-1];act(function(id){return A.moveCard(''+id,''+to.id,-1)},'Moved to '+to.name,to.role,to.id)};
-$('sNext').onclick=function(){var f=find(S.id),to=B.columns[f.ci+1];act(function(id){return A.moveCard(''+id,''+to.id,-1)},'Moved to '+to.name,to.role,to.id)};
+$('sPrev').onclick=function(){var f=find(S.id),to=B.columns[f.ci-1];act(function(id){return mv(id,to.id,-1)},'Moved to '+to.name,to.role,to.id)};
+$('sNext').onclick=function(){var f=find(S.id),to=B.columns[f.ci+1];act(function(id){return mv(id,to.id,-1)},'Moved to '+to.name,to.role,to.id)};
 $('sUp').onclick=function(){act(function(id){return A.shiftCard(''+id,-1)},'Moved up')};
 $('sDown').onclick=function(){act(function(id){return A.shiftCard(''+id,1)},'Moved down')};
-$('sArchive').onclick=function(){act(function(id){return A.archiveCard(''+id)},'Archived',null,null,true)};
-$('sFinish').onclick=function(){var d=colRole('done');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Finished',d.role,d.id)};
-$('sLater').onclick=function(){var d=colRole('backlog');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Moved to '+d.name,d.role,d.id)};
-$('sWait').onclick=function(){var d=colRole('blocked');if(!d)return;act(function(id){return A.moveCard(''+id,''+d.id,-1)},'Moved to '+d.name,d.role,d.id)};
+// A card with steps never leaves orphans: archive the steps too, or keep them (they lose their parent but keep their family).
+function archiveIt(withSteps){act(function(id){return A.archiveCard(''+id,withSteps)},withSteps?'Archived with its steps':'Archived; the steps are kept',null,null,true)}
+$('sArchive').onclick=function(){
+  var n=kidsOf(S.id);
+  if(!n){archiveIt(false);return}
+  dlg({text:'“'+S.title+'” has '+n+' step'+(n>1?'s':'')+'. Archive them too?',buttons:[
+    {label:'Archive the steps too',primary:true,fn:function(){closeDlg();archiveIt(true);return false}},
+    {label:'Keep the steps',fn:function(){closeDlg();archiveIt(false);return false}},
+    {label:'Cancel'}]});
+};
+$('sFinish').onclick=function(){var d=colRole('done');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Finished',d.role,d.id)};
+$('sLater').onclick=function(){var d=colRole('backlog');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Moved to '+d.name,d.role,d.id)};
+$('sWait').onclick=function(){var d=colRole('blocked');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Moved to '+d.name,d.role,d.id)};
 $('sMore').onclick=function(){setMore($('sMoreBox').hidden)};
 $('sMoveTo').onclick=function(){
   var f=find(S.id),box=$('sCols');box.textContent='';
   B.columns.forEach(function(c){
     if(c.id===f.col.id)return;
     var b=el('button','sb',c.name);b.style.cssText='width:100%;margin-bottom:8px';b.setAttribute('aria-label','Move to column '+c.name);
-    b.onclick=function(){act(function(id){return A.moveCard(''+id,''+c.id,-1)},'Moved to '+c.name,c.role,c.id)};
+    b.onclick=function(){act(function(id){return mv(id,c.id,-1)},'Moved to '+c.name,c.role,c.id)};
     box.appendChild(b);
   });
   box.hidden=!box.hidden;
 };
 $('sClose').onclick=closeSheet;
 $('scrim').onclick=function(){if(!$('sheet').hidden)closeSheet();else if(!$('msheet').hidden)closeMenu()};
+
+// ---- moves: every move goes through mv(), which remembers when a card ENTERED Waiting (a quiet question follows) or Finished (a parent may be offered) ----
+var pendWait=null,pendFin=null,wTimer=0;
+function mv(id,colId,idx){
+  var f=find(id),to=colById(colId),was=f?f.col.role:null;
+  var ok=!!A.moveCard&&A.moveCard(''+id,''+colId,idx);
+  if(ok&&to){
+    if(to.role==='blocked'&&was!=='blocked')pendWait=id;      // entering Waiting; a move inside Waiting asks nothing
+    else if(to.role==='done'&&was!=='done')pendFin=id;
+  }
+  return ok;
+}
+// The note: one question and a few buttons at the bottom, never a dialog; it fades after 20 s and is never shown again for the same move.
+function showNote(q,sub,buttons){
+  var n=$('wnote');n.textContent='';
+  n.appendChild(el('p','q',q));
+  if(sub)n.appendChild(el('p','w2',sub));
+  var r=el('div','row');
+  buttons.forEach(function(b){
+    var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);
+    x.onclick=function(){hideNote();if(b.fn)b.fn()};r.appendChild(x);
+  });
+  n.appendChild(r);n.hidden=false;
+  clearTimeout(wTimer);wTimer=setTimeout(hideNote,20000);
+}
+function hideNote(){clearTimeout(wTimer);$('wnote').hidden=true}
+function afterMove(){
+  if(pendWait!==null){var w=pendWait;pendWait=null;pendFin=null;showWaitNote(w);return}
+  if(pendFin!==null){var d=pendFin;pendFin=null;var p=A.parentToFinish?A.parentToFinish(''+d):'0';if(p&&p!=='0')showFinishNote(p)}
+}
+function showWaitNote(id){
+  var f=find(id);if(!f)return;
+  showNote('Waiting on something?','“'+f.card.title+'”',[
+    {label:'What is it?',aria:'Say what this card is waiting on',fn:function(){askWaiting(id)}},
+    {label:'Split into smaller steps',fn:function(){openSplit(id)}},
+    {label:'Move elsewhere',aria:'Move this card to another column',fn:function(){openSheet(id);setMore(true);$('sMoveTo').onclick()}},
+    {label:'Not now',aria:'Not now: do not ask about this card again'}]);
+}
+function askWaiting(id){
+  var f=find(id);if(!f)return;
+  dlg({text:'What is “'+f.card.title+'” waiting on?',fields:[{name:'w',label:'What is it?',value:''}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      if(!v.w.trim())return 'Write a few words, or Cancel';
+      if(!A.setImpediment||!A.setImpediment(''+id,v.w))return 'Could not save';
+      render();note('Saved: shown on the card as Waiting');
+    }},
+    {label:'Cancel'}]});
+}
+function showFinishNote(pid){
+  var f=find(pid);if(!f)return;
+  showNote('All steps finished — finish “'+f.card.title+'” too?',null,[
+    {label:'Finish',primary:true,aria:'Finish '+f.card.title,fn:function(){
+      var d=colRole('done');if(!d)return;
+      guardMove(pid,'done',d.id,function(stop){
+        if(stop)A.stopTimer();
+        if(mv(pid,d.id,-1)){render();tick();bar('Finished')}
+      },null,false);
+    }},
+    {label:'Not yet',aria:'Not yet: leave this card as it is'}]);
+}
+
+// ---- split editor: rows of steps (3 empty ones to start); pasting lines fills rows; Copy prompt puts a plain prompt on the clipboard ----
+var SP=null;
+function spRows(){return Array.prototype.slice.call($('spRows').children)}
+function spNumber(){spRows().forEach(function(r,i){r.inp.setAttribute('aria-label','Step '+(i+1));r.rm.setAttribute('aria-label','Remove step '+(i+1))})}
+function spMake(val){
+  var r=el('div','row'),i=el('input'),x=el('button','sb arrow','✕');
+  i.value=val||'';i.maxLength=200;i.placeholder='One verb, one result';x.type='button';
+  r.inp=i;r.rm=x;r.appendChild(i);r.appendChild(x);
+  i.onkeydown=function(e){
+    if(e.key!=='Enter')return;
+    e.preventDefault();
+    var nx=r.nextSibling;if(nx)nx.inp.focus();else i.blur();
+  };
+  i.addEventListener('paste',function(e){
+    var cd=e.clipboardData||window.clipboardData,t=cd?cd.getData('text'):'';
+    if(!t||!/[\r\n]/.test(t))return; // one line pastes as usual
+    e.preventDefault();spFill(r,spLines(t));
+  });
+  x.onclick=function(){
+    if(spRows().length>1){r.parentNode.removeChild(r)}else{i.value=''}
+    spNumber();
+  };
+  return r;
+}
+// Lines of a pasted text: no empty ones, no bullet or number in front ("1.", "2)", "-", "*", "•").
+function spLines(t){
+  return t.split(/\r?\n/).map(function(l){return l.replace(/^\s*(?:[-*•–]+|\d+[.)])\s*/,'').trim()}).filter(function(l){return l});
+}
+function spAfter(r,val){
+  var n=spMake(val),box=$('spRows');
+  if(r.nextSibling)box.insertBefore(n,r.nextSibling);else box.appendChild(n);
+  return n;
+}
+// The first line goes into the row you pasted in (when it is empty), the others into the empty rows below it; more lines make more rows.
+function spFill(r,lines){
+  var cur=r,placed=false;
+  lines.slice(0,30).forEach(function(ln){
+    var t;
+    if(!placed&&!r.inp.value.trim())t=r;
+    else{var nx=cur.nextSibling;t=(nx&&!nx.inp.value.trim())?nx:spAfter(cur,'')}
+    t.inp.value=ln;cur=t;placed=true;
+  });
+  spNumber();
+}
+function promptFor(k){
+  var p='Split this task into 3 to 7 small, actionable steps. Each step is one verb and one result I can see, about 10 to 30 minutes. Answer with one step per line, no numbers, nothing else.\n\nTask: '+k.title;
+  if(k.next)p+='\nFirst step: '+k.next;
+  if(k.note)p+='\nNote: '+k.note;
+  return p;
+}
+function spLine(k){
+  var parts=['the title'];if(k.next)parts.push('the first step');if(k.note)parts.push('the note');
+  return 'Copy prompt copies only '+parts.join(', ').replace(/, ([^,]*)$/,' and $1')+' of this card, with a request for 3 to 7 small steps, one per line. Nothing is sent from the app: you paste it into Claude yourself, then paste the answer here.';
+}
+function openSplit(id){
+  var f=find(id);if(!f)return;
+  SP={id:id,card:f.card};
+  hideNote();
+  $('spTitle').textContent='Split “'+f.card.title+'” into steps';
+  var box=$('spRows');box.textContent='';
+  for(var i=0;i<3;i++)box.appendChild(spMake(''));
+  spNumber();$('spErr').textContent='';$('spLine').textContent=spLine(f.card);
+  $('scrim').hidden=false;$('splitsheet').hidden=false;
+}
+function closeSplit(){SP=null;$('splitsheet').hidden=true;$('scrim').hidden=true}
+$('sSplit').onclick=function(){
+  var id=S.id;saveText();S=null;$('sheet').hidden=true;$('scrim').hidden=true;
+  render();openSplit(id);
+};
+$('spAdd').onclick=function(){var rs=spRows();if(rs.length>=30)return;var n=spAfter(rs[rs.length-1]||null,'');spNumber();n.inp.focus()};
+$('spCancel').onclick=closeSplit;
+$('spAccept').onclick=function(){
+  if(!SP)return;
+  var steps=spRows().map(function(r){return r.inp.value.trim()}).filter(function(v){return v});
+  if(!steps.length){$('spErr').textContent='Write at least one step, or Cancel';return}
+  var n=A.splitCard?A.splitCard(''+SP.id,JSON.stringify(steps)):0;
+  if(!n){$('spErr').textContent='Could not split this card';return}
+  closeSplit();render();note(n+' step'+(n>1?'s':'')+' added to Later');
+};
+$('spCopy').onclick=function(){
+  if(!SP)return;
+  var ok=false,txt=promptFor(SP.card);
+  try{ok=!!(A.copyText&&A.copyText(txt))}catch(e){}
+  if(!ok&&navigator.clipboard&&navigator.clipboard.writeText){try{navigator.clipboard.writeText(txt);ok=true}catch(e){}}
+  $('spErr').textContent='';
+  note(ok?'Copied. Paste it into Claude, then paste the answer into a step here':'Could not copy');
+};
 
 // ---- overflow menu: edit columns (name, role, WIP limit, order, add) ----
 var ROLES=[['backlog','Later'],['active','Doing'],['blocked','Waiting'],['done','Finished'],['custom','Custom']];
@@ -545,9 +791,14 @@ function clock(s){s=Math.max(0,Math.floor(s));return two(Math.floor(s/60))+':'+t
 function hm(s){var m=Math.floor(s/60);return m<1?'under 1 min':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
 function note(t){swBar(t,false);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
 function colById(id){for(var i=0;i<B.columns.length;i++)if(String(B.columns[i].id)===String(id))return B.columns[i];return null}
+function shownOnDoing(){
+  var o=TS.open,act=colRole('active');
+  if(!o||V!=='doing'||!act)return false;
+  return act.cards.slice(0,3).some(function(k){return String(k.id)===String(o.card)});
+}
 function paintChip(){
   var o=TS.open,ch=$('chip');
-  if(!o){ch.hidden=true;return}
+  if(!o||shownOnDoing()){ch.hidden=true;return} // the time appears once: in the Doing card, or in the header
   var t=clock(o.countdown?o.planned-o.active:o.active);
   ch.hidden=false;ch.textContent=(o.status==='paused'?'⏸ ':'')+t;
   ch.setAttribute('aria-label','Focus timer '+t+(o.status==='paused'?', paused':'')+': open its card');
