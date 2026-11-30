@@ -15,7 +15,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-alpha4";
+    static final String VERSION = "0.2.0-alpha5";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -137,8 +137,35 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean editCard(String cardId, String title, String note, String next) {
             try { return db.editCard(Long.parseLong(cardId), title, note, next); } catch (Exception e) { return false; }
         }
-        @JavascriptInterface public boolean archiveCard(String cardId) {
-            try { return db.archiveCard(Long.parseLong(cardId)); } catch (Exception e) { return false; }
+        /** withSteps: also archive every step of the card; false detaches the steps (they keep their family). */
+        @JavascriptInterface public boolean archiveCard(String cardId, boolean withSteps) {
+            try { return db.archiveCard(Long.parseLong(cardId), withSteps); } catch (Exception e) { return false; }
+        }
+        /** What a card in Waiting waits on (saved as the info of the move that put it there). */
+        @JavascriptInterface public boolean setImpediment(String cardId, String text) {
+            try { return db.setImpediment(Long.parseLong(cardId), text); } catch (Exception e) { return false; }
+        }
+        /** titlesJson: a JSON array of step titles; returns how many step cards were made. */
+        @JavascriptInterface public int splitCard(String cardId, String titlesJson) {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(titlesJson);
+                java.util.List<String> t = new java.util.ArrayList<>();
+                for (int i = 0; i < a.length(); i++) t.add(a.optString(i, ""));
+                return db.splitCard(Long.parseLong(cardId), t);
+            } catch (Exception e) { return 0; }
+        }
+        /** The parent whose steps are all finished now ("0" when there is none). */
+        @JavascriptInterface public String parentToFinish(String cardId) {
+            try { return "" + db.parentToFinish(Long.parseLong(cardId)); } catch (Exception e) { return "0"; }
+        }
+        /** Puts text on the clipboard. The page decides what the text is; nothing leaves the phone. */
+        @JavascriptInterface public boolean copyText(String text) {
+            try {
+                final android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                final android.content.ClipData d = android.content.ClipData.newPlainText("Little Kanban", text == null ? "" : text);
+                runOnUiThread(() -> cm.setPrimaryClip(d));
+                return true;
+            } catch (Exception e) { return false; }
         }
         @JavascriptInterface public boolean undo() { return db.undo(); }
         @JavascriptInterface public boolean renameColumn(String columnId, String name) {

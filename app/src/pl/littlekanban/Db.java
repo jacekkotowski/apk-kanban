@@ -101,19 +101,23 @@ final class Db extends SQLiteOpenHelper {
             out.put("id", board).put("name", c.getString(1));
         }
         long wall = System.currentTimeMillis();
+        List<Family.Node> nodes = nodes(db);
         JSONArray cols = new JSONArray();
         try (Cursor c = db.rawQuery("SELECT id, name, role, wip_limit FROM columns WHERE board_id=? AND archived=0 ORDER BY ord", new String[]{"" + board})) {
             while (c.moveToNext()) {
                 JSONObject col = new JSONObject().put("id", c.getLong(0)).put("name", c.getString(1)).put("role", c.getString(2));
                 if (!c.isNull(3)) col.put("wip", c.getInt(3));
                 JSONArray cards = new JSONArray();
-                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id, next_step, COALESCE((SELECT MAX(at) FROM card_events WHERE card_id=cards.id), created) FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
+                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id, next_step, COALESCE((SELECT MAX(at) FROM card_events WHERE card_id=cards.id), created), (SELECT info FROM card_events e WHERE e.card_id=cards.id AND e.type='move' AND e.to_col=cards.column_id ORDER BY e.id DESC LIMIT 1) FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
                     while (k.moveToNext()) {
                         JSONObject card = new JSONObject().put("id", k.getLong(0)).put("title", k.getString(1)).put("note", k.getString(2));
                         if (!k.isNull(3)) card.put("parent", k.getLong(3));
                         if (!k.isNull(4)) card.put("family", k.getLong(4));
                         if (!k.isNull(5)) card.put("next", k.getString(5)); // absent = never asked, empty = skipped
                         if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
+                        if ("blocked".equals(col.getString("role")) && !k.isNull(7) && !k.getString(7).isEmpty()) card.put("waiting", k.getString(7)); // what the card waits on
+                        int[] pr = Family.progress(nodes, k.getLong(0));
+                        if (pr[1] > 0) card.put("prog", new JSONArray().put(pr[0]).put(pr[1])); // a parent: finished leaves, all leaves
                         cards.put(card);
                     }
                 }
@@ -122,15 +126,34 @@ final class Db extends SQLiteOpenHelper {
             }
         }
         out.put("today", todayJson(db, wall));
+        JSONArray fams = new JSONArray();
+        try (Cursor c = db.rawQuery("SELECT id, name, colour FROM families ORDER BY id", null)) {
+            while (c.moveToNext()) {
+                int ci = Math.max(0, Math.min(c.getInt(2), Family.LIGHT.length - 1));
+                String nm = c.isNull(1) ? "" : c.getString(1);
+                fams.put(new JSONObject().put("id", c.getLong(0)).put("name", nm).put("letter", Family.initial(nm)).put("colour", ci)
+                        .put("colourName", Family.NAMES[ci]).put("light", Family.LIGHT[ci]).put("dark", Family.DARK[ci]));
+            }
+        }
+        out.put("families", fams);
         return out.put("columns", cols).toString();
     }
 
-    /** "Today" in the phone's time zone: cards finished since local midnight, and focus seconds of work intervals clipped to today. Uncertain sessions are not counted until the user settles them. */
+    /** Every card that is not archived as the rules of splitting see it: its parent, and whether it sits in a column with the role done. */
+    private static List<Family.Node> nodes(SQLiteDatabase db) {
+        List<Family.Node> out = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT k.id, k.parent_id, o.role FROM cards k JOIN columns o ON o.id=k.column_id WHERE k.archived=0", null)) {
+            while (c.moveToNext()) out.add(new Family.Node(c.getLong(0), c.isNull(1) ? null : Long.valueOf(c.getLong(1)), "done".equals(c.getString(2))));
+        }
+        return out;
+    }
+
+    /** "Today" in the phone's time zone: cards finished since local midnight (a card with steps is not an action, so it is not counted), and focus seconds of work intervals clipped to today. Uncertain sessions are not counted until the user settles them. */
     private static JSONObject todayJson(SQLiteDatabase db, long wall) throws Exception {
         java.util.TimeZone tz = java.util.TimeZone.getDefault();
         long from = Calm.dayStart(wall, tz), to = Calm.dayEnd(wall, tz), secs = 0;
         int finished = 0;
-        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM cards WHERE done>=? AND done<?", new String[]{"" + from, "" + to})) {
+        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM cards WHERE done>=? AND done<? AND NOT EXISTS (SELECT 1 FROM cards ch WHERE ch.parent_id=cards.id AND ch.archived=0)", new String[]{"" + from, "" + to})) {
             if (c.moveToFirst()) finished = c.getInt(0);
         }
         try (Cursor c = db.rawQuery("SELECT i.start_wall, i.end_wall FROM work_intervals i JOIN work_sessions s ON s.id=i.session_id"
@@ -263,20 +286,131 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
-    /** Soft delete: the card stays in the database with archived=1 and keeps its history. */
-    synchronized boolean archiveCard(final long cardId) {
+    /**
+     * Soft delete: the card stays in the database with archived=1 and keeps its history. A card with steps never leaves orphans:
+     * withSteps archives every step below it too, otherwise the steps are detached (no parent) and keep their family.
+     */
+    synchronized boolean archiveCard(final long cardId, final boolean withSteps) {
         return mutate((db, now) -> {
-            long colId;
-            try (Cursor c = db.rawQuery("SELECT column_id FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+            try (Cursor c = db.rawQuery("SELECT 1 FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
                 if (!c.moveToFirst()) return false;
-                colId = c.getLong(0);
             }
-            int idx = columnIds(db, colId, 0).indexOf(cardId);
-            db.execSQL("UPDATE cards SET archived=1 WHERE id=?", new Object[]{cardId});
-            writeOrder(db, columnIds(db, colId, 0));
-            event(db, cardId, now, "archive", colId, null, idx, null);
+            List<Long> gone = new ArrayList<>();
+            gone.add(cardId);
+            if (withSteps) gone.addAll(Family.descendants(nodes(db), cardId));
+            else {
+                List<Long> kids = new ArrayList<>();
+                try (Cursor c = db.rawQuery("SELECT id FROM cards WHERE parent_id=? AND archived=0", new String[]{"" + cardId})) {
+                    while (c.moveToNext()) kids.add(c.getLong(0));
+                }
+                for (long k : kids) {
+                    db.execSQL("UPDATE cards SET parent_id=NULL WHERE id=?", new Object[]{k});
+                    event(db, k, now, "detach", null, null, null, null, "The card with these steps was archived");
+                }
+            }
+            java.util.Set<Long> cols = new java.util.LinkedHashSet<>();
+            for (long id : gone) {
+                long colId;
+                try (Cursor c = db.rawQuery("SELECT column_id FROM cards WHERE id=?", new String[]{"" + id})) {
+                    if (!c.moveToFirst()) continue;
+                    colId = c.getLong(0);
+                }
+                int idx = columnIds(db, colId, 0).indexOf(id);
+                db.execSQL("UPDATE cards SET archived=1 WHERE id=?", new Object[]{id});
+                cols.add(colId);
+                event(db, id, now, "archive", colId, null, idx, null);
+            }
+            for (long colId : cols) writeOrder(db, columnIds(db, colId, 0));
             return true;
         });
+    }
+
+    /** Saves what a card in Waiting is waiting on, as the info of the move that put it there. False when the card is not in a blocked column or the text is empty. */
+    synchronized boolean setImpediment(final long cardId, String text) {
+        final String s = Flow.clean(text, 200);
+        if (s == null) return false;
+        return tx((db, wall, el, boot) -> {
+            long col;
+            try (Cursor c = db.rawQuery("SELECT column_id FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                col = c.getLong(0);
+            }
+            if (!"blocked".equals(role(db, col))) return false;
+            long ev = -1;
+            try (Cursor c = db.rawQuery("SELECT id FROM card_events WHERE card_id=? AND type='move' AND to_col=? ORDER BY id DESC LIMIT 1", new String[]{"" + cardId, "" + col})) {
+                if (c.moveToFirst()) ev = c.getLong(0);
+            }
+            if (ev < 0) return false;
+            db.execSQL("UPDATE card_events SET info=? WHERE id=?", new Object[]{s, ev});
+            return true;
+        });
+    }
+
+    /**
+     * Splits a card into steps: each non-empty title becomes a child card (parent = this card, the same family) at the top of Later, in the order given.
+     * A card without a family gets a new one named after the top card of its chain, with the next colour of the palette. The card itself stays where it is.
+     * Returns the number of steps made. Not undoable: Undo restores cards that existed, and (as for a new card) the steps are new.
+     */
+    synchronized int splitCard(final long cardId, List<String> titles) {
+        final List<String> t = new ArrayList<>();
+        if (titles != null) for (String x : titles) { String c = Flow.clean(x, 200); if (c != null) t.add(c); if (t.size() >= 30) break; }
+        if (t.isEmpty()) return 0;
+        final int[] made = {0};
+        mutate((db, now) -> {
+            long board, col; Long fam; String title;
+            try (Cursor c = db.rawQuery("SELECT board_id, column_id, family_id, title FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                board = c.getLong(0); col = c.getLong(1); fam = longOrNull(c, 2); title = c.getString(3);
+            }
+            long root = Family.root(nodes(db), cardId);
+            if (fam == null && root != cardId) {
+                try (Cursor c = db.rawQuery("SELECT family_id, title FROM cards WHERE id=?", new String[]{"" + root})) {
+                    if (c.moveToFirst()) { fam = longOrNull(c, 0); title = c.getString(1); }
+                }
+            }
+            if (fam == null) { // a new family: named after the top card, the next colour in creation order
+                List<Integer> used = new ArrayList<>();
+                try (Cursor c = db.rawQuery("SELECT colour FROM families", null)) { while (c.moveToNext()) used.add(c.getInt(0)); }
+                int[] u = new int[used.size()];
+                for (int i = 0; i < u.length; i++) u[i] = used.get(i);
+                ContentValues fv = new ContentValues();
+                fv.put("name", title); fv.put("colour", Family.nextColour(u)); fv.put("created", now);
+                fam = db.insert("families", null, fv);
+                db.execSQL("UPDATE cards SET family_id=? WHERE id=?", new Object[]{fam, cardId});
+                if (root != cardId) db.execSQL("UPDATE cards SET family_id=? WHERE id=?", new Object[]{fam, root});
+            } else {
+                db.execSQL("UPDATE cards SET family_id=? WHERE id=? AND family_id IS NULL", new Object[]{fam, cardId});
+            }
+            long later = col;
+            try (Cursor c = db.rawQuery("SELECT id FROM columns WHERE board_id=? AND role='backlog' AND archived=0 ORDER BY ord LIMIT 1", new String[]{"" + board})) {
+                if (c.moveToFirst()) later = c.getLong(0);
+            }
+            String lrole = role(db, later);
+            List<Long> order = columnIds(db, later, 0);
+            for (int i = 0; i < t.size(); i++) {
+                ContentValues v = new ContentValues();
+                v.put("board_id", board); v.put("column_id", later); v.put("rank", 0); v.put("title", t.get(i)); v.put("created", now);
+                v.put("parent_id", cardId); v.put("family_id", fam);
+                Long st = Flow.started(null, lrole, now), dn = Flow.done(null, null, lrole, now);
+                if (st != null) v.put("started", st);
+                if (dn != null) v.put("done", dn);
+                long id = db.insert("cards", null, v);
+                order = Ranks.place(order, id, i);
+                event(db, id, now, "create", null, later, null, i, "Step of #" + cardId);
+                made[0]++;
+            }
+            writeOrder(db, order);
+            event(db, cardId, now, "split", null, null, null, null, made[0] + " steps");
+            return true;
+        });
+        undoSnap = null;
+        return made[0];
+    }
+
+    /** After a card was finished: the id of the parent whose steps are now all finished (and which is not finished itself), or 0. */
+    synchronized long parentToFinish(long cardId) {
+        long p = Family.parentToFinish(nodes(getReadableDatabase()), cardId);
+        return p < 0 ? 0 : p;
     }
 
     synchronized boolean renameColumn(final long columnId, String name) {
@@ -393,6 +527,7 @@ final class Db extends SQLiteOpenHelper {
                 if (o.isNull("started")) v.putNull("started"); else v.put("started", o.getLong("started"));
                 if (o.isNull("done")) v.putNull("done"); else v.put("done", o.getLong("done"));
                 if (o.isNull("next")) v.putNull("next_step"); else v.put("next_step", o.getString("next"));
+                if (o.isNull("parent")) v.putNull("parent_id"); else v.put("parent_id", o.getLong("parent"));
                 db.update("cards", v, "id=?", new String[]{"" + id});
                 event(db, id, now, "undo", c2 == null ? null : Long.valueOf(c2.getLong("col")), o.getLong("col"),
                         c2 == null ? null : Integer.valueOf(c2.getInt("rank")), o.getInt("rank"));
@@ -416,12 +551,13 @@ final class Db extends SQLiteOpenHelper {
                 cols.put(j);
             }
         }
-        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived, next_step FROM cards ORDER BY id", null)) {
+        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived, next_step, parent_id FROM cards ORDER BY id", null)) {
             while (c.moveToNext()) {
                 JSONObject j = new JSONObject().put("id", c.getLong(0)).put("col", c.getLong(1)).put("rank", c.getInt(2)).put("title", c.getString(3)).put("note", c.getString(4)).put("arch", c.getInt(7));
                 j.put("started", c.isNull(5) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(5)));
                 j.put("done", c.isNull(6) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(6)));
                 j.put("next", c.isNull(8) ? JSONObject.NULL : (Object) c.getString(8));
+                j.put("parent", c.isNull(9) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(9)));
                 cards.put(j);
             }
         }
@@ -657,7 +793,12 @@ final class Db extends SQLiteOpenHelper {
     }
 
     static void event(SQLiteDatabase db, long card, long at, String type, Long fromCol, Long toCol, Integer fromRank, Integer toRank) {
+        event(db, card, at, type, fromCol, toCol, fromRank, toRank, null);
+    }
+
+    static void event(SQLiteDatabase db, long card, long at, String type, Long fromCol, Long toCol, Integer fromRank, Integer toRank, String info) {
         ContentValues v = new ContentValues();
+        if (info != null) v.put("info", info);
         v.put("card_id", card); v.put("at", at); v.put("type", type);
         if (fromCol != null) v.put("from_col", fromCol);
         if (toCol != null) v.put("to_col", toCol);
