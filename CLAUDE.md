@@ -14,3 +14,5 @@ Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, jav
 - Don't call anything working unless the CI run for that exact commit is green. State plainly what was not tested on a phone.
 - Every gesture has a tap alternative in the card sheet (WCAG 2.5.1 / 2.5.7). Touch targets at least 48 px.
 - Plain English in docs and commit messages.
+- The WebView text zoom is the pinch density times the phone's font scale (`Pinch.effective`, 70 to 250 %); the page gets the density (`setDensity`) when the fingers are up. Cards show less at 90 % or less and more at 130 % or more (`Gesture.Dens`).
+- Accessibility rules: every control has an accessible name; board and Doing cards read "#1, title, in Doing, 2 of 5 steps finished"; sheets take focus, trap it (the page behind is `inert`) and give it back; notes and timer changes go to the polite live region `#live`; `prefers-reduced-motion` turns transitions off. CSV text cells that start with = + - @ get a leading apostrophe (`Export.safe`).

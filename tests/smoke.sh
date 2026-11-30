@@ -124,7 +124,7 @@ if [ -n "$GO" ]; then
   if [ -n "$M2" ]; then
     adb shell input tap $M2; sleep 3
     adb exec-out screencap -p > smoke_step_started.png
-    if [ -z "$(find_text 'Write draft[^"]*Open the card')" ]; then echo "The first step did not move into Doing when it was started"; FAIL=1; fi
+    if [ -z "$(find_text '[^"]*Write draft[^"]*Open the card')" ]; then echo "The first step did not move into Doing when it was started"; FAIL=1; fi
   else echo "No 10 min choice after Start on the parent"; FAIL=1; fi
 else echo "The parent has no Start for its next step"; FAIL=1; fi
 adb exec-out screencap -p > smoke_end.png
