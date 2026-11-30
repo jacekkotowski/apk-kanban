@@ -29,7 +29,7 @@ P=$(find_text "Add a card( to Backlog)?"); [ -n "$P" ] || P="$((W * 30 / 100)) $
 if [ -n "$P" ]; then
   adb shell input tap $P; sleep 1
   adb shell input text "Smoke%stest%scard"; adb shell input keyevent 66; sleep 2
-  if [ -z "$(find_text "Smoke test card")" ]; then echo "The added card is not on the board"; FAIL=1; fi
+  if [ -z "$(find_text '[^"]*Smoke test card[^"]*')" ]; then echo "The added card is not on the board"; FAIL=1; fi
 else
   echo "No Add a card field"; FAIL=1
 fi
