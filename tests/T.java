@@ -19,6 +19,7 @@ public final class T {
         pinch();
         ranks();
         flow();
+        timer();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }
@@ -69,5 +70,96 @@ public final class T {
         eq("a card moved to a chosen index lands there", L(7, 2, 8), Ranks.moveBetween(L(1, 2), L(7, 8), 2, 1).get(1));
         eq("a card moved into an empty column is its only card", L(2), Ranks.moveBetween(L(1, 2), L(), 2, 0).get(1));
         eq("columns can be reordered with the same shift", L(2, 1, 3), Ranks.shift(L(1, 2, 3), 1, 1));
+    }
+
+    // ---- Timer: clocks are plain numbers here, so every case fakes them. Minutes are written as m * MIN ms. ----
+    static final long MIN = 60_000L, HOUR = 3_600_000L, T0 = 1_700_000_000_000L;
+
+    /** A running session that started at wall T0, elapsed 1,000,000 and boot 5. */
+    static Timer.S running(boolean countdown, long plannedS, long activeS, long lastSeen) {
+        return new Timer.S(countdown, plannedS, activeS, "active", T0, 1_000_000L, 5, lastSeen);
+    }
+
+    static void timer() {
+        Timer.S c25 = running(true, 1500, 0, T0);
+        // measuring a stretch
+        eq("the same boot measures by the monotonic clock", 10 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 + 10 * MIN, 1_000_000L + 10 * MIN, 5));
+        eq("a wall clock jumped forward does not change a same-boot stretch", 10 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 + 5 * HOUR, 1_000_000L + 10 * MIN, 5));
+        eq("a wall clock set back does not change a same-boot stretch", 10 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 - 2 * HOUR, 1_000_000L + 10 * MIN, 5));
+        eq("after a reboot the stretch falls back to the wall clock", 30 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 + 30 * MIN, 2000L, 6));
+        eq("a wall clock earlier than the start after a reboot gives an unknown length", -1L, Timer.stretchMs(T0, 1_000_000L, 5, T0 - 1000, 2000L, 6));
+        Timer.Outcome u = Timer.settle(running(false, 0, 120, T0), T0 - 1000, 2000L, 6, Timer.PAUSE, 0);
+        eq("an unknown stretch makes the session uncertain", "uncertain", u.status);
+        eq("an unknown stretch adds no time", 120L, u.activeS);
+        eq("an unknown stretch writes no interval", 0L, u.ivSecs);
+        // countdown cap
+        Timer.Outcome d = Timer.settle(c25, T0 + 40 * MIN, 1_000_000L + 40 * MIN, 5, Timer.RECOVER, 0);
+        eq("a countdown past its target becomes done", "done", d.status);
+        eq("a countdown past its target logs exactly the target", 1500L, d.activeS);
+        eq("a countdown ends at the moment the target was reached", T0 + 25 * MIN, d.endWall);
+        eq("the last interval of a countdown has the target length", 1500L, d.ivSecs);
+        Timer.Outcome e = Timer.settle(c25, T0 + 10 * MIN, 1_000_000L + 10 * MIN, 5, Timer.RECOVER, 0);
+        eq("a countdown before its target stays active", "active", e.status);
+        eq("a running countdown is not closed by recovery", 0L, e.ivSecs);
+        // pause and resume
+        Timer.Outcome p1 = Timer.settle(c25, T0 + 10 * MIN, 1_000_000L + 10 * MIN, 5, Timer.PAUSE, 0);
+        eq("pausing closes the stretch as an interval", 600L, p1.ivSecs);
+        eq("pausing adds the stretch to the active time", 600L, p1.activeS);
+        eq("pausing makes the session paused", "paused", p1.status);
+        Timer.S paused = Timer.apply(c25, p1);
+        Timer.Outcome r = Timer.resume(paused, T0 + 20 * MIN, 5_000_000L, 5);
+        eq("resuming makes the session active again", "active", r.status);
+        Timer.S again = Timer.apply(paused, r);
+        Timer.Outcome p2 = Timer.settle(again, T0 + 25 * MIN, 5_000_000L + 5 * MIN, 5, Timer.PAUSE, 0);
+        eq("pause and resume sum the running stretches", 900L, p2.activeS);
+        eq("the time between pause and resume is not counted", T0 + 20 * MIN, p2.ivStart);
+        Timer.Outcome fin = Timer.settle(again, T0 + 60 * MIN, 5_000_000L + 60 * MIN, 5, Timer.RECOVER, 0);
+        eq("a resumed countdown still stops at the total target", 1500L, fin.activeS);
+        eq("a resumed countdown ends when its remaining time ran out", T0 + 20 * MIN + 900_000L, fin.endWall);
+        eq("the alarm of a resumed countdown rings after the remaining time", 5_000_000L + 900_000L, Timer.alarmElapsed(again, 5));
+        eq("no alarm is set after a reboot", -1L, Timer.alarmElapsed(again, 6));
+        eq("no alarm is set for a stopwatch", -1L, Timer.alarmElapsed(running(false, 0, 0, T0), 5));
+        // stop
+        Timer.Outcome st = Timer.settle(c25, T0 + 7 * MIN, 1_000_000L + 7 * MIN, 5, Timer.STOP, 0);
+        eq("stopping early keeps the partial time", 420L, st.activeS);
+        eq("stopping early marks the session stopped", "stopped", st.status);
+        eq("stopping early ends the session where the work ended", T0 + 7 * MIN, st.endWall);
+        Timer.Outcome st2 = Timer.settle(Timer.apply(c25, st), T0 + 9 * MIN, 1_000_000L + 9 * MIN, 5, Timer.STOP, 0);
+        eq("a duplicate stop changes nothing", false, st2.changed);
+        eq("a stop after the countdown finished changes nothing", false, Timer.settle(Timer.apply(c25, d), T0 + 50 * MIN, 1_000_000L + 50 * MIN, 5, Timer.STOP, 0).changed);
+        Timer.Outcome sp = Timer.settle(paused, T0 + 99 * MIN, 9L, 5, Timer.STOP, T0 + 10 * MIN);
+        eq("stopping a paused session ends it at its last pause", T0 + 10 * MIN, sp.endWall);
+        eq("stopping a paused session adds no time", 600L, sp.activeS);
+        // stopwatch
+        Timer.S sw = running(false, 0, 0, T0);
+        Timer.Outcome w1 = Timer.settle(sw, T0 + 4 * HOUR, 1_000_000L + 4 * HOUR, 5, Timer.RECOVER, 0);
+        eq("a stopwatch unseen for over three hours becomes uncertain", "uncertain", w1.status);
+        eq("an uncertain stopwatch keeps what the clocks measured", 4 * 3600L, w1.activeS);
+        Timer.Outcome w2 = Timer.settle(running(false, 0, 0, T0 + 3 * HOUR + 50 * MIN), T0 + 4 * HOUR, 1_000_000L + 4 * HOUR, 5, Timer.RECOVER, 0);
+        eq("a stopwatch seen recently is not uncertain", "active", w2.status);
+        Timer.Outcome w3 = Timer.settle(sw, T0 + 4 * HOUR, 1_000_000L + 4 * HOUR, 5, Timer.STOP, 0);
+        eq("stopping a stopwatch nobody watched for hours still asks the user", "uncertain", w3.status);
+        Timer.Outcome w4 = Timer.settle(sw, T0 + 2 * HOUR, 1_000_000L + 2 * HOUR, 5, Timer.STOP, 0);
+        eq("a stopwatch has no cap", 7200L, w4.activeS);
+        // recover
+        Timer.S s1 = Timer.apply(c25, d);
+        eq("recover is idempotent after a finish", false, Timer.settle(s1, T0 + 80 * MIN, 1_000_000L + 80 * MIN, 5, Timer.RECOVER, 0).changed);
+        Timer.S s2 = Timer.apply(running(false, 0, 0, T0), w1);
+        eq("recover is idempotent after an uncertain mark", false, Timer.settle(s2, T0 + 9 * HOUR, 9L, 6, Timer.RECOVER, 0).changed);
+        Timer.Outcome t1 = Timer.settle(sw, T0 + 2 * MIN, 1_000_000L + 2 * MIN, 5, Timer.RECOVER, 0);
+        eq("recovery on a running session refreshes last seen", T0 + 2 * MIN, t1.lastSeen);
+        eq("recovery twice at the same moment writes only once", false, Timer.settle(Timer.apply(sw, t1), T0 + 2 * MIN, 1_000_000L + 2 * MIN, 5, Timer.RECOVER, 0).changed);
+        // display
+        eq("the live time of a running countdown is capped at its target", 1500L, Timer.liveSecs(c25, T0 + 99 * MIN, 1_000_000L + 99 * MIN, 5));
+        eq("the live time of a running stopwatch counts the stretch", 600L, Timer.liveSecs(sw, T0 + 10 * MIN, 1_000_000L + 10 * MIN, 5));
+        eq("the live time of a paused session is its active time", 600L, Timer.liveSecs(paused, T0 + 99 * MIN, 9L, 5));
+        // midnight
+        long midnight = T0 - T0 % 86_400_000L + 86_400_000L;
+        Timer.Outcome night = Timer.settle(new Timer.S(false, 0, 0, "active", midnight - 10 * MIN, 1_000_000L, 5, midnight - 10 * MIN), midnight + 20 * MIN, 1_000_000L + 30 * MIN, 5, Timer.STOP, 0);
+        long ns = night.ivStart, ne = night.ivStart + night.ivSecs * 1000;
+        eq("a stretch across midnight keeps its full length", 1800L, night.ivSecs);
+        eq("the part of a stretch before midnight is clipped to the first day", 10 * MIN, Timer.clipMs(ns, ne, midnight - 86_400_000L, midnight));
+        eq("the part of a stretch after midnight is clipped to the second day", 20 * MIN, Timer.clipMs(ns, ne, midnight, midnight + 86_400_000L));
+        eq("an interval outside the period adds nothing", 0L, Timer.clipMs(ns, ne, midnight + 86_400_000L, midnight + 2 * 86_400_000L));
     }
 }
