@@ -12,8 +12,9 @@ adb exec-out screencap -p > smoke.png
 # The WebView's accessibility tree is sometimes not ready, so the dump is tried three times.
 find_once() {
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml | sed 's/></>
-</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/   /p'     | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
+  adb shell cat /sdcard/ui.xml | sed 's/></>\n</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
+    | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
 }
 find_text() {
   for i in 1 2 3; do P1=$(find_once "$1"); [ -n "$P1" ] && { echo "$P1"; return; }; sleep 2; done
