@@ -23,9 +23,11 @@ add_card() {
 }
 
 # Adds a card on the empty Doing screen (this release opens on it): the field is under "Pick one thing to do".
+# The second argument "alpha4" is for the previous release, whose Doing screen still shows the Today line (so its field is lower: 28 %, not 20 %).
 add_doing() {
   SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-  P=$(find_text "Add something( to Doing)?"); [ -n "$P" ] || P="$((W * 35 / 100)) $((H * 20 / 100))"
+  Y=20; [ "$2" = "alpha4" ] && Y=28
+  P=$(find_text "Add something( to Doing)?"); [ -n "$P" ] || P="$((W * 35 / 100)) $((H * Y / 100))"
   adb shell input tap $P; sleep 1
   adb shell input text "$1"; adb shell input keyevent 66; sleep 2
 }

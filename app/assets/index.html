@@ -348,7 +348,7 @@ function beginStart(k){
 function startOn(id,mode,min){
   if(!A.startTimer)return;
   if(A.startTimer(''+id,mode,min)==='0'){pick=null;note('Could not start: a focus may already be running');tick();render();return}
-  pick=null;tick();render();note('Focus started: Pause or Stop it here, or tap the timer in the header');
+  pick=null;tick();render();note('Focus started: Pause or Stop it in its card');
 }
 
 function renderBoard(){
@@ -924,7 +924,7 @@ function editSession(x){
 function startFocus(mode,min){
   if(!S||!A.startTimer)return;
   if(A.startTimer(''+S.id,mode,min)==='0'){note('Could not start: a focus may already be running');$('sFocusBox').hidden=true;tick();paintSessions();return}
-  closeSheet();tick();note('Focus started: tap the timer in the header to pause or stop');
+  closeSheet();tick();note('Focus started: Pause or Stop it in its card');
 }
 // Start in the card panel: a card with no first step asks once (the field in the panel counts as an answer).
 $('sStart').onclick=function(){

@@ -12,7 +12,7 @@ adb install -r prev.apk || exit 1
 adb logcat -c
 adb shell am start -n pl.littlekanban/.MainActivity
 sleep 15
-add_doing "Upgrade%scard"
+add_doing "Upgrade%scard" alpha4
 adb exec-out screencap -p > smoke_upgrade_before.png
 if [ -z "$(find_text '[^"]*Upgrade card[^"]*')" ]; then echo "Upgrade test: the card was not added to the previous release"; FAIL=1; fi
 adb shell am force-stop pl.littlekanban
