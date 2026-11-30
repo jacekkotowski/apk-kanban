@@ -9,11 +9,14 @@ sleep 15
 adb exec-out screencap -p > smoke.png
 
 # Centre of the on-screen element whose text or hint is this, as "x y"; empty when not visible.
-find_text() {
+# The WebView's accessibility tree is sometimes not ready, so the dump is tried three times.
+find_once() {
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml | sed 's/></>\n</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1 \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' \
-    | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
+  adb shell cat /sdcard/ui.xml | sed 's/></>
+</g' | grep -E "(text|hint|content-desc)=\"$1\"" | head -1     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/   /p'     | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }'
+}
+find_text() {
+  for i in 1 2 3; do P1=$(find_once "$1"); [ -n "$P1" ] && { echo "$P1"; return; }; sleep 2; done
 }
 
 FAIL=0
@@ -31,6 +34,7 @@ else
 fi
 adb exec-out screencap -p > smoke_added.png
 adb logcat -d > logcat.txt
-if grep -q "FATAL EXCEPTION" logcat.txt; then echo "The app crashed"; FAIL=1; fi
+# only a crash of this app counts (uiautomator itself sometimes dies on the emulator)
+if grep -A1 "FATAL EXCEPTION" logcat.txt | grep -q "Process: pl.littlekanban"; then echo "The app crashed"; FAIL=1; fi
 [ $FAIL = 0 ] && echo "Smoke test passed"
 exit $FAIL
