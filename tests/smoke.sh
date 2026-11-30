@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs inside the emulator job: installs the APK, starts it, adds a card, looks at the result.
-# Pictures: smoke.png (the board at start), smoke_added.png (after adding a card). logcat.txt is the log.
+# Pictures: smoke.png (the board at start), smoke_added.png (after adding a card), smoke_sheet.png (its sheet), smoke_moved.png (after next column). logcat.txt is the log.
 cd "$(dirname "$0")/.."
 adb install -r LittleKanban.apk || exit 1
 adb logcat -c
@@ -34,6 +34,23 @@ else
   echo "No Add a card field"; FAIL=1
 fi
 adb exec-out screencap -p > smoke_added.png
+
+# Phase 2: open the new card's sheet, press "next column", the card must now be in Do Now ("1 / 3").
+Q=$(find_text '[^"]*Smoke test card[^"]*')
+if [ -n "$Q" ]; then
+  adb shell input tap $Q; sleep 2
+  adb exec-out screencap -p > smoke_sheet.png
+  N=$(find_text '(Move to next column|Next column.*)')
+  if [ -n "$N" ]; then
+    adb shell input tap $N; sleep 2
+    if [ -z "$(find_text '[^"]*1 / 3[^"]*')" ]; then echo "Do Now does not show 1 / 3 after the move"; FAIL=1; fi
+  else
+    echo "The card sheet has no next-column button"; FAIL=1
+  fi
+else
+  echo "Cannot find the card to open its sheet"; FAIL=1
+fi
+adb exec-out screencap -p > smoke_moved.png
 adb logcat -d > logcat.txt
 # only a crash of this app counts (uiautomator itself sometimes dies on the emulator)
 if grep -A1 "FATAL EXCEPTION" logcat.txt | grep -q "Process: pl.littlekanban"; then echo "The app crashed"; FAIL=1; fi

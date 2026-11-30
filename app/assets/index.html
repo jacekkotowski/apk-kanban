@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Little Kanban</title>
 <style>
-:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#5d6b7e;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2}
-.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#9fb0c4;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B}
+:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#5d6b7e;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2;--warn:#a85a00;--red:#d64545;--blue:#2f6fb3}
+.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#9fb0c4;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B;--warn:#e3a85b;--red:#e06b6b;--blue:#6ea6e6}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 header{display:flex;align-items:center;gap:8px;padding:8px 12px;height:52px}
@@ -16,50 +16,315 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .col{flex:0 0 86%;max-width:420px;scroll-snap-align:start;background:var(--col);border-radius:14px;display:flex;flex-direction:column;min-height:0}
 .colhead{display:flex;align-items:baseline;gap:8px;padding:12px 14px 6px;font-weight:600}
 .colhead .n{color:var(--muted);font-weight:400;font-size:14px}
+.colhead .n.over{color:var(--warn);font-weight:600}
 .cards{overflow-y:auto;padding:4px 8px 12px;flex:1;min-height:0}
-.card{background:var(--card);border-radius:10px;padding:12px 14px;margin:0 0 8px;border-left:6px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.card .t{font-size:15px}
+.card{position:relative;min-height:56px;background:var(--card);border-radius:10px;padding:12px 52px 12px 14px;margin:0 0 8px;border-left:6px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;will-change:transform}
+.card .t{font-size:15px;overflow-wrap:anywhere}
 .p1 .t{font-size:20px;font-weight:700}.p2 .t,.p3 .t{font-size:17px;font-weight:600}
 .p1{background:color-mix(in srgb,var(--card) 88%,var(--accent))}
 .p2,.p3{background:color-mix(in srgb,var(--card) 94%,var(--accent))}
 .rank{color:var(--muted);font-size:12px;margin-right:6px}
+.grip{position:absolute;right:0;top:0;bottom:0;width:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;letter-spacing:-5px;touch-action:none}
+.card.sw-l{background:color-mix(in srgb,var(--card) 72%,var(--red));border-left-color:var(--red)}
+.card.sw-r{background:color-mix(in srgb,var(--card) 72%,var(--blue));border-left-color:var(--blue)}
+.card.ranking{box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:2}
+.card.back{transition:transform .15s}
+.ph{border:2px dashed var(--accent);border-radius:10px;margin:0 0 8px;background:color-mix(in srgb,var(--card) 60%,transparent)}
+.dragclone{position:fixed;z-index:30;margin:0;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.3);pointer-events:none;transform:scale(1.02)}
 .empty{color:var(--muted);font-size:14px;padding:8px 6px}
 .add{display:flex;gap:6px;padding:0 8px 10px}
 .add input{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--fg);font-size:16px}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px 16px;max-height:92%;overflow-y:auto;box-shadow:0 -4px 20px rgba(0,0,0,.3)}
+.sheet[hidden],#scrim[hidden],#sCols[hidden]{display:none}
+.sheet h2{font-size:16px;margin:0 0 8px}
+.sheet input,.sheet textarea,.sheet select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;margin-bottom:8px}
+.sheet textarea{resize:none}
+.where{color:var(--muted);font-size:14px;margin:0 0 8px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.sb{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;padding:0 8px}
+.sb:disabled{opacity:.45}
+.sb:active:not(:disabled){background:var(--col)}
+.sb.danger{color:var(--red)}
+.crow{border-bottom:1px solid var(--line);padding:6px 0 4px}
+.crow .row input,.crow .row select{margin-bottom:0}
+.crow .wip{max-width:92px}
+.crow .arrow{flex:0 0 48px}
+#swbar{position:fixed;left:12px;right:12px;bottom:14px;z-index:40;display:flex;align-items:center;background:#1B2A41;color:#fff;border-radius:12px;padding:0 4px 0 16px;min-height:48px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.dark #swbar{background:#E8EDF3;color:#1B2A41}
+#swbar[hidden]{display:none}
+#swtext{flex:1}
+#swundo{min-width:72px;font-size:16px;font-weight:700;color:inherit}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="btn" id="menu" aria-label="Menu">&#8942;</button></header>
+<header><h1 id="title">Little Kanban</h1><button class="btn" id="menu" aria-label="Menu: edit columns">&#8942;</button></header>
 <main id="board" aria-label="Board"></main>
+<div id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
+  <input id="sTitle" aria-label="Card title" maxlength="200">
+  <textarea id="sNote" aria-label="Card note" rows="3" placeholder="Note"></textarea>
+  <div class="where" id="sWhere"></div>
+  <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
+  <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
+  <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
+  <div id="sCols" hidden></div>
+  <div class="row"><button class="sb" id="sFocus" disabled aria-label="Start focus (available in a later version)">Start focus</button><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
+</div>
+<div class="sheet" id="msheet" role="dialog" aria-modal="true" aria-label="Edit columns" hidden>
+  <h2>Edit columns</h2>
+  <div id="mList"></div>
+  <div class="row" style="margin-top:8px"><input id="mNew" aria-label="Name of a new column" placeholder="New column name" maxlength="40" style="margin-bottom:0"><button class="sb" id="mAdd" aria-label="Add the column" style="flex:0 0 110px">Add column</button></div>
+  <div class="row" style="margin-top:8px"><button class="sb" id="mClose" aria-label="Close column editor">Close</button></div>
+</div>
+<div id="swbar" role="status" aria-live="polite" hidden><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
+<script src="gesture.js"></script>
 <script>
 var A=window.Android||{};
 function $(id){return document.getElementById(id)}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function now(){return performance.now()}
 if(A.dark&&A.dark())document.documentElement.classList.add('dark');
+var B={columns:[]};
 // Priority is the order of the active column: its top three cards are styled by level (see Ranks.level in Java).
 function level(i,active){return active&&i<3?i+1:0}
+function load(){try{B=JSON.parse(A.board?A.board():'{}')}catch(e){B={}}B.columns=B.columns||[]}
+function find(id){
+  for(var ci=0;ci<B.columns.length;ci++){var cs=B.columns[ci].cards;for(var i=0;i<cs.length;i++)if(String(cs[i].id)===String(id))return{card:cs[i],col:B.columns[ci],ci:ci,idx:i}}
+  return null;
+}
 function render(){
   document.documentElement.classList.toggle('dark',!!(A.dark&&A.dark()));
-  var b={};try{b=JSON.parse(A.board?A.board():'{}')}catch(e){}
-  $('title').textContent=b.name||'Little Kanban';
-  var m=$('board');m.textContent='';
-  (b.columns||[]).forEach(function(c){
-    var col=el('section','col');col.setAttribute('aria-label',c.name);
+  var m=$('board'),left=m.scrollLeft,tops={};
+  Array.prototype.forEach.call(m.querySelectorAll('.cards'),function(x){tops[x.dataset.col]=x.scrollTop});
+  load();
+  $('title').textContent=B.name||'Little Kanban';
+  m.textContent='';
+  B.columns.forEach(function(c,ci){
+    var col=el('section','col');col.setAttribute('aria-label',c.name);col.dataset.col=c.id;
     var h=el('div','colhead');h.appendChild(el('span',null,c.name));
-    h.appendChild(el('span','n',c.cards.length+(c.wip?' / '+c.wip:'')));col.appendChild(h);
-    var list=el('div','cards');
+    var over=c.wip&&c.cards.length>c.wip;
+    var n=el('span','n'+(over?' over':''),c.cards.length+(c.wip?' / '+c.wip:''));
+    if(over)n.setAttribute('aria-label',c.cards.length+' cards, over the limit of '+c.wip);
+    h.appendChild(n);col.appendChild(h);
+    var list=el('div','cards');list.dataset.col=c.id;
     if(!c.cards.length)list.appendChild(el('div','empty','No cards'));
     c.cards.forEach(function(k,i){
       var lv=level(i,c.role==='active'),d=el('div','card'+(lv?' p'+lv:''));
-      d.setAttribute('role','listitem');
+      d.setAttribute('role','button');d.tabIndex=0;d.dataset.id=k.id;d.dataset.ci=ci;
       if(lv)d.appendChild(el('span','rank','#'+lv));
-      d.appendChild(el('span','t',k.title));list.appendChild(d);
+      d.appendChild(el('span','t',k.title));
+      var g=el('div','grip','⋮⋮');g.setAttribute('aria-label','Drag handle: drag up or down to change priority');d.appendChild(g);
+      d.onkeydown=function(e){if(e.key==='Enter')openSheet(k.id)};
+      d.onclick=function(){if(now()-lastTouchEnd>700)openSheet(k.id)};
+      list.appendChild(d);
     });
     col.appendChild(list);
     var f=el('form','add'),inp=el('input');inp.placeholder='Add a card';inp.setAttribute('aria-label','Add a card to '+c.name);
-    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();if(A.addCard&&A.addCard(''+c.id,inp.value)!=='0')render()};
+    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();if(A.addCard&&A.addCard(''+c.id,inp.value)!=='0'){hideBar();render()}};
     col.appendChild(f);m.appendChild(col);
   });
+  m.scrollLeft=left;
+  Array.prototype.forEach.call(m.querySelectorAll('.cards'),function(x){if(tops[x.dataset.col])x.scrollTop=tops[x.dataset.col]});
 }
+
+// ---- Undo bar: four seconds after every change (pattern of Stash Reader's swBar) ----
+var barTimer=0;
+function swBar(text,undo){$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';$('swbar').hidden=!text}
+function hideBar(){clearTimeout(barTimer);swBar('',false)}
+function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
+$('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel()};
+
+// ---- gestures: the state machine is in gesture.js; this part only reads touches and moves things on the page ----
+var cur=null,lastTouchEnd=-1e6,board=$('board');
+function tint(card,side){card.classList.toggle('sw-l',side==='l');card.classList.toggle('sw-r',side==='r')}
+function reset(c){
+  clearTimeout(c.timer);
+  if(c.dragging)stopDrag(c);
+  c.card.classList.remove('sw-l','sw-r','ranking');
+  c.card.classList.add('back');c.card.style.transform='';
+  setTimeout(function(){c.card.classList.remove('back')},200);
+}
+function finish(c){clearTimeout(c.timer);if(cur===c)cur=null}
+function apply(c,r){
+  var s=r.state,d=r.decision;
+  if(s==='swipe-h'){
+    var ok=c.g.target(r.dx)>=0;
+    c.card.classList.remove('back');
+    c.card.style.transform='translateX('+(ok?r.dx:r.dx*0.15)+'px)';
+    tint(c.card,ok?(r.dx<0?'l':'r'):null);
+  }else if(s==='rank'){
+    c.card.classList.remove('back');c.card.classList.add('ranking');
+    c.card.style.transform='translateY('+r.dy+'px)';
+  }else if(s==='drag'){
+    if(!c.dragging)startDrag(c);
+    moveDrag(c);
+  }
+  if(!d)return;
+  var id=c.id;
+  if(d.type==='scroll'){finish(c)}
+  else if(d.type==='tap'){finish(c);lastTouchEnd=now();openSheet(id)}
+  else if(d.type==='spring'||d.type==='cancel'){reset(c);finish(c)}
+  else if(d.type==='move'){
+    var to=B.columns[c.ci+d.dir];finish(c);
+    if(to&&A.moveCard&&A.moveCard(''+id,''+to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
+  }else if(d.type==='rank'){
+    finish(c);
+    if(A.shiftCard&&A.shiftCard(''+id,d.steps)){render();bar(d.steps<0?'Moved up':'Moved down')}else reset(c);
+  }else if(d.type==='drop'){
+    var t=c.target;finish(c);stopDrag(c);
+    if(t&&A.moveCard&&A.moveCard(''+id,''+t.colId,t.idx)){render();bar('Moved')}else render();
+  }
+}
+board.addEventListener('touchstart',function(e){
+  if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
+  var card=e.target.closest&&e.target.closest('.card');
+  if(!card||!window.Gesture)return;
+  if(cur){clearTimeout(cur.timer);cur=null}
+  var r=card.getBoundingClientRect(),t=e.touches[0];
+  var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,dragging:false,target:null};
+  c.g=Gesture.create({width:r.width,grip:t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length});
+  c.g.down(now(),t.clientX,t.clientY);
+  c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},Gesture.CFG.hold+20);
+  cur=c;
+},{passive:true});
+board.addEventListener('touchmove',function(e){
+  var c=cur;if(!c)return;
+  var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
+  var r=c.g.move(now(),t.clientX,t.clientY);
+  if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault();
+  apply(c,r);
+},{passive:false});
+board.addEventListener('touchend',function(e){
+  var c=cur;if(!c)return;
+  var t=e.changedTouches[0];
+  var r=c.g.up(now(),t.clientX,t.clientY);
+  if(r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
+  apply(c,r);
+},{passive:false});
+board.addEventListener('touchcancel',function(){var c=cur;if(c)apply(c,c.g.cancel())});
+board.addEventListener('contextmenu',function(e){e.preventDefault()});
+
+// ---- long-press drag across columns: a floating copy, a dashed placeholder at the drop spot, auto-scroll at the edges ----
+function startDrag(c){
+  var r=c.card.getBoundingClientRect();
+  c.dragging=true;c.offX=c.x-r.left;c.offY=c.y-r.top;
+  c.clone=c.card.cloneNode(true);c.clone.classList.add('dragclone');c.clone.style.width=r.width+'px';c.clone.style.height=r.height+'px';
+  c.clone.removeAttribute('role');c.clone.setAttribute('aria-hidden','true');
+  document.body.appendChild(c.clone);
+  c.ph=el('div','ph');c.ph.style.height=r.height+'px';
+  c.card.parentNode.insertBefore(c.ph,c.card);c.card.style.display='none';
+  board.style.scrollSnapType='none';
+  c.raf=requestAnimationFrame(function loop(){if(!c.dragging)return;edgeScroll(c);moveDrag(c);c.raf=requestAnimationFrame(loop)});
+}
+function edgeScroll(c){
+  var w=window.innerWidth,z=56;
+  if(c.x<z)board.scrollLeft-=14;else if(c.x>w-z)board.scrollLeft+=14;
+  var list=c.ph&&c.ph.parentNode;
+  if(list&&list.classList.contains('cards')){
+    var b=list.getBoundingClientRect();
+    if(c.y<b.top+z)list.scrollTop-=10;else if(c.y>b.bottom-z)list.scrollTop+=10;
+  }
+}
+function moveDrag(c){
+  if(!c.dragging)return;
+  c.clone.style.left=(c.x-c.offX)+'px';c.clone.style.top=(c.y-c.offY)+'px';
+  var cols=Array.prototype.slice.call(board.children),best=null,bd=1e9;
+  cols.forEach(function(s){var b=s.getBoundingClientRect(),d=c.x<b.left?b.left-c.x:(c.x>b.right?c.x-b.right:0);if(d<bd){bd=d;best=s}});
+  if(!best)return;
+  var list=best.querySelector('.cards');
+  var kids=Array.prototype.filter.call(list.querySelectorAll('.card'),function(k){return k!==c.card});
+  var idx=0;kids.forEach(function(k){var b=k.getBoundingClientRect();if(c.y>b.top+b.height/2)idx++});
+  var ref=kids[idx]||null;
+  if(c.ph.parentNode!==list||(ref?c.ph.nextSibling!==ref:list.lastChild!==c.ph)){
+    if(ref)list.insertBefore(c.ph,ref);else list.appendChild(c.ph);
+  }
+  c.target={colId:best.dataset.col,idx:idx};
+}
+function stopDrag(c){
+  if(!c.dragging)return;
+  c.dragging=false;cancelAnimationFrame(c.raf);
+  if(c.clone&&c.clone.parentNode)c.clone.parentNode.removeChild(c.clone);
+  if(c.ph&&c.ph.parentNode)c.ph.parentNode.removeChild(c.ph);
+  c.card.style.display='';
+  board.style.scrollSnapType='';
+}
+
+// ---- card sheet: every gesture has a button here (WCAG 2.5.1 and 2.5.7) ----
+var S=null; // {id, title, note}
+function openSheet(id){
+  var f=find(id);if(!f)return;
+  S={id:id,title:f.card.title,note:f.card.note||''};
+  $('sTitle').value=S.title;$('sNote').value=S.note;
+  $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length;
+  $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
+  $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
+  $('sCols').hidden=true;$('sCols').textContent='';
+  $('scrim').hidden=false;$('sheet').hidden=false;
+}
+function saveText(){
+  if(!S)return false;
+  var t=$('sTitle').value,n=$('sNote').value;
+  if(t.trim()===S.title&&n.trim()===S.note)return false;
+  return !!(A.editCard&&A.editCard(''+S.id,t,n));
+}
+function closeSheet(){
+  if(!S){$('sheet').hidden=true;return}
+  var saved=saveText();
+  S=null;$('sheet').hidden=true;$('scrim').hidden=$('msheet').hidden;
+  if(saved){render();bar('Saved')}
+}
+function act(fn,msg){
+  if(!S)return;
+  var id=S.id;saveText();S=null;
+  $('sheet').hidden=true;$('scrim').hidden=true;
+  var ok=fn(id);render();if(ok)bar(msg);
+}
+$('sPrev').onclick=function(){var f=find(S.id);act(function(id){return A.moveCard(''+id,''+B.columns[f.ci-1].id,-1)},'Moved to '+(B.columns[f.ci-1]||{}).name)};
+$('sNext').onclick=function(){var f=find(S.id);act(function(id){return A.moveCard(''+id,''+B.columns[f.ci+1].id,-1)},'Moved to '+(B.columns[f.ci+1]||{}).name)};
+$('sUp').onclick=function(){act(function(id){return A.shiftCard(''+id,-1)},'Moved up')};
+$('sDown').onclick=function(){act(function(id){return A.shiftCard(''+id,1)},'Moved down')};
+$('sArchive').onclick=function(){act(function(id){return A.archiveCard(''+id)},'Archived')};
+$('sMoveTo').onclick=function(){
+  var f=find(S.id),box=$('sCols');box.textContent='';
+  B.columns.forEach(function(c){
+    if(c.id===f.col.id)return;
+    var b=el('button','sb',c.name);b.style.cssText='width:100%;margin-bottom:8px';b.setAttribute('aria-label','Move to column '+c.name);
+    b.onclick=function(){act(function(id){return A.moveCard(''+id,''+c.id,-1)},'Moved to '+c.name)};
+    box.appendChild(b);
+  });
+  box.hidden=!box.hidden;
+};
+$('sClose').onclick=closeSheet;
+$('scrim').onclick=function(){if(!$('sheet').hidden)closeSheet();else if(!$('msheet').hidden)closeMenu()};
+
+// ---- overflow menu: edit columns (name, role, WIP limit, order, add) ----
+var ROLES=[['backlog','Backlog'],['active','Active (Do Now)'],['blocked','Blocked'],['done','Done'],['custom','Custom']];
+function buildPanel(){
+  load();var box=$('mList');box.textContent='';
+  B.columns.forEach(function(c,i){
+    var r=el('div','crow'),a=el('div','row'),b=el('div','row');
+    var nm=el('input');nm.value=c.name;nm.maxLength=40;nm.setAttribute('aria-label','Name of column '+c.name);
+    nm.onchange=function(){if(A.renameColumn(''+c.id,nm.value)){render();buildPanel()}else nm.value=c.name};
+    a.appendChild(nm);
+    var rs=el('select');rs.setAttribute('aria-label','Role of column '+c.name);
+    ROLES.forEach(function(x){var o=el('option',null,x[1]);o.value=x[0];if(x[0]===c.role)o.selected=true;rs.appendChild(o)});
+    rs.onchange=function(){if(A.setColumnRole(''+c.id,rs.value)){render();buildPanel()}};
+    var w=el('input','wip');w.type='number';w.inputMode='numeric';w.min='0';w.placeholder='No limit';w.value=c.wip||'';w.setAttribute('aria-label','Work in progress limit of column '+c.name+' (advisory, empty for none)');
+    w.onchange=function(){if(A.setWipLimit(''+c.id,w.value)){render();buildPanel()}};
+    var l=el('button','sb arrow','←'),rt=el('button','sb arrow','→');
+    l.setAttribute('aria-label','Move column '+c.name+' left');rt.setAttribute('aria-label','Move column '+c.name+' right');
+    l.disabled=i===0;rt.disabled=i===B.columns.length-1;
+    l.onclick=function(){if(A.moveColumn(''+c.id,-1)){render();buildPanel()}};
+    rt.onclick=function(){if(A.moveColumn(''+c.id,1)){render();buildPanel()}};
+    b.appendChild(rs);b.appendChild(w);b.appendChild(l);b.appendChild(rt);
+    r.appendChild(a);r.appendChild(b);box.appendChild(r);
+  });
+}
+function openMenu(){buildPanel();$('scrim').hidden=false;$('msheet').hidden=false}
+function closeMenu(){$('msheet').hidden=true;$('scrim').hidden=true}
+$('menu').onclick=openMenu;$('mClose').onclick=closeMenu;
+$('mAdd').onclick=function(){var v=$('mNew').value;if(A.addColumn(v)!=='0'){$('mNew').value='';render();buildPanel();bar('Column added')}};
+
 // a pinch changes density: the card at the top of the visible column stays where it was (ported from Stash Reader)
 var zAnchor=null;
 function keepPlace(){
