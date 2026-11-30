@@ -88,6 +88,13 @@ public final class T {
         eq("a wall clock set back does not change a same-boot stretch", 10 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 - 2 * HOUR, 1_000_000L + 10 * MIN, 5));
         eq("after a reboot the stretch falls back to the wall clock", 30 * MIN, Timer.stretchMs(T0, 1_000_000L, 5, T0 + 30 * MIN, 2000L, 6));
         eq("a wall clock earlier than the start after a reboot gives an unknown length", -1L, Timer.stretchMs(T0, 1_000_000L, 5, T0 - 1000, 2000L, 6));
+        // phones that report a boot count of 0: the boot moment seen by the wall clock decides
+        eq("with no boot count, a reboot after which the phone ran longer still falls back to the wall clock", 3 * HOUR,
+                Timer.stretchMs(T0, 10 * MIN, 0, T0 + 3 * HOUR, 2 * HOUR, 0));
+        eq("with no boot count, the same boot still uses the monotonic clock", 10 * MIN,
+                Timer.stretchMs(T0, 1_000_000L, 0, T0 + 10 * MIN, 1_000_000L + 10 * MIN, 0));
+        eq("with no boot count, a small wall-clock correction is still the same boot", 10 * MIN,
+                Timer.stretchMs(T0, 1_000_000L, 0, T0 + 10 * MIN + 30_000, 1_000_000L + 10 * MIN, 0));
         Timer.Outcome u = Timer.settle(running(false, 0, 120, T0), T0 - 1000, 2000L, 6, Timer.PAUSE, 0);
         eq("an unknown stretch makes the session uncertain", "uncertain", u.status);
         eq("an unknown stretch adds no time", 120L, u.activeS);

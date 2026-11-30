@@ -75,6 +75,30 @@ Design (Opus, 2026-11-30). The exact rules live in one Android-free class `Timer
 
 **Core tests** (`Timer`, sentences): same-boot stretch ignores a wall-clock jump forward or back; a reboot falls back to wall time; a wall clock earlier than the start marks uncertain; a countdown past its target logs exactly the target; pause/resume sums stretches; a stretch across midnight keeps its full length and splits correctly when clipped to days; duplicate stop changes nothing; a stopwatch unseen for over 3 h is uncertain; a stopwatch seen recently is not; recover is idempotent.
 
+## 5b. Calm "Doing" design (Jacek, 2026-11-30: "Do it. Perhaps not done but being done. Be careful not to confuse.")
+
+Why: the person this is for gave up on bloated organizers and gets discouraged. The app must show the next step, not the mountain, and never make him feel behind. Coaching judgement, not research; the one principle used is Personal Kanban's: see the work, limit work in progress.
+
+**Words (no look-alikes).** "Do Now" and "Done" differ by two letters; they are renamed. Default columns: **Later** (backlog) · **Doing** (active) · **Waiting** (blocked) · **Finished** (done). Existing installs: a column is renamed only if its name is still the old default (Backlog, Do Now, Blocked, Done); a name the user changed is never touched. The words "done"/"Done" do not appear in the interface; use "Finished" / "finish". One verb per action everywhere: Start, Pause, Stop, Finish, Later, Wait.
+
+**Home = Doing.** The app opens on a Doing screen, not the board:
+- Up to 3 Doing cards, #1 large with its first step under the title and one big **Start** button (10 min "just start" · 25 · 50 · stopwatch; 10 is the first choice). #2–3 smaller with a small Start.
+- More than 3 in Doing: one muted line "2 more in Doing" (tap = board). No warning colour.
+- Empty Doing: "Pick one thing to do" + the top 5 of Later as tap-to-pull buttons + "Add something".
+- Footer, one line of quiet links: **Later 47 · Waiting 2 · Finished today 3**; each opens the board at that column.
+- One "today" line: "Today: 3 finished · 1 h 20 min focused". Nothing else: no streaks, no scores, no overdue, no red.
+- A header icon switches between Doing and the full board (the board and its gestures stay as built).
+
+**First step.** Starting a card that has no first step asks once: "What is the first 10-minute step?" (one field, Skip). Saved as the card's `next` (schema v3 column `cards.next_step TEXT`), shown under the title, editable in the card panel.
+
+**Card panel, slimmer.** Title, first step, note; then three big buttons: **Start** · **Finish ✓** · **More…**. More… holds everything else that exists (previous/next column, up/down, Move to…, Wait, Later, Archive, sessions and corrections).
+
+**Someday, without guilt.** Later cards with no event for 30 days are shown folded at the end of Later as "Someday (12)", tap to unfold. Nothing is moved or deleted; it is only a view.
+
+**Stopping early is fine.** A focus stopped before its target is logged as work ("12 min focused"), never labelled failed or partial in the interface.
+
+**Not in this step (later or never):** family colours (a parent shows "2/5" instead, phase 4), the adviser, the large statistics table (behind the menu, phase 5, three numbers first: focus time, finished, median days to finish), CSV (end).
+
 ## 6. Data model
 
 Schema v1 (in `Db.onCreate`): `boards`, `columns(role, ord, wip_limit)`, `families(colour, name)`, `cards(column_id, rank, parent_id, family_id, title, note, created, started, done, archived)`, `card_events(type, from/to column, from/to rank, info)`, `work_sessions`, `session_corrections`, `prefs`. Later versions only add columns/tables. Backup = one JSON file of all tables (lossless, restorable); Markdown and CSV exports via the share sheet.
@@ -102,3 +126,4 @@ Orchestrator: the main session (Opus 5.5) — design, review of each diff and CI
 - alpha2 (phase 2): card sheet (edit, previous/next column, up/down, Move to…, archive, disabled Start focus), horizontal swipe, grip rank drag, long-press drag across columns with placeholder and edge scroll, 4 s Undo, column editor (rename, role, WIP limit, order, add), advisory WIP count. Writes are single transactions with a `card_events` row; Undo restores a snapshot of the board (one level, cleared by adding a card). Column edits write no `card_events` row (that table is per card). Gesture core `gesture.js` has 45 node checks, Java core 38 checks. Not tested on a real phone: thresholds (30 %, 56 px, 400 ms, 10 px slop, 1.5 ratio) are guesses; whether the WebView lets a horizontal swipe on a card win against column scroll-snap (cards use `touch-action: pan-y`); text selection on long-press (suppressed with `user-select:none`).
 - Review of alpha2 (Opus): writes are single transactions, Undo restores an exact snapshot, role rules tested. Known limits: Undo lives in memory (lost if Android kills the app within its 4 s); changing a column's role does not backfill started/done of cards already in it; a card moved back to a backlog column keeps its started time (phase 5 counts WIP from the card's current column role, not from `started`); on cards horizontal movement belongs to the card swipe, so the board pans only from headers and gutters — try on the phone.
 - alpha3 (phase 3): `Timer.java` (pure rules, 48 core checks) and schema v2 (`work_sessions` + 4 columns, `work_intervals`; upgrade 1 to 2 by ALTER/CREATE only), session writes in `Db` (one transaction each, no Undo snapshot), `TimerAlarm` receiver (inexact alarm, channel "Focus timer", `POST_NOTIFICATIONS` asked at the first start on API 33+), header chip, sheet controls, move confirmation on every path, sessions list with corrections, break in prefs. CI upgrades from the alpha2 release and checks the card survives. Choices where the spec was open: an uncertain session keeps the measured seconds in `active_s` and its interval (the user's Keep / correction is logged in `session_corrections`; phase 5 must not count `uncertain` sessions as work until resolved); a stop of a paused session ends at its last pause; the stopwatch 3 h rule also applies on Stop. Not tested on a real phone: alarm with the screen off, permission dialog, reboot mid-focus, overnight focus.
+- Review of alpha3 (Opus): fixed a reboot case — on phones whose boot count reads 0, a focus across a reboot after which the phone ran longer than before it was measured on the restarted monotonic clock; now the boot moment seen by the wall clock decides (3 new checks, 89 core). Phase 5 must not count `uncertain` sessions as work until the user keeps or corrects them. Emulator image changed to `default` (Play services kept killing the app on `google_apis`). Not verified: alarm in Doze, the notification itself, the Android 13 permission dialog, a real reboot mid-focus.

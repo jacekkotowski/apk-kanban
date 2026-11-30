@@ -47,9 +47,24 @@ final class Timer {
      * witness; if it is earlier than the start the length is unknown and -1 is returned.
      */
     static long stretchMs(long runWall, long runElapsed, long boot, long wallNow, long elapsedNow, long bootNow) {
-        if (bootNow == boot && elapsedNow >= runElapsed) return elapsedNow - runElapsed;
+        if (sameBoot(runWall, runElapsed, boot, wallNow, elapsedNow, bootNow)) return elapsedNow - runElapsed;
         if (wallNow >= runWall) return wallNow - runWall;
         return -1;
+    }
+
+    /** How far apart (ms) the boot moment may look, read from the wall clock, before an unknown boot count is taken for a reboot. */
+    static final long BOOT_SLACK_MS = 120_000;
+
+    /**
+     * Whether the stretch began in this boot. The boot count decides when the phone reports one (above 0). Some phones
+     * report 0 always; then the boot moment seen by the wall clock (wall minus elapsed) is compared: a reboot moves it by
+     * the whole time since the old boot. Without this, a phone up longer after a reboot than before it would be measured
+     * on the restarted monotonic clock and the stretch would come out wrong.
+     */
+    static boolean sameBoot(long runWall, long runElapsed, long boot, long wallNow, long elapsedNow, long bootNow) {
+        if (bootNow != boot || elapsedNow < runElapsed) return false;
+        if (boot > 0) return true;
+        return Math.abs((wallNow - elapsedNow) - (runWall - runElapsed)) <= BOOT_SLACK_MS;
     }
 
     /**
