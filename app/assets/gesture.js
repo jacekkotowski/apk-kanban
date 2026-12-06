@@ -51,8 +51,9 @@
       if (g.state !== 'swipe-h' && !(g.state === 'done' && g.swiped)) return {ok: false, armed: false, long: false, dir: 0};
       var dir = g.dx < 0 ? -1 : 1, d = Math.abs(g.dx), w = info.width || 1;
       var ok = offered(dir, false);
-      var lg = ok && !!info.offer && dir < 0 && d >= cfg.long * w && !!info.offer(dir, true) && info.offer(dir, true) !== info.offer(dir, false);
-      return {ok: ok, armed: ok && d >= cfg.commit * w, long: lg, dir: dir};
+      // the long target is worked out on its own: a board with Waiting but no Later still has a long swipe to Waiting
+      var lg = !!info.offer && dir < 0 && d >= cfg.long * w && !!info.offer(dir, true) && info.offer(dir, true) !== info.offer(dir, false);
+      return {ok: ok || lg, armed: (ok && d >= cfg.commit * w) || lg, long: lg, dir: dir};
     }
     // speed over the samples of the last flingWin ms, px/ms signed like dx
     function speed() {

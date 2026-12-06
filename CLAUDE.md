@@ -9,7 +9,7 @@ Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, jav
 - Behaviour and statistics read a column's `role` (backlog/active/blocked/done/custom), never its name.
 - Schema changes are additive: raise `Db.VERSION`, add one block in `onUpgrade`, test upgrade from the previous release. Every card change writes a `card_events` row in the same transaction.
 - Time logs are never invented: a session's time comes from stored timestamps; when recovery is unsure the session is marked `uncertain` and the user corrects it (audit row in `session_corrections`).
-- Never commit `*.keystore` or `signing.env`; never print a password. The key is in the private repo `apk-signing-keys/apk-kanban/`. CI refuses a tag whose APK is not signed with the release key (SHA-256 19:C5:51:AE:…:E9:44).
+- Never commit `*.keystore` or `signing.env`; never print a password. The key is in the private repo `apk-signing-keys/apk-kanban/`. CI refuses a release whose APK is not signed with the release key (SHA-256 19:C5:51:AE:…:E9:44). Releases come from a `v*` tag or from a manual run on main with "release" ticked (`gh api -X POST repos/jacekkotowski/apk-kanban/actions/workflows/android.yml/dispatches -f ref=main -f 'inputs[release]=true'`), which tags the manifest's version itself.
 - Raise `versionCode`, `versionName` (manifest) and `MainActivity.VERSION` with every release; rewrite `release-notes.md`.
 - Don't call anything working unless the CI run for that exact commit is green. State plainly what was not tested on a phone.
 - Every gesture has a tap alternative in the card sheet (WCAG 2.5.1 / 2.5.7). Touch targets at least 48 px.

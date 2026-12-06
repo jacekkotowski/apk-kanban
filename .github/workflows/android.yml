@@ -5,6 +5,14 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish a release for the version in the manifest (main only; refused unless signed with the release key)'
+        type: boolean
+        default: false
+env:
+  # true when this run may publish: a v* tag, or a manual run on main with "release" ticked
+  RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main') }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,7 +44,7 @@ jobs:
         # The release key's SHA-256 (public, not secret). A tag is refused if the APK is signed with anything else.
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs LittleKanban.apk | tee certs.txt | grep -i "SHA-256"
-          if grep -qi "19c551ae659e40b92f18f32bbe4a1191dbdc60a56b82faebbc61460296f2e944" certs.txt; then echo "Release key: yes"; else echo "Release key: NO ($SIGNED)"; if [[ "$GITHUB_REF" == refs/tags/* ]]; then exit 1; fi; fi
+          if grep -qi "19c551ae659e40b92f18f32bbe4a1191dbdc60a56b82faebbc61460296f2e944" certs.txt; then echo "Release key: yes"; else echo "Release key: NO ($SIGNED)"; if [ "$RELEASE" = "true" ]; then exit 1; fi; fi
       - uses: actions/upload-artifact@v4
         with: { name: LittleKanban-apk, path: LittleKanban.apk }
 
@@ -93,7 +101,7 @@ jobs:
 
   release:
     needs: [build, smoke]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,5 +113,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          PRE=""; case "$GITHUB_REF_NAME" in *alpha*|*beta*) PRE="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" LittleKanban.apk --title "Little Kanban $GITHUB_REF_NAME" --notes-file release-notes.md $PRE
+          # A tag push names the release; a manual run takes the version from the manifest and creates the tag at this commit.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then TAG="$GITHUB_REF_NAME"; else
+            V=$(grep -o 'versionName="[^"]*"' app/AndroidManifest.xml | cut -d'"' -f2)
+            grep -q "VERSION = \"$V\"" app/src/pl/littlekanban/MainActivity.java || { echo "Manifest $V and MainActivity.VERSION differ"; exit 1; }
+            TAG="v$V"
+            if gh release view "$TAG" > /dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then echo "$TAG already exists; raise the version first"; exit 1; fi
+          fi
+          PRE=""; case "$TAG" in *alpha*|*beta*) PRE="--prerelease";; esac
+          gh release create "$TAG" LittleKanban.apk --target "$GITHUB_SHA" --title "Little Kanban $TAG" --notes-file release-notes.md $PRE
