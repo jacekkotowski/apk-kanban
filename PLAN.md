@@ -365,3 +365,97 @@ Each phase ends as before: green CI for the exact commit and a GitHub pre-releas
 | D | versions (versionCode 8+, `MainActivity.VERSION`), README (permissions now: notifications, optional calendar read), release notes with the phone checklist, upgrade test from v0.2.0-beta1, final smoke | Sonnet; **Opus** final review | 0.3.0-beta1 |
 
 Phase A is the most valuable and the most delicate: build it first and alone, and get Jacek's verdict on the feel before B.
+
+## 11. v0.3 beta2: one-tap Start, a log that writes itself, split when stuck, calmer drag (Opus, 2026-12-06)
+
+Brief: Jacek's phone test of 0.3.0-beta1. (1) Starting a focus is too much work: Start should just start; write the note by itself; show the number of sessions. (2) He liked the split suggestion and wants it offered when a card goes to Waiting. (3) Moving a card a little to the left or right pans the board too fast to control; make it two-stage: a small move pans slowly, a bigger one faster. Answers from the Q&A of 2026-12-06 are marked **(Jacek)**.
+
+### 11.1 What is wrong now (from the code)
+
+- **Start takes 3 to 4 steps:** Start → "What is the first 10-minute step?" (first time per card) → a choice of 10 / 25 / 50 / stopwatch → the timer. This is the moment a hesitant person most needs to be easy; every question is a reason to put it off.
+- **Edge pan during a drag** (`edgeScroll`, index.html):
+  - **Fixed speed per frame:** 14 px per animation frame as soon as the finger is within 56 px of the screen edge. That's 840 px/s at 60 Hz and **1680 px/s on a 120 Hz phone**, so a column (86 % of the width) flies past in about 0.2 s.
+  - **No arming:** a card is nearly as wide as the screen, so a long-press on its right or left part puts the finger in the edge zone at once, and the board starts panning before the person has moved at all.
+  - The list's vertical edge scroll has the same two faults (10 px per frame).
+
+### 11.2 Decisions
+
+**One-tap Start, remembering the last length (Jacek).**
+- Every Start button starts at once, with no dialog, using the length used last: pref `focus_last` = "20" (minutes) or "sw" (stopwatch), default **20**. The button says it: "Start 20 min" / "Start stopwatch".
+- A small link next to it, "Other length" (48 px target), opens 10 · 20 · 50 · Stopwatch. Choosing one starts it and becomes the new `focus_last`.
+- Presets become 10 / 20 / 50 / stopwatch (25 goes). `Free.suggestMinutes` uses 50 / 20 / 10.
+- With free time from the calendar on, if the free time is shorter than `focus_last`, Start uses `Free.suggestMinutes` instead ("Start 10 min", the free-time line explains why). `focus_last` doesn't change.
+- **The "first 10-minute step" question is removed from Start.** The first step stays an optional field in the card panel. A parent's Start still starts its next step.
+- Existing installs: no migration; `focus_last` is missing, so 20.
+
+**A log that writes itself, with an optional "What did you do?" afterwards (Jacek: options 2 and 3).**
+- **Schema v4** (`Db.VERSION = 4`, one `onUpgrade` block): `ALTER TABLE work_sessions ADD COLUMN memo TEXT`. Nothing else changes; the upgrade test runs from 0.3.0-beta1.
+- **The log is drawn from the sessions, never typed by the app into the note.** The card panel shows a "Log" list under the note, newest first, one line per ended session that isn't `uncertain`, for example "6 Dec 14:05 · 20 min · drafted the intro". The line is made from stored times (`started`, the active seconds after corrections) by a pure `SessionLog.line(...)`, so a correction changes the line and nothing is ever invented (CLAUDE.md rule). Without a memo the line just ends at the length.
+- **"If no note":** at large density, a board card without a note shows its newest log line where the note's first line would be.
+- **Afterwards, not before:** when a focus ends (target reached, or Stop), the quiet note (`#wnote`, never a dialog) asks "20 min done. What did you do?" with one optional field and Save · Break 5 min · Skip. Save writes the memo (`Db.setMemo(sessionId, text)`, one transaction with a `card_events` row of type `memo`). Skip or the 20 s fade leaves the auto line.
+  - A focus that ended while the app was closed (alarm or recovery) gets the same note once, the next time Doing shows. `memo_asked` holds the last session id asked about.
+  - The memo can be edited later in the Log list (the same place as time corrections; a memo edit is not a time correction and writes no `session_corrections` row).
+- Exports: CSV sessions gets a `memo` column (through `Export.safe`). Markdown lists the log under each card. The backup carries the column; restoring an older backup without it works (memo stays NULL).
+
+**Number of sessions (Jacek: on the card, while running, in the today line).** A session counts if it has ended and isn't `uncertain`, or if it is running now. Stopped-early sessions count; words stay calm, no streaks.
+- *On the card:* "3 sessions · 1 h 05 min" on the Doing card, and on board cards at normal and large density. A parent shows the sum over its steps and itself.
+- *While running:* "Session 3 on this card" under the running time.
+- *Today line:* "Today: 4 sessions · 1 h 20 min focused · 2 finished".
+- Counts come from Java: `Db.boardJson` adds `sessN` per card; the today numbers add `sessions`. The pure counting rule goes in `Calm` or `Stats`, with core tests.
+
+**Split when a card goes to Waiting (Jacek).**
+- The Waiting note becomes: "What is it waiting on?" [field], then the hint "Or split off a step you can do now.", then Save · **Split into steps** · Not now. Split into steps saves the reason if one was typed, then opens the existing split editor (`Db.splitCard`).
+- The steps land at the top of Later as today, and the card stays in Waiting with its reason. The bar says "3 steps in Later". If Doing is now empty, the Doing screen already offers the top of Later, which are the new steps, so no new move logic is needed.
+- Adviser rule 3 ("Still waiting on … for 7 days") gets the same Split into steps button.
+- A card that already has open steps gets no split button. It shows "Next step: …" as now.
+
+**Calmer drag across columns, two-stage (Jacek).** All numbers go in `Gesture.CFG`, and the pure function `Gesture.edgeSpeed(pos, size, armed)` returns px per second:
+- **Time-based:** speed in px/s times the real time between animation frames (rAF timestamp), the same on 60 and 120 Hz.
+- **Armed only by moving:** no edge pan until the finger has moved ≥ 24 px towards that edge since the drag began. A finger that starts in the zone must leave it, or move 24 px further into it. Then a 250 ms dwell in the zone before the pan starts.
+- **Two stages in a 72 px zone:**
+  - *Slow stage,* 72 to 24 px from the edge: 240 px/s, so a column takes about 1.4 s and you can let go where you want.
+  - *Fast stage,* the last 24 px: 900 px/s.
+  - Between them the speed ramps smoothly over 8 px, so there is no jump.
+- **A tick (`A.haptic()`) when the placeholder enters another column**, so you feel each column pass without looking.
+- The vertical list edge scroll gets the same rules (slow 200 px/s, fast 700 px/s).
+- After the drop the board snaps to the column it is in (scroll-snap is turned back on, as now).
+- Board pans by finger in gutters and headers stay native. Ask Jacek if those also feel too fast (`scroll-snap-type: x mandatory` jumps a whole column on a small flick; `proximity` would let it rest between columns).
+
+### 11.3 Decided against
+
+- A "focus length" setting in the menu: remembering the last length does the same with nothing to set (Jacek's choice).
+- Writing the log into the note text: the note is the person's own text, and a written copy would go stale after a time correction. The log is drawn from the sessions instead.
+- Asking what you will do *before* a focus: that is the friction being removed.
+- Moving a split step straight into Doing: the empty Doing screen already offers it first, and an automatic move would surprise.
+- Edge pan by column steps (one column per dwell): two speeds are easier to control and keep fine positioning.
+
+### 11.4 Tests
+
+1. **Core (`tests/run.sh`):**
+   - `SessionLog.line`: a memo, no memo, a corrected session shows the corrected length, a session across midnight shows its start day, uncertain sessions have no line.
+   - Session counting: stopped early counts, uncertain doesn't until kept, a running session counts, a parent sums its steps.
+   - `Free.suggestMinutes` with the new presets.
+   - **Upgrade:** a v3 database gains `memo` and keeps every session.
+2. **Node (`tests/gesture.js`), `edgeSpeed`:**
+   - 0 before arming, and for a finger that starts in the zone and doesn't move;
+   - 0 during the dwell;
+   - 240 in the slow stage, 900 in the fast stage, monotonic in between;
+   - the same px per second at 60 and 120 frames per second.
+3. **Browser (`tests/swipe_feel.js`):**
+   - New drag cases with a long press near the right edge, then hold. Expected: no pan for 500 ms without movement; after moving 30 px towards the edge, the pan starts after about 250 ms at about 240 px/s; deep in the fast stage, about 900 px/s. Measure `board.scrollLeft` over time.
+   - Start: one tap on "Start 20 min" calls `startTimer(id,'countdown',20)` and no dialog opens. "Other length" → 50 then the next Start says "Start 50 min".
+   - End of a focus: the quiet note appears; Skip leaves the auto line, Save shows the memo in the Log.
+   - Waiting note has Split into steps and opens the editor.
+4. **Emulator smoke:**
+   - A one-tap Start on a fresh card: the timer runs and no dialog appears.
+   - Stop → the "What did you do?" note → type "smoke memo" → Save → the card panel's Log shows it.
+   - A move to Waiting shows Split into steps.
+   - The upgrade test from v0.3.0-beta1 checks the card and its sessions survive.
+5. **Phone (Jacek):** does the drag pan feel controllable (slow and fast stages, the tick per column)? Does one-tap Start feel right? Is the after-focus question welcome or a nuisance? Do gutter pans also feel too fast?
+
+### 11.5 Phases and model routing
+
+| phase | what | who | release |
+|---|---|---|---|
+| E | one-tap Start + `focus_last` + Other length; first-step question removed from Start; schema v4 `memo`; `SessionLog`; Log list; after-focus quiet note; session counts (card, running, today); exports | Sonnet builds; **Opus** reviews the schema upgrade, the Timer/recovery path of the after-focus note, and that no time is invented | — |
+| F | Split into steps in the Waiting note and adviser rule 3; `edgeSpeed` two-stage time-based pan with arming, dwell and column tick; swipe_feel drag cases; smoke; version 0.3.0-beta2 (versionCode 12), release notes, README | Sonnet builds; **Opus** reruns swipe_feel and tunes CFG | 0.3.0-beta2 via the manual release run on main |
