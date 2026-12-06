@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it (beta)
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.2.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.2.0-beta1/LittleKanban.apk)** (about 95 KB).
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta1/LittleKanban.apk)**. The link works once the v0.3.0-beta1 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.2.0-beta1.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
@@ -23,22 +23,26 @@ Later versions install over this one and keep your board (same signing key). All
 
 - **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button (10, 25 or 50 minutes, or a stopwatch).
 - **Four columns by role:** Later, Waiting, Doing, Finished. Rename, reorder, add more.
-- **Move cards** by swipe, by holding and dragging, or by buttons. Every change has a 4-second **Undo**.
+- **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging, or by buttons. Every change has a 4-second **Undo**.
 - **Waiting** asks quietly what the card waits on. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
 - **Honest focus time:** only real time is logged; stopping early is fine.
 - **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
 - **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose. Nothing leaves the phone otherwise.
 - **Quick capture:** Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
 - **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
+- **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
 - Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
 
 ## Help test it
 
 Nothing has been tested on a real phone yet. Especially useful to hear:
-- Does a sideways swipe move a card when you mean it, and never when you scroll?
-- Is the ⋮⋮ strip on a card easy to hit for moving it up or down?
-- Does the "Focus finished" notification come when the phone is locked?
-- Do backup and restore work on your phone?
+- Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
+- Is the small haptic tick noticeable but not annoying?
+- Does sharing to Little Kanban work from your browser and from Gmail (title, link in the note)?
+- Does Plan in calendar open your calendar app with the card filled in?
+- With "Show free time from my calendar" on and a real calendar: is "Free until" right with declined, all-day and overlapping events?
+- Weekly review: do the counts match your week, and is ten minutes pleasant or too long?
+- Does the "Focus finished" notification come when the phone is locked? Do backup and restore work?
 
 Report anything at **[Issues](https://github.com/jacekkotowski/apk-kanban/issues)** (phone model and Android version help).
 

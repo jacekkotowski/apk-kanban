@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Little Kanban</title>
 <style>
-:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#5d6b7e;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2;--warn:#a85a00;--red:#d64545;--blue:#2f6fb3}
-.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#9fb0c4;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B;--warn:#e3a85b;--red:#e06b6b;--blue:#6ea6e6}
+:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#566478;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2;--warn:#a85a00;--red:#c23a3a;--blue:#2a62a3}
+.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#aebdd0;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B;--warn:#e3a85b;--red:#ee8c8c;--blue:#8dbaf0}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 header{display:flex;align-items:center;gap:8px;padding:8px 12px;height:52px}
@@ -172,9 +172,9 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .rq button{min-height:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 10px;text-decoration:underline}
 /* weekly review: one sheet, four pages; quiet, no warning colours */
 #rsheet{padding-bottom:72px}
-#rsheet .rnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}
-#rsheet .rnav .sb{flex:0 0 96px}
-#rsheet .rnav .rc{flex:1;text-align:center;color:var(--muted);font-size:15px}
+#rsheet .rnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}
+#rsheet .rnav .sb{flex:0 0 96px;min-width:0}
+#rsheet .rnav .rc{flex:1 1 56px;text-align:center;color:var(--muted);font-size:15px}
 #rsheet h3{font-size:18px;margin:8px 0 6px;outline:none}
 #rsheet h4{font-size:15px;margin:16px 0 4px}
 #rsheet ul{margin:0 0 8px;padding:0 0 0 20px}#rsheet li{padding:3px 0;overflow-wrap:anywhere}
