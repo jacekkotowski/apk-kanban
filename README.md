@@ -11,9 +11,9 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 <sub>Screenshots from the automatic emulator test, so the cards say "Smoke test card".</sub>
 
-## Try it (beta)
+## Try it
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta3](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta3/LittleKanban.apk)**. The link works once the v0.3.0-beta3 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.3.0-beta2.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0/LittleKanban.apk)**, or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
@@ -35,7 +35,7 @@ Later versions install over this one and keep your board (same signing key). All
 
 ## Help test it
 
-Nothing has been tested on a real phone yet. Especially useful to hear:
+Version 0.3.0 has been used on one phone by its author; it has not been tried widely. Especially useful to hear:
 - Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
 - Is the small haptic tick noticeable but not annoying?
 - Does one-tap Start feel right? Is the question "What did you do?" after a focus welcome or a nuisance?
