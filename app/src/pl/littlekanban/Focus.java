@@ -71,7 +71,10 @@ final class Focus {
     /** What the widget's Start does: the same start, with the length Start would use now. */
     static long startNext(Context c, Db db, long cardId) {
         int m = startMinutes(c, db);
-        return start(c, db, cardId, m > 0 ? "countdown" : "stopwatch", m);
+        long id = start(c, db, cardId, m > 0 ? "countdown" : "stopwatch", m);
+        // started outside the app (the widget): the app asks for the notification permission the next time it opens
+        if (id > 0) c.getSharedPreferences("kanban", Context.MODE_PRIVATE).edit().putBoolean("startedOutside", true).apply();
+        return id;
     }
 
     static boolean pause(Context c, Db db) { boolean ok = db.pauseSession(); TimerAlarm.sync(c, db); return ok; }

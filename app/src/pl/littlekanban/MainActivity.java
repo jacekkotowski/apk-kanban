@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
         super.onResume();
         TimerAlarm.ensureChannel(this);
         TimerAlarm.handle(this);
+        if (prefs.getBoolean("startedOutside", false)) askNotificationPermissionOnce(); // a focus began on the widget: ask now, once, as the app would have
         if (web != null) web.evaluateJavascript("window.refreshNow&&refreshNow()", null); // a card may have been shared in while the app was away
     }
 
@@ -495,7 +496,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    /** From Android 13 notifications need a runtime permission; it is asked once, at the first session start. Refusing changes nothing in the log. */
+    /** From Android 13 notifications need a runtime permission; it is asked once, at the first session start in the app, or at the first opening after a start on the widget. Refusing changes nothing in the log. */
     private void askNotificationPermissionOnce() {
         if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotifications", false)) return;
         prefs.edit().putBoolean("askedNotifications", true).apply();
