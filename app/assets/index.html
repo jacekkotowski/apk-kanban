@@ -735,12 +735,13 @@ function startDrag(c){
 }
 // Edge pan (PLAN 11.2): speed in px per second from Gesture.edgeSpeed times the real time between frames, so 60 and 120 Hz pan alike.
 // A side is armed only when the finger has moved Gesture.CFG.edgeArm px towards it from the furthest point it has been at; the dwell
-// counts from when the finger came into the zone. dist is the finger's distance from that edge.
+// counts from the moment the finger is both in the zone and armed, so holding in the zone first never shortens it. dist is the finger's distance from that edge.
 function edgeSide(c,key,dist,ts,cfg){
   var e=c.edge[key]||(c.edge[key]={far:-1e9,since:null});
   if(dist>e.far)e.far=dist;
-  if(dist<Gesture.CFG.edgeZone){if(e.since===null)e.since=ts}else e.since=null;
-  return Gesture.edgeSpeed(dist,e.far-dist>=Gesture.CFG.edgeArm,e.since===null?0:ts-e.since,cfg);
+  var armed=e.far-dist>=Gesture.CFG.edgeArm;
+  if(armed&&dist<Gesture.CFG.edgeZone){if(e.since===null)e.since=ts}else e.since=null;
+  return Gesture.edgeSpeed(dist,armed,e.since===null?0:ts-e.since,cfg);
 }
 function edgeScroll(c,ts){
   var dt=c.lastTs?Math.min(50,Math.max(0,ts-c.lastTs)):0;c.lastTs=ts;

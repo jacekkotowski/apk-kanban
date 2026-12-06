@@ -285,7 +285,8 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   row('[board] (m3) drag: speed in the slow stage', 'about 240 px/s (190 to 290)', Math.round(v1) + ' px/s', v1 >= 190 && v1 <= 290);
   // (m4) a finger that starts in the zone and moves 30 px further in is armed, and being in the last 24 px it pans fast
   dr = await drag([[dr.startX + 30, 60]], 1000);
-  var v2 = slope(dr.samples, 450, 800);
+  var v2 = slope(dr.samples, 450, 800), st2 = startOf(dr.samples);
+  row('[board] (m6) drag: held 500 ms in the zone, then armed by moving 30 px in', 'the pan still waits about 250 ms after arming (120 to 450)', st2 + ' ms after the finger stopped', st2 >= 120 && st2 <= 450);
   row('[board] (m4) drag: 30 px further in, deep in the last 24 px', 'about 900 px/s (750 to 1050)', Math.round(v2) + ' px/s', v2 >= 750 && v2 <= 1050);
   row('[board] (m5) drag: the drop place enters the next column', 'a tick (haptic) at least once', dr.hap + ' tick(s)', dr.hap >= 1);
   console.log('measured pan: slow stage starts ' + st0 + ' ms after the finger stopped, ' + Math.round(v1) + ' px/s; fast stage ' + Math.round(v2) + ' px/s');
