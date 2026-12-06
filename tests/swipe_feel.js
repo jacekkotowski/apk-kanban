@@ -22,6 +22,7 @@ var STUB = '(' + function () {
     version: function () { return 'test'; }, dark: function () { return false; }, density: function () { return 100; },
     board: function () { return JSON.stringify({name: 'Test', columns: cols, families: [], today: {finished: 0, focusSecs: 0}}); },
     timerState: function () { return '{}'; },
+    startTimer: function (c, m, n) { calls.push(['startTimer', +c, m, n]); return '1'; },
     moveCard: function (c, col, i) {
       calls.push(['moveCard', +c, +col]);
       var card = null;
@@ -30,6 +31,8 @@ var STUB = '(' + function () {
       return !!card;
     },
     undo: function () { calls.push(['undo']); return false; },
+    setImpediment: function (c, w) { calls.push(['setImpediment', +c, w]); return true; },
+    splitCard: function (c, j) { calls.push(['splitCard', +c, j]); return JSON.parse(j).length; },
     haptic: function () { calls.push(['haptic']); }
   };
 }.toString() + ')();';
@@ -192,14 +195,15 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   res = await run(browser, 'board', 31, function (r) { var y = r.t + r.h / 2; return {start: [r.l + 30, y], steps: [{to: [r.l + 30 + 0.45 * r.w, y], ms: 400}]}; });
   row('[board] Waiting card swiped right 45 %', 'moves to Doing (31>2)', mv(res.st), mv(res.st) === '31>2');
 
-  // (g) a tap on the Start button of a Doing card: the time choices open, nothing moves
+  // (g) a tap on the Start button of a Doing card starts a 20 minute focus at once (PLAN.md 11.2): no time choices, nothing moves
   var o = await open(browser, 'doing'), reads = {};
   var br = await rect(o.page, cardSel('doing', 21, '.sb.primary'));
-  var calls0 = br ? 'button found' : 'no button';
   if (br) await touch(o.cdp, [br.l + br.w / 2, br.t + br.h / 2], [{hold: 60}], reads);
   await sleep(300);
-  var st = await state(o.page); await o.ctx.close();
-  row('[doing] (g) tap on the Start button of a Doing card', 'time choices open, no move', (st.choices ? 'choices open' : 'no choices') + ', ' + mv(st), st.choices && mv(st) === 'none');
+  var st = await state(o.page);
+  var started = await o.page.evaluate(function () { return window.__calls.filter(function (c) { return c[0] === 'startTimer'; }).map(function (c) { return c.slice(1).join(','); }).join(';') || 'none'; });
+  await o.ctx.close();
+  row('[doing] (g) tap on the Start button of a Doing card', 'startTimer(21,countdown,20), no choices, no move', started + ', ' + (st.choices ? 'choices open' : 'no choices') + ', ' + mv(st), started === '21,countdown,20' && !st.choices && mv(st) === 'none');
 
   // (i) with reduced motion the move happens at once (no 120 ms fly-out); without it the card flies out first
   var o2 = await open(browser, 'doing', {reduced: true}), r2 = {};
@@ -215,6 +219,77 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   var early = await state(o3.page); await sleep(350);
   st = await state(o3.page); await o3.ctx.close();
   row('[doing] (i2) normal motion: not moved at the lift, moved after the fly-out', 'none, then 21>4, bar "Finished"', mv(early) + ', then ' + mv(st) + ', bar "' + st.bar + '"', mv(early) === 'none' && mv(st) === '21>4' && st.bar === 'Finished');
+
+  // (j) a move into Waiting asks "What is it waiting on?" with Split into steps; the button saves the typed reason and opens the split editor
+  var o4 = await open(browser, 'doing'), r4 = {};
+  var c4 = await rect(o4.page, cardSel('doing', 21));
+  await touch(o4.cdp, [c4.l + c4.w - 60, c4.t + c4.h / 2], [{to: [c4.l + c4.w - 60 - 0.65 * c4.w, c4.t + c4.h / 2], ms: 400}], r4);
+  await sleep(450);
+  var wn = await o4.page.evaluate(function () {
+    var n = document.getElementById('wnote'), bs = Array.prototype.map.call(n.querySelectorAll('button'), function (b) { return b.textContent; });
+    var split = Array.prototype.filter.call(n.querySelectorAll('button'), function (b) { return b.textContent === 'Split into steps'; })[0];
+    var r = split ? split.getBoundingClientRect() : null;
+    return {shown: !n.hidden, q: n.querySelector('.q') ? n.querySelector('.q').textContent : '', text: n.textContent, bs: bs, h: r ? r.height : 0};
+  });
+  row('[doing] (j) Waiting note after a move into Waiting', 'question, hint, Save / Split into steps / Not now, buttons 48 px', wn.q + ' | ' + wn.bs.join(' / ') + ' | ' + Math.round(wn.h) + ' px',
+    wn.shown && wn.q === 'What is it waiting on?' && wn.text.indexOf('Or split off a step you can do now.') >= 0 && wn.bs.join('/') === 'Save/Split into steps/Not now' && wn.h >= 48);
+  await o4.page.fill('#wnoteIn', 'the vendor');
+  await o4.page.click('#wnote button:text-is("Split into steps")');
+  await sleep(200);
+  var sp4 = await o4.page.evaluate(function () {
+    return {open: !document.getElementById('splitsheet').hidden, imp: window.__calls.filter(function (c) { return c[0] === 'setImpediment'; }).map(function (c) { return c[1] + ':' + c[2]; }).join(','),
+      note: document.getElementById('wnote').hidden};
+  });
+  row('[doing] (j2) Split into steps in the Waiting note', 'reason saved, split editor open, note gone', sp4.imp + ', editor ' + (sp4.open ? 'open' : 'closed') + ', note ' + (sp4.note ? 'gone' : 'still there'), sp4.imp === '21:the vendor' && sp4.open && sp4.note);
+  await o4.ctx.close();
+
+  // (m) the edge pan of a drag (PLAN.md 11.2): a long press near the right edge, then hold: no pan; move 30 px towards the edge:
+  // the pan starts after about 250 ms at about 240 px/s; deep in the last 24 px about 900 px/s; a tick when the drop place enters the next column
+  // The board is scrolled to its first column, so the Doing card starts at the right edge of the screen: a long press on it begins INSIDE the pan zone.
+  // path: [[x, ms], ...] linear moves after the hold; the finger then stays where it is for watchMs while board.scrollLeft is sampled every 25 ms.
+  async function drag(path, watchMs) {
+    var o = await open(browser, 'board', {}, 21);
+    await o.page.evaluate(function () { var b = document.getElementById('board'); b.style.scrollBehavior = 'auto'; b.scrollLeft = 0; });
+    await sleep(150);
+    var c = await rect(o.page, cardSel('board', 21));
+    var startX = Math.round(c.l + 20), y = c.t + c.h / 2, samples = [], idle = [], x = startX;
+    var sl = function () { return o.page.evaluate(function () { return document.getElementById('board').scrollLeft; }); };
+    await o.cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: startX, y: y}]});
+    await sleep(480);                                   // the long press is recognised after 400 ms
+    var s0 = await sl(), tH = Date.now();
+    while (Date.now() - tH < 500) { idle.push((await sl()) - s0); await sleep(40); }
+    for (var i = 0; i < path.length; i++) {
+      var pend = [], t0 = Date.now(), f = 0, fx = x;
+      while (f < 1) { f = Math.min(1, (Date.now() - t0) / path[i][1]); pend.push(o.cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: fx + (path[i][0] - fx) * f, y: y}]})); if (f < 1) await sleep(8); }
+      await Promise.all(pend); x = path[i][0];
+    }
+    var tm = Date.now();
+    while (Date.now() - tm < watchMs) { samples.push([Date.now() - tm, (await sl()) - s0]); await sleep(25); }
+    var hap = await o.page.evaluate(function () { return window.__calls.filter(function (c) { return c[0] === 'haptic'; }).length; });
+    await o.cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await sleep(100);
+    await o.ctx.close();
+    return {startX: startX, idle: Math.max.apply(null, idle.map(Math.abs)), samples: samples, hap: hap};
+  }
+  function startOf(sm) { for (var i = 0; i < sm.length; i++) if (sm[i][1] >= 3) return sm[i][0]; return -1; }
+  function slope(sm, a, b) {
+    var pa = null, pb = null;
+    sm.forEach(function (x) { if (x[0] >= a && pa === null) pa = x; if (x[0] <= b) pb = x; });
+    return pa && pb && pb[0] > pa[0] ? (pb[1] - pa[1]) / (pb[0] - pa[0]) * 1000 : 0;
+  }
+  // (m) starts inside the zone (about 30 px from the edge) and holds: no pan. Then it leaves the zone and comes back into the slow stage.
+  var dr = await drag([[300, 40], [358, 40]], 1100);
+  var st0 = startOf(dr.samples), v1 = slope(dr.samples, 500, 1000);
+  row('[board] (m) drag: long press inside the edge zone, then hold', 'no pan for 500 ms', 'moved at most ' + dr.idle.toFixed(1) + ' px (finger at ' + dr.startX + ' of 412)', dr.idle < 1);
+  row('[board] (m2) drag: out of the zone and back into the slow stage', 'pan starts after about 250 ms (150 to 450)', st0 + ' ms after the finger stopped', st0 >= 150 && st0 <= 450);
+  row('[board] (m3) drag: speed in the slow stage', 'about 240 px/s (190 to 290)', Math.round(v1) + ' px/s', v1 >= 190 && v1 <= 290);
+  // (m4) a finger that starts in the zone and moves 30 px further in is armed, and being in the last 24 px it pans fast
+  dr = await drag([[dr.startX + 30, 60]], 1000);
+  var v2 = slope(dr.samples, 450, 800), st2 = startOf(dr.samples);
+  row('[board] (m6) drag: held 500 ms in the zone, then armed by moving 30 px in', 'the pan still waits about 250 ms after arming (120 to 450)', st2 + ' ms after the finger stopped', st2 >= 120 && st2 <= 450);
+  row('[board] (m4) drag: 30 px further in, deep in the last 24 px', 'about 900 px/s (750 to 1050)', Math.round(v2) + ' px/s', v2 >= 750 && v2 <= 1050);
+  row('[board] (m5) drag: the drop place enters the next column', 'a tick (haptic) at least once', dr.hap + ' tick(s)', dr.hap >= 1);
+  console.log('measured pan: slow stage starts ' + st0 + ' ms after the finger stopped, ' + Math.round(v1) + ' px/s; fast stage ' + Math.round(v2) + ' px/s');
 
   await browser.close();
   var w = [0, 1, 2, 3].map(function (i) { return Math.max.apply(null, rows.map(function (r) { return String(r[i]).length; })); });

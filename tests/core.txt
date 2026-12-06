@@ -11,3 +11,4 @@ Export.java
 Capture.java
 Free.java
 Review.java
+SessionLog.java

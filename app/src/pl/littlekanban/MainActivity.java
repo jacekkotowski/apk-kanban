@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.3.0-beta1";
+    static final String VERSION = "0.3.0-beta2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -376,6 +376,23 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean correctSession(String sessionId, int minutes, String reason) {
             try { return db.correctSession(Long.parseLong(sessionId), minutes, reason); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean setMemo(String sessionId, String text) {
+            try { return db.setMemo(Long.parseLong(sessionId), text); } catch (Exception e) { return false; }
+        }
+        /** The length Start uses: "10", "20", "50" or "sw" (stopwatch); "20" until the person chooses another (pref focus_last). */
+        @JavascriptInterface public String focusLast() {
+            String v = db.pref("focus_last", "20");
+            return "10".equals(v) || "50".equals(v) || "sw".equals(v) ? v : "20";
+        }
+        @JavascriptInterface public boolean setFocusLast(String v) {
+            if (!"10".equals(v) && !"20".equals(v) && !"50".equals(v) && !"sw".equals(v)) return false;
+            try { db.setPref("focus_last", v); return true; } catch (Exception e) { return false; }
+        }
+        /** The id of the last session the quiet "What did you do?" note was shown for (pref memo_asked), so it is shown once. */
+        @JavascriptInterface public String memoAsked() { return db.pref("memo_asked", "0"); }
+        @JavascriptInterface public boolean setMemoAsked(String id) {
+            try { Long.parseLong(id); db.setPref("memo_asked", id); return true; } catch (Exception e) { return false; }
         }
         @JavascriptInterface public boolean keepSession(String sessionId) {
             try { return db.keepSession(Long.parseLong(sessionId)); } catch (Exception e) { return false; }

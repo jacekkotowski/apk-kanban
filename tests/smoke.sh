@@ -1,9 +1,11 @@
 #!/bin/bash
 # Runs inside the emulator job: first the upgrade test (previous release -> this APK), then a clean install of this APK.
-# The app opens on the Doing screen: add a card there, start a 10 minute focus (answering Skip to the first-step question),
-# check the header chip (hidden on the Doing screen, shown on the board view), stop the focus, split the card into two steps, then look at the board view.
-# Pictures: smoke.png (the Doing screen at start, empty), smoke_doing.png (one card in Doing), smoke_choice.png (the 10 / 25 / 50 / stopwatch choice),
-# smoke_timer.png (a focus running, the chip in the header), smoke_running.png (the Doing card while it runs), smoke_stopped.png (after Stop),
+# The app opens on the Doing screen: add a card there, start a focus with one tap on "Start 20 min" (no question, no choice),
+# check the header chip (hidden on the Doing screen, shown on the board view), stop the focus, answer the quiet "What did you do?" note with "smoke memo"
+# and look for it in the Log of the card panel, split the card into two steps, then look at the board view.
+# Pictures: smoke.png (the Doing screen at start, empty), smoke_doing.png (one card in Doing),
+# smoke_timer.png (a focus running, the chip in the header), smoke_running.png (the Doing card while it runs), smoke_stopped.png (after Stop, with the note),
+# smoke_memo.png (the card panel with the Log line and the memo),
 # smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
@@ -28,19 +30,15 @@ Q=$(find_text '[^"]*Smoke test card[^"]*')
 if [ -z "$Q" ]; then echo "The added card is not on the Doing screen"; FAIL=1; fi
 adb exec-out screencap -p > smoke_doing.png
 
-# Start: a card with no first step asks once (Skip), then the choice 10 / 25 / 50 / stopwatch with 10 first.
+# Start: one tap on "Start 20 min" starts at once (no first-step question, no choice of lengths).
 # While a focus runs and its card is on the Doing screen, the header chip is hidden (the time shows once, in the card);
 # the chip belongs to the board view, so it is looked for there (smoke_timer.png) and the app then goes back to Doing.
 VIEWPOS="$((W * 71 / 100)) $((H * 7 / 100))" # the header icon (Doing <-> board) is at the same place in both views
-S=$(find_text '(Start|Start focus on Smoke test card)')
+S=$(find_text '(Start 20 min|Start focus 20 min on Smoke test card)')
 if [ -n "$S" ]; then
-  adb shell input tap $S; sleep 2
-  K=$(find_text 'Skip')
-  if [ -n "$K" ]; then adb shell input tap $K; sleep 2; else echo "No first-step question after Start"; FAIL=1; fi
-  adb exec-out screencap -p > smoke_choice.png
-  M=$(find_text '(10 min|Start focus 10 min)')
-  if [ -n "$M" ]; then
-    adb shell input tap $M; sleep 3
+  adb shell input tap $S; sleep 3
+  if [ -n "$(find_once '[^"]*first 10-minute step[^"]*')" ]; then echo "Start still asks for a first step"; FAIL=1; fi
+  if true; then
     adb exec-out screencap -p > smoke_running.png
     if [ -n "$(python3 tests/chip.py smoke_running.png)" ]; then echo "The header chip shows on the Doing screen while the card with the timer is on it"; FAIL=1; fi
     adb shell input tap $VIEWPOS; sleep 2 # the board view
@@ -58,15 +56,28 @@ if [ -n "$S" ]; then
       [ -n "$ST" ] || ST="$((W * 70 / 100)) $((H * 30 / 100))"
       adb shell input tap $ST; sleep 2
       adb exec-out screencap -p > smoke_stopped.png
+      # The quiet note after the focus: "What did you do?" with one optional field. Type a memo, Enter saves it; the Log of the card panel then shows it.
+      MI=$(find_text '([^"]* done\. )?What did you do\?') # the question is the label of the field: tapping it puts the cursor there
+      if [ -n "$MI" ]; then
+        adb shell input tap $MI; sleep 1
+        adb shell input text "smoke%smemo"; sleep 1
+        show_ui "the note with the memo typed"
+        MS=$(find_text '(Save|Save what you did)')
+        if [ -n "$MS" ]; then adb shell input tap $MS; else echo "The after-focus note has no Save button on screen"; FAIL=1; adb shell input keyevent 66; fi
+        sleep 2
+        MC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$MC" ] || MC="$((W * 50 / 100)) $((H * 17 / 100))"
+        adb shell input tap $MC; sleep 2
+        adb exec-out screencap -p > smoke_memo.png
+        if [ -z "$(find_text '[^"]*smoke memo[^"]*')" ]; then echo "The memo typed in the after-focus note is not in the Log of the card panel (see smoke_memo.png)"; FAIL=1; show_ui "card panel after the memo"; fi
+        CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+      else echo "No What did you do? note after Stop"; FAIL=1; fi
     else
       echo "The timer chip did not appear on the board view after starting a focus"; FAIL=1
       adb shell cat /sdcard/ui.xml > smoke_ui.xml
     fi
-  else
-    echo "No 10 min choice after Start"; FAIL=1
   fi
 else
-  echo "The Doing card has no Start button"; FAIL=1
+  echo "The Doing card has no Start 20 min button"; FAIL=1
 fi
 
 # Swipe: a fast swipe right (120 ms) on the Doing card finishes it (the bar says "Finished", the card has left Doing); Undo brings it back.
@@ -86,6 +97,26 @@ sleep 2
 if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the swipe did not bring the card back"; FAIL=1; fi
 adb exec-out screencap -p > smoke_undone.png
 
+# A move into Waiting asks "What is it waiting on?" and offers Split into steps (this card has no steps yet). One dump holds the note and the Undo bar; Undo brings the card back to Doing.
+C=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
+adb shell input tap $C; sleep 2
+MO=$(find_text 'More actions'); [ -n "$MO" ] || MO="$((W * 81 / 100)) $((H * 83 / 100))"
+adb shell input tap $MO; sleep 2
+adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # the buttons of More are below the fold
+WT=$(find_text 'Move to Waiting'); [ -n "$WT" ] || WT="$((W * 75 / 100)) $((H * 66 / 100))"
+adb shell input tap $WT; sleep 1
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+UI=$(adb shell cat /sdcard/ui.xml | sed 's/></>\n</g')
+adb exec-out screencap -p > smoke_waiting_note.png
+if ! echo "$UI" | grep -q 'Split into steps'; then echo "The Waiting note has no Split into steps (see smoke_waiting_note.png)"; FAIL=1; show_ui "Waiting note"; fi
+UN=$(echo "$UI" | grep 'content-desc="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
+[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+adb shell input tap $UN; sleep 2
+NN=$(find_once 'Not now: do not ask about this card again'); [ -z "$NN" ] || adb shell input tap $NN
+sleep 1
+if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the move to Waiting did not bring the card back to Doing"; FAIL=1; fi
+
+show_ui "before the split"
 # Split the card into two steps: tap the card, More, Split into steps, type two steps (Enter moves to the next row, Enter in the last row closes the keyboard), Accept.
 # Each step is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card')
@@ -93,6 +124,7 @@ C=$(find_text '[^"]*Smoke test card[^"]*Open the card')
 adb shell input tap $C; sleep 2
 MO=$(find_text 'More actions'); [ -n "$MO" ] || MO="$((W * 81 / 100)) $((H * 83 / 100))"
 adb shell input tap $MO; sleep 2
+adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # the card panel has grown (Log, Other length): scroll it so that the buttons of More are on screen
 SP=$(find_text 'Split this card into smaller steps'); [ -n "$SP" ] || SP="$((W * 50 / 100)) $((H * 84 / 100))"
 adb shell input tap $SP; sleep 2
 S1=$(find_text 'Step 1'); [ -n "$S1" ] || S1="$((W * 41 / 100)) $((H * 31 / 100))"
@@ -141,16 +173,12 @@ if [ -z "$(find_once '[^"]*Typical time to finish[^"]*')" ]; then echo "Note: Ty
 # the sheet is taller than the screen, so its Close at the foot may be out of view: tap the dimmed area above it (the top Close is used when it is found)
 CS=$(find_once 'Close statistics'); if [ -n "$CS" ]; then adb shell input tap $CS; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 
-# Start on the parent acts on its first step: the step moves into Doing above the parent and the focus runs on it (no first-step question for a step).
-GO=$(find_text '(Start|Start focus on the next step: Write draft)')
+# Start on the parent acts on its first step: one tap starts it, the step moves into Doing above the parent and the focus runs on it.
+GO=$(find_text '(Start 20 min|Start focus 20 min on the next step: Write draft)')
 if [ -n "$GO" ]; then
-  adb shell input tap $GO; sleep 2
-  M2=$(find_text '(10 min|Start focus 10 min)')
-  if [ -n "$M2" ]; then
-    adb shell input tap $M2; sleep 3
-    adb exec-out screencap -p > smoke_step_started.png
-    if [ -z "$(find_text '[^"]*Write draft[^"]*Open the card')" ]; then echo "The first step did not move into Doing when it was started"; FAIL=1; fi
-  else echo "No 10 min choice after Start on the parent"; FAIL=1; fi
+  adb shell input tap $GO; sleep 3
+  adb exec-out screencap -p > smoke_step_started.png
+  if [ -z "$(find_text '[^"]*Write draft[^"]*Open the card')" ]; then echo "The first step did not move into Doing when it was started"; FAIL=1; fi
 else echo "The parent has no Start for its next step"; FAIL=1; fi
 adb exec-out screencap -p > smoke_end.png
 

@@ -73,9 +73,9 @@ final class T6 {
 
         eq("with 60 free minutes the suggestion is 50", 50, Free.suggestMinutes(60));
         eq("with 55 free minutes the suggestion is 50", 50, Free.suggestMinutes(55));
-        eq("with 54 free minutes the suggestion is 25", 25, Free.suggestMinutes(54));
-        eq("with 30 free minutes the suggestion is 25", 25, Free.suggestMinutes(30));
-        eq("with 29 free minutes the suggestion is 10", 10, Free.suggestMinutes(29));
+        eq("with 54 free minutes the suggestion is 20", 20, Free.suggestMinutes(54));
+        eq("with 30 free minutes the suggestion is 20", 20, Free.suggestMinutes(30));
+        eq("with 24 free minutes the suggestion is 10", 10, Free.suggestMinutes(24));
         eq("with 8 free minutes the suggestion is still 10", 10, Free.suggestMinutes(8));
         eq("with no free time the suggestion is 10", 10, Free.suggestMinutes(0));
         eq("with the whole day free the suggestion is 50", 50, Free.suggestMinutes(Integer.MAX_VALUE));

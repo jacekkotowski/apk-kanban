@@ -1,6 +1,8 @@
 package pl.littlekanban;
 
 import java.util.Calendar;
+import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
 
 /**
@@ -43,5 +45,22 @@ final class Calm {
         c.setTimeInMillis(dayStart(now, tz));
         c.add(Calendar.DAY_OF_MONTH, 1);
         return c.getTimeInMillis();
+    }
+
+    /** A session counts when it has ended and is not "uncertain", or when it is open (running or paused). Stopped early counts; an uncertain one counts once the user kept or corrected it (it is then "stopped"). */
+    static boolean counts(String status) {
+        return "done".equals(status) || "stopped".equals(status) || "active".equals(status) || "paused".equals(status);
+    }
+
+    /**
+     * {sessions, seconds} of a card and all its steps at any depth. own maps a card id to {sessions, seconds} of its own counted
+     * sessions (seconds only from ended ones: an open session has no settled time yet). A card with no entry has none.
+     */
+    static long[] sessionSums(List<Family.Node> nodes, Map<Long, long[]> own, long id) {
+        long n = 0, secs = 0;
+        long[] o = own.get(id);
+        if (o != null) { n += o[0]; secs += o[1]; }
+        for (long d : Family.descendants(nodes, id)) { o = own.get(d); if (o != null) { n += o[0]; secs += o[1]; } }
+        return new long[]{n, secs};
     }
 }

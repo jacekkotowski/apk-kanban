@@ -52,9 +52,10 @@ final class Stats {
         }
     }
     static final class Sess {
-        final long id, card, plannedS, activeS, startedWall, endedWall; final String mode, status; // endedWall 0 = none
-        Sess(long id, long card, String mode, long plannedS, String status, long activeS, long startedWall, long endedWall) {
-            this.id = id; this.card = card; this.mode = mode; this.plannedS = plannedS; this.status = status; this.activeS = activeS; this.startedWall = startedWall; this.endedWall = endedWall;
+        final long id, card, plannedS, activeS, startedWall, endedWall; final String mode, status, memo; // endedWall 0 = none; memo null = none
+        Sess(long id, long card, String mode, long plannedS, String status, long activeS, long startedWall, long endedWall) { this(id, card, mode, plannedS, status, activeS, startedWall, endedWall, null); }
+        Sess(long id, long card, String mode, long plannedS, String status, long activeS, long startedWall, long endedWall, String memo) {
+            this.memo = memo; this.id = id; this.card = card; this.mode = mode; this.plannedS = plannedS; this.status = status; this.activeS = activeS; this.startedWall = startedWall; this.endedWall = endedWall;
         }
     }
     static final class Iv {

@@ -46,10 +46,10 @@ final class Free {
         return new State(REST, dayEnd, 0);
     }
 
-    /** The largest of 50, 25 and 10 minutes that fits in the free time minus 5 minutes, else 10. */
+    /** The largest of 50, 20 and 10 minutes that fits in the free time minus 5 minutes, else 10. */
     static int suggestMinutes(int freeMin) {
         if (freeMin - 5 >= 50) return 50;
-        if (freeMin - 5 >= 25) return 25;
+        if (freeMin - 5 >= 20) return 20;
         return 10;
     }
 
