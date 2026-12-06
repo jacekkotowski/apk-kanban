@@ -245,21 +245,21 @@ eq('the edge pan is 0 before the finger has moved towards the edge', 0, ES(10, f
 eq('the edge pan is 0 for a finger that starts in the zone and does not move', 0, ES(40, false, 5000));
 eq('the edge pan is 0 during the dwell', 0, ES(40, true, 249));
 eq('the edge pan is 0 outside the zone even when armed', 0, ES(G.CFG.edgeZone, true, 1000));
-eq('the slow stage pans 240 px per second', 240, ES(60, true, 250));
-eq('the slow stage is the same from the zone edge to the start of the ramp', [240, 240], [ES(71, true, 300), ES(G.CFG.edgeFast + G.CFG.edgeRamp, true, 300)]);
-eq('the fast stage pans 900 px per second', 900, ES(10, true, 250));
-eq('the fast stage starts 24 px from the edge', 900, ES(24, true, 250));
-eq('a finger past the edge still pans at the fast speed', 900, ES(-20, true, 250));
+eq('the slow stage pans 180 px per second', 180, ES(60, true, 250));
+eq('the slow stage is the same from the zone edge to the start of the ramp', [180, 180], [ES(71, true, 300), ES(G.CFG.edgeFast + G.CFG.edgeRamp, true, 300)]);
+eq('the fast stage pans 650 px per second', 650, ES(10, true, 250));
+eq('the fast stage starts 24 px from the edge', 650, ES(24, true, 250));
+eq('a finger past the edge still pans at the fast speed', 650, ES(-20, true, 250));
 var mono = true, prev = 1e9;
 for (var dd = 80; dd >= -5; dd -= 0.5) { var sp = ES(dd, true, 400); if (sp < prev && prev !== 1e9) mono = false; prev = sp; }
 eq('the edge pan never slows down as the finger gets closer to the edge', true, mono);
 var mid = ES(28, true, 400);
-eq('between the stages the speed is between 240 and 900', true, mid > 240 && mid < 900);
-eq('the vertical list pans 200 px per second slow and 700 fast', [200, 700], [ES(50, true, 300, G.VERT), ES(5, true, 300, G.VERT)]);
+eq('between the stages the speed is between 180 and 650', true, mid > 180 && mid < 650);
+eq('the vertical list pans 150 px per second slow and 500 fast', [150, 500], [ES(50, true, 300, G.VERT), ES(5, true, 300, G.VERT)]);
 function integrate(fps, dist) { var dt = 1000 / fps, px = 0; for (var t = 0; t < 1000 - 1e-6; t += dt) px += ES(dist, true, 500) * dt / 1000; return px; }
 eq('the pan covers the same distance in one second at 60 and 120 frames per second (slow stage)', true, Math.abs(integrate(60, 50) - integrate(120, 50)) < 1);
 eq('the pan covers the same distance in one second at 60 and 120 frames per second (fast stage)', true, Math.abs(integrate(60, 8) - integrate(120, 8)) < 1);
-eq('one second in the slow stage is about 240 px', true, Math.abs(integrate(120, 50) - 240) < 1);
+eq('one second in the slow stage is about 180 px', true, Math.abs(integrate(120, 50) - 180) < 1);
 
 console.log(runs + ' gesture checks, ' + fails + ' failed');
 process.exit(fails === 0 ? 0 : 1);

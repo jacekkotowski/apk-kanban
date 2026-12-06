@@ -244,7 +244,7 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   await o4.ctx.close();
 
   // (m) the edge pan of a drag (PLAN.md 11.2): a long press near the right edge, then hold: no pan; move 30 px towards the edge:
-  // the pan starts after about 250 ms at about 240 px/s; deep in the last 24 px about 900 px/s; a tick when the drop place enters the next column
+  // the pan starts after about 250 ms at about 180 px/s; deep in the last 24 px about 650 px/s; a tick when the drop place enters the next column
   // The board is scrolled to its first column, so the Doing card starts at the right edge of the screen: a long press on it begins INSIDE the pan zone.
   // path: [[x, ms], ...] linear moves after the hold; the finger then stays where it is for watchMs while board.scrollLeft is sampled every 25 ms.
   async function drag(path, watchMs) {
@@ -282,13 +282,15 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   var st0 = startOf(dr.samples), v1 = slope(dr.samples, 500, 1000);
   row('[board] (m) drag: long press inside the edge zone, then hold', 'no pan for 500 ms', 'moved at most ' + dr.idle.toFixed(1) + ' px (finger at ' + dr.startX + ' of 412)', dr.idle < 1);
   row('[board] (m2) drag: out of the zone and back into the slow stage', 'pan starts after about 250 ms (150 to 450)', st0 + ' ms after the finger stopped', st0 >= 150 && st0 <= 450);
-  row('[board] (m3) drag: speed in the slow stage', 'about 240 px/s (190 to 290)', Math.round(v1) + ' px/s', v1 >= 190 && v1 <= 290);
+  row('[board] (m3) drag: speed in the slow stage', 'about 180 px/s (140 to 220)', Math.round(v1) + ' px/s', v1 >= 140 && v1 <= 220);
   // (m4) a finger that starts in the zone and moves 30 px further in is armed, and being in the last 24 px it pans fast
   dr = await drag([[dr.startX + 30, 60]], 1000);
   var v2 = slope(dr.samples, 450, 800), st2 = startOf(dr.samples);
   row('[board] (m6) drag: held 500 ms in the zone, then armed by moving 30 px in', 'the pan still waits about 250 ms after arming (120 to 450)', st2 + ' ms after the finger stopped', st2 >= 120 && st2 <= 450);
-  row('[board] (m4) drag: 30 px further in, deep in the last 24 px', 'about 900 px/s (750 to 1050)', Math.round(v2) + ' px/s', v2 >= 750 && v2 <= 1050);
+  row('[board] (m4) drag: 30 px further in, deep in the last 24 px', 'about 650 px/s (540 to 760)', Math.round(v2) + ' px/s', v2 >= 540 && v2 <= 760);
   row('[board] (m5) drag: the drop place enters the next column', 'a tick (haptic) at least once', dr.hap + ' tick(s)', dr.hap >= 1);
+  var snap = await (async function () { var o = await open(browser, 'board', {}, 21); var v = await o.page.evaluate(function () { return getComputedStyle(document.querySelector('#board > *')).scrollSnapStop; }); await o.ctx.close(); return v; })();
+  row('[board] (n) a finger pan between columns stops at each column', 'scroll-snap-stop: always on every column', snap, snap === 'always');
   console.log('measured pan: slow stage starts ' + st0 + ' ms after the finger stopped, ' + Math.round(v1) + ' px/s; fast stage ' + Math.round(v2) + ' px/s');
 
   await browser.close();

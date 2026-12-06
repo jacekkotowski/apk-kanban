@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it (beta)
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta2](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta2/LittleKanban.apk)**. The link works once the v0.3.0-beta2 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.3.0-beta1.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta3](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta3/LittleKanban.apk)**. The link works once the v0.3.0-beta3 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.3.0-beta2.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
