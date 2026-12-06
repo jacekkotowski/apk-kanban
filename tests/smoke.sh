@@ -7,7 +7,7 @@
 # smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
-# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
+# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -169,6 +169,21 @@ if [ -n "$HB" ]; then
   CH2=$(find_once 'Close How it works'); if [ -n "$CH2" ]; then adb shell input tap $CH2; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 else echo "The menu has no How it works entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
 
+# Menu, Weekly review: the four pages (smoke_review1.png to smoke_review4.png), closed again. Look at them: nothing cut off, readable.
+adb shell input tap $MENUPOS; sleep 2
+RB=$(find_text 'Weekly review')
+if [ -n "$RB" ]; then
+  adb shell input tap $RB; sleep 3
+  for N in 1 2 3 4; do
+    adb exec-out screencap -p > smoke_review$N.png
+    if [ $N = 1 ] && [ -z "$(find_once '[^"]*1 of 4[^"]*')" ]; then echo "Note: the review page count was not found in the accessibility tree (look at smoke_review1.png)"; fi
+    if [ $N -lt 4 ]; then
+      NX=$(find_once 'Next page'); if [ -n "$NX" ]; then adb shell input tap $NX; else echo "The weekly review has no Next button on page $N"; FAIL=1; break; fi; sleep 2
+    fi
+  done
+  CR=$(find_once 'Close the weekly review'); if [ -n "$CR" ]; then adb shell input tap $CR; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+else echo "The menu has no Weekly review entry"; FAIL=1; adb exec-out screencap -p > smoke_menu_review.png; fi
+
 # Dark theme: the Doing screen and Statistics (smoke_dark_doing.png, smoke_dark_stats.png). The page background must be the dark one and the family stripe the dark colour.
 adb shell cmd uimode night yes; sleep 5
 adb exec-out screencap -p > smoke_dark_doing.png
@@ -191,7 +206,7 @@ if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after le
 adb logcat -d > logcat.txt
 # the page's own errors: the WebView writes console messages to logcat as CONSOLE; an uncaught error or an error message there is a fault
 if grep "CONSOLE" logcat.txt | grep -qi "uncaught\|error"; then echo "The page wrote an error to the console (see logcat.txt)"; grep "CONSOLE" logcat.txt | grep -i "uncaught\|error" | head -5; FAIL=1; fi
-if grep -q "kanban.*\(stats\|adviser\|timerState\) failed" logcat.txt; then echo "A bridge call failed (see logcat.txt)"; FAIL=1; fi
+if grep -q "kanban.*\(stats\|adviser\|timerState\|reviewData\) failed" logcat.txt; then echo "A bridge call failed (see logcat.txt)"; FAIL=1; fi
 # only a crash of this app counts (uiautomator itself sometimes dies on the emulator)
 if grep -A1 "FATAL EXCEPTION" logcat.txt | grep -q "Process: pl.littlekanban"; then echo "The app crashed"; FAIL=1; fi
 [ $FAIL = 0 ] && echo "Smoke test passed"

@@ -857,6 +857,32 @@ final class Db extends SQLiteOpenHelper {
         return o.put("fams", fams).toString();
     }
 
+    /** A small stored setting (the prefs table is part of the backup). */
+    synchronized String pref(String k, String def) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT v FROM prefs WHERE k=?", new String[]{k})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : def;
+        }
+    }
+    synchronized void setPref(String k, String v) { getWritableDatabase().execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{k, v}); }
+
+    /** What the pages of the weekly review list (rules in Review): finished this week, Waiting, Doing, Later, Someday. */
+    synchronized String reviewJson() throws Exception {
+        Review.Data d = Review.data(input(getReadableDatabase()));
+        JSONArray fin = new JSONArray();
+        for (String t : d.week.titles) fin.put(t);
+        JSONObject o = new JSONObject().put("finished", fin).put("focusS", d.week.focusS);
+        JSONArray w = new JSONArray(), dg = new JSONArray(), l = new JSONArray(), sd = new JSONArray();
+        for (Review.Item i : d.waiting) {
+            JSONObject x = new JSONObject().put("id", i.id).put("title", i.title).put("days", i.days);
+            if (i.reason != null) x.put("reason", i.reason);
+            w.put(x);
+        }
+        for (Review.Item i : d.doing) dg.put(new JSONObject().put("id", i.id).put("title", i.title));
+        for (Review.Item i : d.later) l.put(new JSONObject().put("id", i.id).put("title", i.title).put("someday", i.someday));
+        for (Review.Item i : d.someday) sd.put(new JSONObject().put("id", i.id).put("title", i.title));
+        return o.put("waiting", w).put("doing", dg).put("later", l).put("someday", sd).toString();
+    }
+
     private static final String ADV = "adv:";
 
     /** The one quiet note for the Doing screen, or "{}". */

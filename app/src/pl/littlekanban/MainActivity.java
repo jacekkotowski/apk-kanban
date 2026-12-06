@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.3.0-alpha2";
+    static final String VERSION = "0.3.0-alpha3";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
             Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
             ContentUris.appendId(b, from); ContentUris.appendId(b, to);
             c = getContentResolver().query(b.build(), new String[]{CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
-                    CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.SELF_ATTENDEE_STATUS}, null, null, null);
+                    CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.SELF_ATTENDEE_STATUS}, CalendarContract.Instances.VISIBLE + " = 1", null, null); // only calendars the user has switched on
             if (c == null) return null;
             List<long[]> out = new ArrayList<>();
             while (c.moveToNext()) {
@@ -327,6 +327,32 @@ public class MainActivity extends Activity {
                 runOnUiThread(t);
                 return t.get(3, java.util.concurrent.TimeUnit.SECONDS);
             } catch (Exception e) { android.util.Log.e("kanban", "planIt failed", e); return false; }
+        }
+
+        // ---- weekly review: the rules are in Review.java; the settings are in the prefs table (review_day, review_last, review_notnow) ----
+        /** The review day: 0 = Sunday to 6 = Saturday, -1 = off. */
+        @JavascriptInterface public int reviewDay() {
+            try { String v = db.pref("review_day", "0"); return "off".equals(v) ? Review.OFF : Math.max(0, Math.min(6, Integer.parseInt(v))); } catch (Exception e) { return 0; }
+        }
+        @JavascriptInterface public boolean setReviewDay(int v) {
+            try { db.setPref("review_day", v < 0 || v > 6 ? "off" : "" + v); return true; } catch (Exception e) { return false; }
+        }
+        /** True when the quiet line "Weekly review" should show on the Doing screen. */
+        @JavascriptInterface public boolean reviewDue() {
+            try {
+                return Review.due(System.currentTimeMillis(), TimeZone.getDefault(), reviewDay(), Long.parseLong(db.pref("review_last", "0")), Long.parseLong(db.pref("review_notnow", "0")));
+            } catch (Exception e) { return false; }
+        }
+        /** "Not now": the line stays away until tomorrow. */
+        @JavascriptInterface public boolean reviewNotNow() {
+            try { db.setPref("review_notnow", "" + Calm.dayStart(System.currentTimeMillis(), TimeZone.getDefault())); return true; } catch (Exception e) { return false; }
+        }
+        /** "Finish review": the time of this review is kept (wall clock). */
+        @JavascriptInterface public boolean reviewDone() {
+            try { db.setPref("review_last", "" + System.currentTimeMillis()); return true; } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public String reviewData() {
+            try { return db.reviewJson(); } catch (Exception e) { android.util.Log.e("kanban", "reviewData failed", e); return "{}"; }
         }
 
         // ---- focus timer: the rules are in Timer.java, the storage in Db; session writes never touch the board's Undo ----

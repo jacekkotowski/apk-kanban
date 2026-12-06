@@ -168,6 +168,24 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .help p{margin:0 0 8px;font-size:15px}
 .help b{font-weight:700}
+.rq{display:flex;flex-wrap:wrap;align-items:center;margin:14px 0 0;color:var(--muted);font-size:15px}
+.rq button{min-height:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 10px;text-decoration:underline}
+/* weekly review: one sheet, four pages; quiet, no warning colours */
+#rsheet{padding-bottom:72px}
+#rsheet .rnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+#rsheet .rnav .sb{flex:0 0 96px}
+#rsheet .rnav .rc{flex:1;text-align:center;color:var(--muted);font-size:15px}
+#rsheet h3{font-size:18px;margin:8px 0 6px;outline:none}
+#rsheet h4{font-size:15px;margin:16px 0 4px}
+#rsheet ul{margin:0 0 8px;padding:0 0 0 20px}#rsheet li{padding:3px 0;overflow-wrap:anywhere}
+#rsheet .big{font-size:18px;font-weight:600;margin:4px 0 8px}
+.rrow{border-bottom:1px solid var(--line);padding:8px 0 4px}
+.rrow .rt{font-weight:600;overflow-wrap:anywhere}
+.rrow .rs{color:var(--muted);font-size:14px;margin:2px 0 4px;overflow-wrap:anywhere}
+.rrow .row{flex-wrap:wrap;margin:6px 0 4px}.rrow .sb{flex:1 1 90px;padding:0 6px}
+.rpick{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sheet .rpick input{width:24px;height:24px;min-height:24px;margin:0;padding:0;flex:none}
+.rpick.dis{opacity:.5}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head><body>
@@ -217,6 +235,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div class="sheet" id="menusheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
   <h2>Menu</h2>
   <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
+  <div class="row"><button class="sb big left" id="mnRev" aria-label="Weekly review">Weekly review</button></div>
   <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
   <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
   <div class="row"><button class="sb big left" id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar">Show free time from my calendar: off</button></div>
@@ -229,9 +248,16 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
+  <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
+  <p>Letting go archives a card: it stays in backups and exports. Nothing is scored or compared with other weeks.</p>
   <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <p class="where" id="hVer"></p>
+</div>
+<div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-label="Weekly review" hidden>
+  <div class="sh"><h2>Weekly review</h2><button class="sb" id="rClose" aria-label="Close the weekly review">Close</button></div>
+  <div class="rnav"><button class="sb" id="rBack" aria-label="Previous page">Back</button><span class="rc" id="rCount"></span><button class="sb" id="rNext" aria-label="Next page">Next</button></div>
+  <div id="rBody"></div>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
   <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
@@ -440,6 +466,12 @@ function renderDoing(){
     }
   }
   var an=act?adviserNote(act):null;if(an)d.appendChild(an);
+  if(A.reviewDue&&A.reviewDue()){
+    var rq=el('div','rq'),rb=el('button',null,'Weekly review · 10 min'),rn=el('button',null,'Not now');
+    rb.setAttribute('aria-label','Weekly review, about 10 minutes: open it');rn.setAttribute('aria-label','Not now: hide the weekly review until tomorrow');
+    rb.onclick=openReview;rn.onclick=function(){if(A.reviewNotNow)A.reviewNotNow();render();say('Weekly review hidden until tomorrow')};
+    rq.appendChild(rb);rq.appendChild(rn);d.appendChild(rq);
+  }
   var foot=el('div','foot'),parts=[],lc=colRole('backlog'),wc=colRole('blocked'),fc=colRole('done');
   if(lc)parts.push(['Later '+lc.cards.length,lc.id,'Later: '+lc.cards.length+' cards. Open the board']);
   if(wc)parts.push(['Waiting '+wc.cards.length,wc.id,'Waiting: '+wc.cards.length+' cards. Open the board']);
@@ -530,7 +562,7 @@ var barTimer=0;
 function swBar(text,undo){var b=$('swbar');$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';b.classList.toggle('off',!text);b.inert=!text}
 function hideBar(){clearTimeout(barTimer);swBar('',false)}
 function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
-$('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel()};
+$('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel();if(!$('rsheet').hidden){rLoad();rPaint()}};
 
 // ---- gestures: the state machine is in gesture.js; this part only reads touches and moves things on the page ----
 var cur=null,lastTouchEnd=-1e6,board=$('board'),RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)');
@@ -786,6 +818,7 @@ $('sClose').onclick=closeSheet;
 $('scrim').onclick=function(){
   if(!$('sheet').hidden)closeSheet();
   else if(!$('msheet').hidden)closeMenu();
+  else if(!$('rsheet').hidden)closeReview();
   else if(!$('stsheet').hidden)closeStats();
   else if(!$('xsheet').hidden)closeX();
   else if(!$('hsheet').hidden)closeHelp();
@@ -976,6 +1009,7 @@ function openMain(){hideNote();paintCal();$('scrim').hidden=false;$('menusheet')
 function closeMain(){$('menusheet').hidden=true;$('scrim').hidden=true}
 $('mnClose').onclick=closeMain;
 $('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
+$('mnRev').onclick=function(){$('menusheet').hidden=true;openReview()};
 $('mnX').onclick=function(){$('menusheet').hidden=true;openX()};
 $('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
 $('mnHelp').onclick=function(){$('hVer').textContent='Little Kanban '+(A.version?A.version():'');$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
@@ -1366,9 +1400,147 @@ $('sPlan').onclick=function(){
   var ok=A.planIt?A.planIt(title,d.join('\n')):false;
   if(!ok)bar('No calendar app found');
 };
+// ---- weekly review: four pages in one sheet. The rules and the lists are in Review.java; every move and archive below is the same call as everywhere else (one transaction, one card_events row). ----
+var R={page:0,d:{},picks:[],kept:{}},RN=['Finished this week','Waiting','Doing and next up','Someday'],DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function rLoad(){try{R.d=JSON.parse(A.reviewData?A.reviewData():'{}')}catch(e){R.d={}}['finished','waiting','doing','later','someday'].forEach(function(k){R.d[k]=R.d[k]||[]})}
+function openReview(){hideNote();R={page:0,d:{},picks:[],kept:{}};rLoad();rPaint();$('scrim').hidden=false;$('rsheet').hidden=false}
+function closeReview(){rApply();$('rsheet').hidden=true;$('scrim').hidden=true;render()}
+$('rClose').onclick=closeReview;
+function rGo(p){rApply();R.page=Math.max(0,Math.min(3,p));rLoad();rPaint(-2)}
+$('rBack').onclick=function(){rGo(R.page-1)};$('rNext').onclick=function(){rGo(R.page+1)};
+function rRows(){return Array.prototype.slice.call($('rBody').querySelectorAll('.rrow'))}
+function rIndex(id){var r=rRows();for(var i=0;i<r.length;i++)if(String(r[i].dataset.id)===String(id))return i;return -1}
+function rAfter(i){render();rLoad();rPaint(i)}
+// picked cards go to the top of Later, the first picked on top: the last picked is moved first. Only the last move can be undone, so no Undo is offered.
+function rApply(){
+  var n=R.picks.length,lat=colRole('backlog');
+  if(!n||!lat)return;
+  var ids=R.picks.slice();R.picks=[];
+  for(var i=ids.length-1;i>=0;i--)mv(ids[i],lat.id,0);
+  render();note(n+(n>1?' cards':' card')+' at the top of Later');
+}
+function rBtn(label,aria,fn){var b=el('button','sb',label);b.type='button';b.setAttribute('aria-label',aria);b.onclick=fn;return b}
+function rItem(k,sub,btns){
+  var r=el('div','rrow');r.dataset.id=k.id;r.appendChild(el('div','rt',k.title));
+  var s=[];if(sub)s.push(sub);if(R.kept[k.id])s.push('✓ '+R.kept[k.id]);
+  if(s.length)r.appendChild(el('div','rs',s.join(' · ')));
+  var b=el('div','row');btns.forEach(function(x){b.appendChild(x)});r.appendChild(b);return r;
+}
+function rMove(k,col,msg){
+  if(!col)return;
+  guardMove(k.id,col.role,col.id,function(stop){
+    if(stop)A.stopTimer();
+    var i=rIndex(k.id);
+    if(mv(k.id,col.id,-1)){rAfter(i);bar(msg)}
+  },null,false);
+}
+function rKeep(k,txt){var i=rIndex(k.id);R.kept[k.id]=txt;rPaint(i);say(txt+': '+k.title)}
+function rLetGo(k){
+  var go=function(withSteps){guardMove(k.id,null,null,function(stop){
+    if(stop)A.stopTimer();
+    var i=rIndex(k.id);
+    if(A.archiveCard(''+k.id,withSteps)){rAfter(i);bar('Let go of “'+k.title+'”')}
+  },null,true)};
+  var n=kidsOf(k.id);
+  if(!n){go(false);return}
+  dlg({text:'“'+k.title+'” has '+n+' step'+(n>1?'s':'')+'. Let go of them too?',buttons:[
+    {label:'Let go of the steps too',primary:true,fn:function(){closeDlg();go(true);return false}},
+    {label:'Keep the steps',fn:function(){closeDlg();go(false);return false}},
+    {label:'Cancel'}]});
+}
+function rLetGoAll(){
+  var l=R.d.someday,n=l.length;
+  dlg({text:'Let go of all '+n+' cards? They are archived, not deleted: they stay in backups and exports.',buttons:[
+    {label:'Let go of all '+n,primary:true,fn:function(){
+      var o=A.timerState?getTS().open:null,c=0;
+      l.forEach(function(k){if(o&&String(o.card)===String(k.id))return;if(A.archiveCard(''+k.id,false))c++});
+      render();rLoad();rPaint(-2);note('Let go of '+c+(c===1?' card':' cards'));say('Let go of '+c+(c===1?' card':' cards'));
+    }},
+    {label:'Cancel'}]});
+}
+function rFocus(i){
+  var rows=rRows(),t=null;
+  if(i>=0&&rows.length)t=rows[Math.min(i,rows.length-1)].querySelector('button');
+  if(!t)t=$('rBody').querySelector('h3');
+  if(t)try{t.focus({preventScroll:i>=0})}catch(e){}
+}
+function rPaint(foc){
+  var b=$('rBody'),d=R.d,p=R.page,act=colRole('active'),lat=colRole('backlog');
+  b.textContent='';
+  $('rCount').textContent=(p+1)+' of 4';
+  $('rBack').disabled=p===0;$('rNext').disabled=p===3;
+  var h=el('h3',null,RN[p]);h.tabIndex=-1;h.setAttribute('aria-label','Page '+(p+1)+' of 4: '+RN[p]);b.appendChild(h);
+  if(p===0){
+    var n=d.finished.length,f=d.focusS||0,t;
+    if(!n&&f<60)t='A quiet week. That’s fine.';
+    else{
+      t=n?'You finished '+n+(n===1?' thing':' things'):'';
+      if(f>=60)t+=(t?' and focused ':'You focused ')+hmf(f);
+      t+='.';
+    }
+    b.appendChild(el('p','big',t));
+    if(n){var ul=el('ul');d.finished.forEach(function(x){ul.appendChild(el('li',null,x))});b.appendChild(ul)}
+  }else if(p===1){
+    if(!d.waiting.length)b.appendChild(el('p','where','Nothing is waiting.'));
+    d.waiting.forEach(function(k){
+      var s=[];if(k.reason)s.push('Waiting on '+k.reason);
+      if(k.days>=0)s.push(k.days===0?'since today':k.days===1?'1 day':k.days+' days');
+      b.appendChild(rItem(k,s.join(' · '),[
+        rBtn('Back to Doing','Back to Doing: '+k.title,function(){rMove(k,act,'Moved to '+(act?act.name:'Doing'))}),
+        rBtn('Later','Move to Later: '+k.title,function(){rMove(k,lat,'Moved to '+(lat?lat.name:'Later'))}),
+        rBtn('Keep waiting','Keep waiting: '+k.title,function(){rKeep(k,'Staying in Waiting')})]));
+    });
+  }else if(p===2){
+    if(!d.doing.length)b.appendChild(el('p','where','Nothing is in Doing.'));
+    d.doing.forEach(function(k){
+      b.appendChild(rItem(k,'',[
+        rBtn('Keep','Keep in Doing: '+k.title,function(){rKeep(k,'Staying in Doing')}),
+        rBtn('Later','Move to Later: '+k.title,function(){rMove(k,lat,'Moved to '+(lat?lat.name:'Later'))})]));
+    });
+    b.appendChild(el('h4',null,'Pick up to 3 for next week'));
+    b.appendChild(el('p','where','They go to the top of Later, in the order you pick them.'));
+    var cnt=el('p','where','');cnt.id='rPickN';b.appendChild(cnt);
+    if(!d.later.length)b.appendChild(el('p','where','Nothing is in Later.'));
+    var boxes=[];
+    d.later.forEach(function(k){
+      var l=el('label','rpick'),c=el('input');c.type='checkbox';c.checked=R.picks.indexOf(k.id)>=0;
+      c.onchange=function(){
+        var i=R.picks.indexOf(k.id);
+        if(c.checked&&i<0&&R.picks.length<3)R.picks.push(k.id);else if(!c.checked&&i>=0)R.picks.splice(i,1);else c.checked=i>=0;
+        rPickState(boxes);say(R.picks.length+' of 3 picked');
+      };
+      l.appendChild(c);l.appendChild(el('span',null,k.title+(k.someday?' · Someday':'')));l.dataset.id=k.id;b.appendChild(l);boxes.push([k,c,l]);
+    });
+    rPickState(boxes);
+  }else{
+    b.appendChild(el('p','where','Cards nobody has touched for 30 days. Archived cards stay in backups and exports.'));
+    if(!d.someday.length)b.appendChild(el('p','where','Nothing has been sitting for 30 days.'));
+    d.someday.forEach(function(k){b.appendChild(rItem(k,'',[rBtn('Let go','Let go of '+k.title+': archive it',function(){rLetGo(k)})]))});
+    if(d.someday.length>1){var ra=el('div','row');ra.appendChild(rBtn('Let go of all '+d.someday.length,'Let go of all '+d.someday.length+' cards: archive them',rLetGoAll));b.appendChild(ra)}
+    b.appendChild(el('h4',null,'Review day'));
+    var cur=A.reviewDay?A.reviewDay():0,g=el('div','row choices');g.setAttribute('role','group');g.setAttribute('aria-label','Review day');
+    DAYS.concat(['Off']).forEach(function(nm,i){
+      var v=i<7?i:-1,x=el('button','sb'+(v===cur?' sel':''),i<7?nm.slice(0,3):'Off');x.type='button';
+      x.setAttribute('aria-label',i<7?nm:'No review day: the quiet line stays off');x.setAttribute('aria-pressed',v===cur?'true':'false');
+      x.onclick=function(){if(A.setReviewDay&&A.setReviewDay(v)){rPaint(-2);say(i<7?'Review day: '+nm:'Weekly review reminder is off')}};
+      g.appendChild(x);
+    });
+    b.appendChild(g);
+    var fr=el('div','row');fr.style.marginTop='16px';
+    var fb=el('button','sb big primary','Finish review');fb.type='button';fb.setAttribute('aria-label','Finish the review');
+    fb.onclick=function(){if(A.reviewDone)A.reviewDone();closeReview();note('Review done');say('Review done')};
+    fr.appendChild(fb);b.appendChild(fr);
+  }
+  if(foc!=null)rFocus(foc<0?-1:foc);
+}
+function rPickState(boxes){
+  var full=R.picks.length>=3;
+  boxes.forEach(function(x){var on=R.picks.indexOf(x[0].id)>=0;x[1].disabled=full&&!on;x[2].classList.toggle('dis',full&&!on)});
+  var c=$('rPickN');if(c)c.textContent=R.picks.length+' of 3 picked'+(full?'. That is the most.':'');
+}
 // ---- sheets and questions: focus goes into one when it opens, stays inside it (Tab wraps, the page behind is inert) and returns to what opened it ----
-var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','stsheet','xsheet','dlg'];
-var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',stsheet:'stClose',xsheet:'xClose'};
+var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','rsheet','stsheet','xsheet','dlg'];
+var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',rsheet:'rClose',stsheet:'stClose',xsheet:'xClose'};
 var openers=[]; // one entry per open sheet, the last is the one on top: {id, el, key}
 function opKey(e){
   if(!e||e===document.body)return null;

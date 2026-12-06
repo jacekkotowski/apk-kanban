@@ -150,6 +150,9 @@ final class Stats {
         return m;
     }
 
+    /** True when this card is an action (a leaf) whose last finish is inside [from, to): the one rule of "finished" used by the numbers and by the weekly review. */
+    static boolean finishedIn(Hist h, long from, long to) { return h.leaf && h.finishedAt != null && h.finishedAt >= from && h.finishedAt < to; }
+
     /** Milliseconds a card spent in a blocked column inside [from, to). */
     static long waitMs(Hist h, long from, long to, long now) {
         long s = 0;
@@ -270,7 +273,7 @@ final class Stats {
         double cycSumMs = 0;
         for (Hist h : hs.values()) {
             if (!h.leaf) continue; // a parent is never an action
-            if (h.finishedAt != null && h.finishedAt >= r.from && h.finishedAt < r.to) {
+            if (finishedIn(h, r.from, r.to)) {
                 r.finished++;
                 lead.add(h.finishedAt - h.created);
                 if (h.startedAt != null && h.finishedAt >= h.startedAt) { cyc.add(h.finishedAt - h.startedAt); finishedCards.add(h.id); cycSumMs += h.finishedAt - h.startedAt; }
