@@ -27,8 +27,30 @@
     flingWin: 80,      // ms of samples the fling speed is read from
     flingMin: 40,      // px a fling must have travelled
     step: 56,          // px of grip drag per place of rank
-    grip: 48           // width of the grip strip at the right of a card, px
+    grip: 48,          // width of the grip strip at the right of a card, px
+    // edge pan while a card is dragged (edgeSpeed): distances are px from the screen edge the finger is approaching, speeds px per second
+    edgeZone: 72,      // the finger must be this close to the edge for any pan
+    edgeFast: 24,      // the last px before the edge: the fast stage
+    edgeSlow: 240,     // slow stage speed (horizontal board)
+    edgeMax: 900,      // fast stage speed (horizontal board)
+    edgeRamp: 8,       // px over which the speed rises from slow to fast, so there is no jump
+    edgeArm: 24,       // px the finger must have moved towards the edge since the drag began
+    edgeDwell: 250     // ms the finger must have stayed in the zone before the pan starts
   };
+  // The vertical card list uses the same rules with lower speeds: pass as the cfg of edgeSpeed.
+  var VERT = {edgeSlow: 200, edgeMax: 700};
+
+  // Speed in px per second of the pan towards an edge. dist = px from that edge (may be negative past it), armed = the finger has moved
+  // edgeArm px towards the edge, dwellMs = time the finger has been in the zone. 0 unless armed, dwelt and inside the zone.
+  function edgeSpeed(dist, armed, dwellMs, cfg) {
+    var c = {};
+    for (var k in CFG) c[k] = (cfg && cfg[k] != null) ? cfg[k] : CFG[k];
+    if (!armed || dwellMs < c.edgeDwell || dist >= c.edgeZone) return 0;
+    var slowTo = c.edgeFast + c.edgeRamp;                 // the slow stage ends here and the ramp begins
+    if (dist >= slowTo) return c.edgeSlow;
+    if (dist <= c.edgeFast) return c.edgeMax;
+    return c.edgeMax - (c.edgeMax - c.edgeSlow) * (dist - c.edgeFast) / c.edgeRamp;
+  }
 
   // The Doing screen has no rank grip and no long-press drag: pass as info.cfg.
   var DOING = {hold: Infinity, grip: 0};
@@ -177,7 +199,7 @@
     return to || null;
   }
 
-  var api = {create: create, CFG: CFG, DOING: DOING, Dens: Dens, swipeTarget: swipeTarget};
+  var api = {create: create, CFG: CFG, VERT: VERT, edgeSpeed: edgeSpeed, DOING: DOING, Dens: Dens, swipeTarget: swipeTarget};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Gesture = api;
 })(typeof window !== 'undefined' ? window : this);

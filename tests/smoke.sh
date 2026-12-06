@@ -97,6 +97,22 @@ sleep 2
 if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the swipe did not bring the card back"; FAIL=1; fi
 adb exec-out screencap -p > smoke_undone.png
 
+# A move into Waiting asks "What is it waiting on?" and offers Split into steps (this card has no steps yet). One dump holds the note and the Undo bar; Undo brings the card back to Doing.
+C=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
+adb shell input tap $C; sleep 2
+WT=$(find_text 'Move to Waiting'); [ -n "$WT" ] || WT="$((W * 75 / 100)) $((H * 66 / 100))"
+adb shell input tap $WT; sleep 1
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+UI=$(adb shell cat /sdcard/ui.xml | sed 's/></>\n</g')
+adb exec-out screencap -p > smoke_waiting_note.png
+if ! echo "$UI" | grep -q 'Split into steps'; then echo "The Waiting note has no Split into steps (see smoke_waiting_note.png)"; FAIL=1; show_ui "Waiting note"; fi
+UN=$(echo "$UI" | grep 'content-desc="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
+[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+adb shell input tap $UN; sleep 2
+NN=$(find_once 'Not now: do not ask about this card again'); [ -z "$NN" ] || adb shell input tap $NN
+sleep 1
+if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the move to Waiting did not bring the card back to Doing"; FAIL=1; fi
+
 show_ui "before the split"
 # Split the card into two steps: tap the card, More, Split into steps, type two steps (Enter moves to the next row, Enter in the last row closes the keyboard), Accept.
 # Each step is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").

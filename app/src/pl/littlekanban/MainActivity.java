@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.3.0-beta1";
+    static final String VERSION = "0.3.0-beta2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;

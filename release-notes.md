@@ -1,27 +1,20 @@
-Little Kanban 0.3.0-beta1: what is new since 0.2.0-beta1. Everything not mentioned is as before. Your board is kept when you install over 0.2.0-beta1.
+Little Kanban 0.3.0-beta2: what is new since 0.3.0-beta1. Everything not mentioned is as before. Your board is kept when you install over 0.3.0-beta1.
 
-**Swipe**
-- A swipe means something by the column. On a Doing card: right finishes it, left sends it to Later, a long swipe left sends it to Waiting. Later or Waiting cards swiped right go to Doing; a Finished card swiped left is reopened. It does the same as the matching button, with Undo.
-- A quick flick is enough, slightly diagonal swipes count, a word shows behind the card, a short tick marks each threshold, and the Doing screen swipes too.
+**Start and the log**
+- One tap on Start starts a focus at once, with the length you used last (20 minutes the first time). Other length offers 10, 20, 50 minutes or a stopwatch.
+- The card's Log writes itself: day, time and length of every focus. When a focus ends, a quiet note asks "What did you do?". Answer in a few words, or Skip.
+- Cards show how many sessions they have had; so does the Today line.
 
-**Capture**
-- Share to Little Kanban from any app: the card goes to the top of Later.
-- Press and hold the app icon, Add to Later: a one-field sheet.
-- Note a thought while a focus runs: it goes to Later and the timer keeps going.
+**Waiting**
+- When a card goes to Waiting, the note asks "What is it waiting on?" and offers Split into steps. The steps land at the top of Later and the card stays in Waiting. The "Still waiting" hint in Doing has the same button.
 
-**Calendar**
-- Plan in calendar (card, More...): opens your calendar app's new-event screen filled in. Nothing is stored here.
-- Free time from your calendar, off by default: Android asks to let the app read the calendar. Only event times are read, never titles. The Doing screen shows "Free until 14:00 · 50 min" and highlights a fitting Start length.
-
-**Weekly review**
-- Menu, Weekly review: four pages (finished this week, waiting, Doing and next up, Someday), about 10 minutes. A quiet line on your review day and the day after, no notification. You choose the review day on page 4.
+**Drag**
+- Dragging a card across columns is calmer. Moving the finger a little towards the edge pans the board slowly; the last small strip at the edge pans faster. It is the same speed on every phone, and a tick marks each column the card passes. Letting go snaps to the column as before.
+- Fixed: a long swipe left to Waiting works when there is no Later column.
 
 **What to try on the phone**
-- Does the swipe feel right (thresholds, flick)? Is the tick noticeable but not annoying?
-- Share from the browser and from Gmail: title, link in the note?
-- Does Plan in calendar open your calendar filled in, with a sensible start?
-- Free until with a real calendar: declined, all-day, "free" and overlapping events, a calendar switched off.
-- Weekly review: do the counts match your week? Is it a pleasant ten minutes?
-- Do the shortcut and its keyboard work from the icon?
+- Does the drag feel controllable: the slow and the fast pan, the tick for each column? Do the pans by finger in the gutters and headers also feel too fast?
+- Does one-tap Start feel right? Is "What did you do?" welcome or a nuisance?
+- Is Split into steps in the Waiting note useful, or in the way?
 
-**Not tested on a phone.** The code was tested on a PC (rules, gestures with real touch events in a desktop browser, the screens in light and dark, large text) and in an Android emulator (swipe, share, card panel, review pages). Not tested: the swipe feel and the tick under a real thumb, sharing from real apps, the shortcut and its keyboard, the calendar permission dialog and a real calendar, Plan in calendar with a real calendar app, the review under a thumb, TalkBack.
+**Not tested on a phone.** The code was tested on a PC (rules, gestures and the drag pan speeds with real touch events in a desktop browser) and in an Android emulator. Not tested: the drag pan and the tick under a real thumb and a 120 Hz screen, the notes over the soft keyboard, one-tap Start with the notification permission on Android 13 and newer, a focus that ends while the app is closed, TalkBack.

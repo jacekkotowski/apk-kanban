@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it (beta)
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta1/LittleKanban.apk)**. The link works once the v0.3.0-beta1 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.2.0-beta1.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0-beta2](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0-beta2/LittleKanban.apk)**. The link works once the v0.3.0-beta2 release is published; until then use [Releases](https://github.com/jacekkotowski/apk-kanban/releases) for v0.3.0-beta1.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
@@ -23,8 +23,8 @@ Later versions install over this one and keep your board (same signing key). All
 
 - **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button that starts at once with the length used last (20 minutes at first; **Other length**: 10, 20, 50 minutes or a stopwatch).
 - **Four columns by role:** Later, Waiting, Doing, Finished. Rename, reorder, add more.
-- **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging, or by buttons. Every change has a 4-second **Undo**.
-- **Waiting** asks quietly what the card waits on. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
+- **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging (the board pans slowly when you move towards the edge and faster in the last strip, with a tick for each column), or by buttons. Every change has a 4-second **Undo**.
+- **Waiting** asks quietly what the card waits on, and offers **Split into steps** to split off a step you can do now. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
 - **Honest focus time:** only real time is logged; stopping early is fine.
 - **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
 - **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose. Nothing leaves the phone otherwise.
@@ -38,6 +38,9 @@ Later versions install over this one and keep your board (same signing key). All
 Nothing has been tested on a real phone yet. Especially useful to hear:
 - Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
 - Is the small haptic tick noticeable but not annoying?
+- Does one-tap Start feel right? Is the question "What did you do?" after a focus welcome or a nuisance?
+- When a card goes to Waiting, is "Split into steps" useful or in the way?
+- Does the drag across columns feel controllable (the slow and fast pan, the tick for each column)? Do the pans by finger in the gutters and headers also feel too fast?
 - Does sharing to Little Kanban work from your browser and from Gmail (title, link in the note)?
 - Does Plan in calendar open your calendar app with the card filled in?
 - With "Show free time from my calendar" on and a real calendar: is "Free until" right with declined, all-day and overlapping events?

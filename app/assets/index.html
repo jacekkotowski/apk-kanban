@@ -252,12 +252,12 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
   <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
-  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
   <p>Letting go archives a card: it stays in backups and exports. Nothing is scored or compared with other weeks.</p>
-  <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
+  <p>Too big? <b>Split into steps</b>. When a card goes to Waiting, a quiet note asks what it is waiting on; <b>Split into steps</b> there saves the reason and lets you split off a step you can do now, which lands at the top of Later while the card stays in Waiting. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <p class="where" id="hVer"></p>
 </div>
@@ -730,15 +730,30 @@ function startDrag(c){
   c.ph=el('div','ph');c.ph.style.height=r.height+'px';
   c.card.parentNode.insertBefore(c.ph,c.card);c.card.style.display='none';
   board.style.scrollSnapType='none';
-  c.raf=requestAnimationFrame(function loop(){if(!c.dragging)return;edgeScroll(c);moveDrag(c);c.raf=requestAnimationFrame(loop)});
+  c.edge={};c.accX=0;c.accY=0;c.lastTs=0;c.lastCol=null;
+  c.raf=requestAnimationFrame(function loop(ts){if(!c.dragging)return;edgeScroll(c,ts);moveDrag(c);c.raf=requestAnimationFrame(loop)});
 }
-function edgeScroll(c){
-  var w=window.innerWidth,z=56;
-  if(c.x<z)board.scrollLeft-=14;else if(c.x>w-z)board.scrollLeft+=14;
+// Edge pan (PLAN 11.2): speed in px per second from Gesture.edgeSpeed times the real time between frames, so 60 and 120 Hz pan alike.
+// A side is armed only when the finger has moved Gesture.CFG.edgeArm px towards it from the furthest point it has been at; the dwell
+// counts from when the finger came into the zone. dist is the finger's distance from that edge.
+function edgeSide(c,key,dist,ts,cfg){
+  var e=c.edge[key]||(c.edge[key]={far:-1e9,since:null});
+  if(dist>e.far)e.far=dist;
+  if(dist<Gesture.CFG.edgeZone){if(e.since===null)e.since=ts}else e.since=null;
+  return Gesture.edgeSpeed(dist,e.far-dist>=Gesture.CFG.edgeArm,e.since===null?0:ts-e.since,cfg);
+}
+function edgeScroll(c,ts){
+  var dt=c.lastTs?Math.min(50,Math.max(0,ts-c.lastTs)):0;c.lastTs=ts;
+  var w=window.innerWidth;
+  var v=edgeSide(c,'r',w-c.x,ts)-edgeSide(c,'l',c.x,ts);
+  c.accX+=v*dt/1000;var px=c.accX<0?Math.ceil(c.accX):Math.floor(c.accX);c.accX-=px;
+  if(px)board.scrollLeft+=px;
   var list=c.ph&&c.ph.parentNode;
   if(list&&list.classList.contains('cards')){
     var b=list.getBoundingClientRect();
-    if(c.y<b.top+z)list.scrollTop-=10;else if(c.y>b.bottom-z)list.scrollTop+=10;
+    var vy=edgeSide(c,'b',b.bottom-c.y,ts,Gesture.VERT)-edgeSide(c,'t',c.y-b.top,ts,Gesture.VERT);
+    c.accY+=vy*dt/1000;var py=c.accY<0?Math.ceil(c.accY):Math.floor(c.accY);c.accY-=py;
+    if(py)list.scrollTop+=py;
   }
 }
 function moveDrag(c){
@@ -747,6 +762,8 @@ function moveDrag(c){
   var cols=Array.prototype.slice.call(board.children),best=null,bd=1e9;
   cols.forEach(function(s){var b=s.getBoundingClientRect(),d=c.x<b.left?b.left-c.x:(c.x>b.right?c.x-b.right:0);if(d<bd){bd=d;best=s}});
   if(!best)return;
+  if(c.lastCol===null)c.lastCol=best.dataset.col;
+  else if(c.lastCol!==best.dataset.col){c.lastCol=best.dataset.col;if(A.haptic)A.haptic()} // a tick each time the drop place enters another column
   var list=best.querySelector('.cards');
   var kids=Array.prototype.filter.call(list.querySelectorAll('.card'),function(k){return k!==c.card});
   var idx=0;kids.forEach(function(k){var b=k.getBoundingClientRect();if(c.y>b.top+b.height/2)idx++});
@@ -867,18 +884,19 @@ function mv(id,colId,idx){
   return ok;
 }
 // The note: one question and a few buttons at the bottom, never a dialog; it fades after 20 s and is never shown again for the same move.
-function showNote(q,sub,buttons,inp){
+function showNote(q,sub,buttons,inp,hint){
   var n=$('wnote');n.textContent='';
   var box=inp?el('input'):null;
   var qe=el(box?'label':'p','q',q);if(box){box.id='wnoteIn';qe.htmlFor='wnoteIn'} // with a field the question is its label: touching the question puts the cursor in the field
   n.appendChild(qe);
   if(sub)n.appendChild(el('p','w2',sub));
   if(box){box.maxLength=200;box.setAttribute('aria-label',inp);box.placeholder=inp;n.appendChild(box)} // an optional field: never focused by itself
+  if(hint)n.appendChild(el('p','w2',hint));
   var r=el('div','row'),save=null;
   buttons.forEach(function(b){
     var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);
     if(b.primary)save=x;
-    x.onclick=function(){var v=box?box.value:'';hideNote();if(b.fn)b.fn(v)};r.appendChild(x);
+    x.onclick=function(){var v=box?box.value:'';if(b.needText&&!v.trim()){box.focus();return}hideNote();if(b.fn)b.fn(v)};r.appendChild(x);
   });
   if(box)box.onkeydown=function(e){if(e.key==='Enter'&&save){e.preventDefault();save.click()}};
   n.appendChild(r);n.hidden=false;say(q+(sub?'. '+sub:''));
@@ -897,21 +915,12 @@ function afterMove(){
 }
 function showWaitNote(id){
   var f=find(id);if(!f)return;
-  showNote('Waiting on something?','“'+f.card.title+'”',[
-    {label:'What is it?',aria:'Say what this card is waiting on',fn:function(){askWaiting(id)}},
-    {label:'Split into smaller steps',fn:function(){openSplit(id)}},
-    {label:'Move elsewhere',aria:'Move this card to another column',fn:function(){openSheet(id);setMore(true);$('sMoveTo').onclick()}},
-    {label:'Not now',aria:'Not now: do not ask about this card again'}]);
-}
-function askWaiting(id){
-  var f=find(id);if(!f)return;
-  dlg({text:'What is “'+f.card.title+'” waiting on?',fields:[{name:'w',label:'What is it?',value:''}],buttons:[
-    {label:'Save',primary:true,fn:function(v){
-      if(!v.w.trim())return 'Write a few words, or Cancel';
-      if(!A.setImpediment||!A.setImpediment(''+id,v.w))return 'Could not save';
-      render();note('Saved: shown on the card as Waiting');
-    }},
-    {label:'Cancel'}]});
+  var saveWhy=function(v){if(v.trim()&&A.setImpediment&&A.setImpediment(''+id,v)){render();return true}return false};
+  var btns=[{label:'Save',primary:true,needText:true,aria:'Save what it is waiting on',fn:function(v){
+    if(saveWhy(v))note('Saved: shown on the card as Waiting');else note('Could not save')}}];
+  if(!f.card.nextLeaf)btns.push({label:'Split into steps',aria:'Split into steps: save the reason if you wrote one, then split this card',fn:function(v){saveWhy(v);openSplit(id)}}); // a card with open steps shows its next step instead
+  btns.push({label:'Not now',aria:'Not now: do not ask about this card again'});
+  showNote('What is it waiting on?','“'+f.card.title+'”',btns,'What is it waiting on?',f.card.nextLeaf?null:'Or split off a step you can do now.');
 }
 function showFinishNote(pid){
   var f=find(pid);if(!f)return;
@@ -1004,7 +1013,7 @@ $('spAccept').onclick=function(){
   if(!steps.length){$('spErr').textContent='Write at least one step, or Cancel';return}
   var n=A.splitCard?A.splitCard(''+SP.id,JSON.stringify(steps)):0;
   if(!n){$('spErr').textContent='Could not split this card';return}
-  closeSplit();render();note(n+' step'+(n>1?'s':'')+' added to Later');
+  closeSplit();render();note(n+' step'+(n>1?'s':'')+' in Later');
 };
 $('spCopy').onclick=function(){
   if(!SP)return;
@@ -1186,6 +1195,8 @@ function adviserNote(act){
   else if(n.rule===3){
     q='Still waiting'+(n.reason?' on '+n.reason:'')+'? A nudge, or a different step?';
     btns.push({label:'Open the card',fn:function(){openSheet(''+n.card)}});
+    var wf=find(''+n.card);
+    if(wf&&!wf.card.nextLeaf)btns.push({label:'Split into steps',fn:function(){openSplit(''+n.card)}});
   }else if(n.rule===4){
     q='This one has been open a while. Split it, or move it to Later?';
     btns.push({label:'Split into steps',fn:function(){openSplit(''+n.card)}});

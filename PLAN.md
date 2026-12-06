@@ -378,6 +378,16 @@ Decisions made while building: (1) the time on a card count is the sum of the se
 
 Not tested on a phone: the note over the soft keyboard, one-tap Start with notification permission on Android 13+, the app-closed path (it is covered only by the emulator upgrade test, which leaves a stopped session for the new build to ask about), and the look of the Log at large text. Nothing of phase F (Waiting split, drag pan) is built.
 
+### Status of phase F (Sonnet, 2026-12-06)
+
+Built: the Waiting note is now "What is it waiting on?" with a field, the hint "Or split off a step you can do now." and Save · Split into steps · Not now (Save needs text; Split into steps saves a typed reason with `setImpediment`, then opens the split editor; no split button, and no hint, for a card with open steps; the note's fade already waits while its field has focus or text). Adviser rule 3 has the same Split into steps button (also not for a card with open steps). After a split the bar says "3 steps in Later". Pure `Gesture.edgeSpeed(dist, armed, dwellMs, cfg)` with the `edge*` keys in `Gesture.CFG` and `Gesture.VERT` (200 / 700) for the card list; `edgeScroll` in index.html uses the rAF time delta (clamped to 50 ms) times that speed, with sub-pixel carry, for the board and the list. Arming: a side is armed when the finger has moved 24 px towards it from the furthest point it has been at since the drag began; the 250 ms dwell counts from when the finger came into the 72 px zone. A tick (`A.haptic`) when the drop place enters another column. Tests: 14 new `edgeSpeed` checks in `tests/gesture.js`; `tests/swipe_feel.js` cases (j), (j2) for the Waiting note and (m) to (m5) for the drag (no pan while holding inside the zone; slow stage starts about 250 ms after the finger comes back in at about 240 px/s; fast stage about 900 px/s; a tick on entering the next column); `tests/smoke.sh` checks Split into steps after a move into Waiting and uses Undo to bring the card back.
+
+Judgement calls: the old "What is it?" dialog, "Split into smaller steps" and "Move elsewhere" buttons are gone from the note (the card panel still has Move to); arming is measured from the furthest point away from the edge, so a finger that starts in the zone arms by leaving and coming back or by moving 24 px further in; the vertical list pans with the same rules at 200 / 700 px/s; the two stages ramp between 32 and 24 px from the edge. Not tested on a phone: the pan and tick under a real thumb and on a 120 Hz screen (only checked for equal px per second at 60 and 120 fps by arithmetic), the note over the soft keyboard.
+
+### beta2 status
+
+0.3.0-beta2 (versionCode 12) is prepared on the branch: phases E and F built, release notes and README written, upgrade test still from v0.3.0-beta1. It is a release only when the manual CI run on main is green for the exact commit and publishes it. Open for Jacek's phone test: PLAN 11.4 item 5, including whether the gutter pans also feel too fast.
+
 ### 11.1 What is wrong now (from the code)
 
 - **Start takes 3 to 4 steps:** Start → "What is the first 10-minute step?" (first time per card) → a choice of 10 / 25 / 50 / stopwatch → the timer. This is the moment a hesitant person most needs to be easy; every question is a reason to put it off.
