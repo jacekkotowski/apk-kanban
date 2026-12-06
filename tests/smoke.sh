@@ -60,7 +60,11 @@ if [ -n "$S" ]; then
       MI=$(find_text 'What did you do\?')
       if [ -n "$MI" ]; then
         adb shell input tap $MI; sleep 1
-        adb shell input text "smoke%smemo"; adb shell input keyevent 66; sleep 2
+        adb shell input text "smoke%smemo"; sleep 1
+        show_ui "the note with the memo typed"
+        MS=$(find_text '(Save|Save what you did)')
+        if [ -n "$MS" ]; then adb shell input tap $MS; else echo "The after-focus note has no Save button on screen"; FAIL=1; adb shell input keyevent 66; fi
+        sleep 2
         MC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$MC" ] || MC="$((W * 50 / 100)) $((H * 17 / 100))"
         adb shell input tap $MC; sleep 2
         adb exec-out screencap -p > smoke_memo.png
@@ -101,6 +105,7 @@ C=$(find_text '[^"]*Smoke test card[^"]*Open the card')
 adb shell input tap $C; sleep 2
 MO=$(find_text 'More actions'); [ -n "$MO" ] || MO="$((W * 81 / 100)) $((H * 83 / 100))"
 adb shell input tap $MO; sleep 2
+adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # the card panel has grown (Log, Other length): scroll it so that the buttons of More are on screen
 SP=$(find_text 'Split this card into smaller steps'); [ -n "$SP" ] || SP="$((W * 50 / 100)) $((H * 84 / 100))"
 adb shell input tap $SP; sleep 2
 S1=$(find_text 'Step 1'); [ -n "$S1" ] || S1="$((W * 41 / 100)) $((H * 31 / 100))"
