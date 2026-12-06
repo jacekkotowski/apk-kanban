@@ -30,6 +30,18 @@ Q=$(find_text '[^"]*Smoke test card[^"]*')
 if [ -z "$Q" ]; then echo "The added card is not on the Doing screen"; FAIL=1; fi
 adb exec-out screencap -p > smoke_doing.png
 
+# The home-screen widget: placing it needs a launcher and is not automated. Here the provider gets the system's update broadcast (it must not crash the app)
+# and, where the image lists providers, it must be among them.
+adb logcat -c
+adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n pl.littlekanban/.NextWidget > /dev/null 2>&1; sleep 3
+adb logcat -d > logcat_widget.txt
+if grep -E "FATAL EXCEPTION|AndroidRuntime" logcat_widget.txt | grep -qi "littlekanban" || grep -A3 "FATAL EXCEPTION" logcat_widget.txt | grep -q "pl.littlekanban"; then echo "The widget update broadcast crashed the app (see logcat_widget.txt)"; FAIL=1; fi
+if grep -q "kanban.*widget .* failed" logcat_widget.txt; then echo "The widget failed to paint (see logcat_widget.txt)"; FAIL=1; fi
+WD=$(adb shell dumpsys appwidget 2>/dev/null)
+if [ -n "$WD" ]; then
+  if echo "$WD" | grep -q "pl.littlekanban/.*NextWidget"; then echo "Widget provider is listed by dumpsys appwidget"; else echo "Note: pl.littlekanban/.NextWidget is not in dumpsys appwidget (the image may list providers differently)"; fi
+else echo "Note: dumpsys appwidget gave nothing on this image"; fi
+
 # Start: one tap on "Start 20 min" starts at once (no first-step question, no choice of lengths).
 # While a focus runs and its card is on the Doing screen, the header chip is hidden (the time shows once, in the card);
 # the chip belongs to the board view, so it is looked for there (smoke_timer.png) and the app then goes back to Doing.

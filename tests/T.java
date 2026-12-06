@@ -26,6 +26,7 @@ public final class T {
         T6.run();
         T7.run();
         T8.run();
+        T9.run();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }

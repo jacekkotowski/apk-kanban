@@ -211,6 +211,12 @@ final class Db extends SQLiteOpenHelper {
 
     /** Same, with a note. */
     synchronized long addCard(long columnId, String title, String note) {
+        long id = addCardRaw(columnId, title, note);
+        if (id > 0) changed();
+        return id;
+    }
+
+    private long addCardRaw(long columnId, String title, String note) {
         title = title == null ? "" : title.trim();
         if (title.isEmpty()) return 0;
         SQLiteDatabase db = getWritableDatabase();
@@ -247,16 +253,18 @@ final class Db extends SQLiteOpenHelper {
     /** Runs a write in one transaction; when it reports a change, the state before it becomes the one Undo restores. */
     private synchronized boolean mutate(Body body) {
         SQLiteDatabase db = getWritableDatabase();
+        boolean ok = false;
         db.beginTransaction();
         try {
             JSONObject before = snapshot(db);
             if (!body.run(db, System.currentTimeMillis())) return false;
             db.setTransactionSuccessful();
             undoSnap = before;
+            ok = true;
             return true;
         } catch (Exception e) {
             return false;
-        } finally { db.endTransaction(); }
+        } finally { db.endTransaction(); if (ok) changed(); }
     }
 
     private static String role(SQLiteDatabase db, long columnId) {
@@ -537,6 +545,7 @@ final class Db extends SQLiteOpenHelper {
     synchronized boolean undo() {
         if (undoSnap == null) return false;
         SQLiteDatabase db = getWritableDatabase();
+        boolean ok = false;
         db.beginTransaction();
         try {
             JSONObject was = undoSnap, cur = snapshot(db);
@@ -581,10 +590,11 @@ final class Db extends SQLiteOpenHelper {
             }
             db.setTransactionSuccessful();
             undoSnap = null;
+            ok = true;
             return true;
         } catch (Exception e) {
             return false;
-        } finally { db.endTransaction(); }
+        } finally { db.endTransaction(); if (ok) changed(); }
     }
 
     /** Every column and card as it is now (small: a personal board), so Undo can restore it exactly. */
@@ -609,6 +619,41 @@ final class Db extends SQLiteOpenHelper {
             }
         }
         return o.put("cols", cols).put("cards", cards);
+    }
+
+    /** The home-screen widget is painted again after every change it shows (board writes, session start, pause, resume, stop, the length, a restore). No-op when no widget is placed. */
+    private void changed() { NextWidget.refresh(ctx); }
+
+    /** The cards of the first board's Doing column (role active), in order, as the widget shows them. A parent with an unfinished step carries that step's title. */
+    synchronized List<WidgetModel.Card> doingCards() {
+        SQLiteDatabase db = getReadableDatabase();
+        List<WidgetModel.Card> out = new ArrayList<>();
+        long col = -1;
+        try (Cursor c = db.rawQuery("SELECT c.id FROM columns c WHERE c.role='active' AND c.archived=0 AND c.board_id=(SELECT id FROM boards ORDER BY ord, id LIMIT 1) ORDER BY c.ord LIMIT 1", null)) {
+            if (c.moveToFirst()) col = c.getLong(0);
+        }
+        if (col < 0) return out;
+        List<Family.Node> nodes = nodes(db);
+        try (Cursor k = db.rawQuery("SELECT id, title, next_step FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + col})) {
+            while (k.moveToNext()) {
+                long id = k.getLong(0), nl = Family.progress(nodes, id)[1] > 0 ? Family.firstOpenLeaf(nodes, id) : -1;
+                out.add(new WidgetModel.Card(id, k.getString(1), k.isNull(2) ? null : k.getString(2), nl > 0 ? cardTitle(db, nl) : null));
+            }
+        }
+        return out;
+    }
+
+    /** The open session as the widget shows it (live seconds, how many counted sessions its card has), or null. */
+    synchronized WidgetModel.Open widgetOpen() {
+        SQLiteDatabase db = getReadableDatabase();
+        Open o = openSession(db);
+        if (o == null) return null;
+        int n = 0;
+        try (Cursor c = db.rawQuery("SELECT status FROM work_sessions WHERE card_id=?", new String[]{"" + o.cardId})) {
+            while (c.moveToNext()) if (Calm.counts(c.getString(0))) n++;
+        }
+        long live = Timer.liveSecs(o.s, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount());
+        return new WidgetModel.Open(o.id, o.cardId, cardTitle(db, o.cardId), o.s.countdown, o.s.plannedS, live, "active".equals(o.s.status), n);
     }
 
     // ---- Phase 3: focus sessions. The rules are in Timer.java; this part only stores them. Each write is one transaction
@@ -706,6 +751,7 @@ final class Db extends SQLiteOpenHelper {
             id[0] = db.insertOrThrow("work_sessions", null, v);
             return true;
         });
+        if (id[0] > 0) changed();
         return id[0];
     }
 
@@ -714,6 +760,12 @@ final class Db extends SQLiteOpenHelper {
     synchronized boolean stopSession() { return closeOpen(Timer.STOP); }
 
     private boolean closeOpen(final int action) {
+        boolean ok = closeOpenTx(action);
+        if (ok) changed();
+        return ok;
+    }
+
+    private boolean closeOpenTx(final int action) {
         return tx((db, wall, el, boot) -> {
             Open o = openSession(db);
             if (o == null) return false;
@@ -731,6 +783,12 @@ final class Db extends SQLiteOpenHelper {
     }
 
     synchronized boolean resumeSession() {
+        boolean ok = resumeTx();
+        if (ok) changed();
+        return ok;
+    }
+
+    private boolean resumeTx() {
         return tx((db, wall, el, boot) -> {
             Open o = openSession(db);
             if (o == null) return false;
@@ -913,7 +971,10 @@ final class Db extends SQLiteOpenHelper {
             return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : def;
         }
     }
-    synchronized void setPref(String k, String v) { getWritableDatabase().execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{k, v}); }
+    synchronized void setPref(String k, String v) {
+        getWritableDatabase().execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{k, v});
+        if ("focus_last".equals(k)) changed(); // the widget's button says the length
+    }
 
     /** What the pages of the weekly review list (rules in Review): finished this week, Waiting, Doing, Later, Someday. */
     synchronized String reviewJson() throws Exception {
@@ -1026,7 +1087,7 @@ final class Db extends SQLiteOpenHelper {
             db.endTransaction();
             db.setForeignKeyConstraintsEnabled(true);
         }
-        if (why == null) undoSnap = null;
+        if (why == null) { undoSnap = null; changed(); }
         return why;
     }
 

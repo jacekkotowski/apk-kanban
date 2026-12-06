@@ -12,3 +12,4 @@ Capture.java
 Free.java
 Review.java
 SessionLog.java
+WidgetModel.java

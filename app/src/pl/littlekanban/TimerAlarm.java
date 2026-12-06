@@ -25,13 +25,14 @@ public class TimerAlarm extends BroadcastReceiver {
         Db.Done d = db.recover();
         if (d != null) notifyDone(c, d);
         sync(c, db);
+        NextWidget.refresh(c); // the widget's clock may have run out, or a stretch been settled, while nobody looked
     }
 
     /** The once-a-second check while the page is open: settles only, and touches the alarm only when a countdown just ended. */
     static void tick(Context c) {
         Db db = Db.get(c);
         Db.Done d = db.recover();
-        if (d != null) { notifyDone(c, d); sync(c, db); }
+        if (d != null) { notifyDone(c, d); sync(c, db); NextWidget.refresh(c); }
     }
 
     /** Arms the alarm for the open countdown, or cancels it when there is none. */

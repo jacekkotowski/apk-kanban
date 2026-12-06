@@ -31,6 +31,7 @@ Later versions install over this one and keep your board (same signing key). All
 - **Quick capture:** Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
 - **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
 - **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
+- **Home-screen widget (0.4.0-beta1):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
 - Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
 
 ## Help test it
@@ -46,6 +47,8 @@ Version 0.3.0 has been used on one phone by its author; it has not been tried wi
 - With "Show free time from my calendar" on and a real calendar: is "Free until" right with declined, all-day and overlapping events?
 - Weekly review: do the counts match your week, and is ten minutes pleasant or too long?
 - Does the "Focus finished" notification come when the phone is locked? Do backup and restore work?
+
+The **home-screen widget** is in a pre-release for testing: **[LittleKanban.apk, v0.4.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.4.0-beta1/LittleKanban.apk)**. Add it (press and hold the home screen, Widgets, Little Kanban), Start a focus from it, lock the phone, look at the clock, Stop from the widget and answer "What did you do?" in the app. Try dark mode and a large font too. Placing the widget and tapping its buttons has not been tested automatically or on a phone yet.
 
 Report anything at **[Issues](https://github.com/jacekkotowski/apk-kanban/issues)** (phone model and Android version help).
 

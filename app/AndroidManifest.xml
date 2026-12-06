@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="14" android:versionName="0.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="15" android:versionName="0.4.0-beta1">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.READ_CALENDAR"/>
   <application android:label="Little Kanban" android:icon="@drawable/ic" android:allowBackup="false" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
@@ -11,5 +11,10 @@
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
     </activity>
     <receiver android:name=".TimerAlarm" android:exported="false"/>
+    <receiver android:name=".NextWidget" android:exported="true" android:label="Little Kanban">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_info"/>
+    </receiver>
+    <receiver android:name=".WidgetAction" android:exported="false"/>
   </application>
 </manifest>

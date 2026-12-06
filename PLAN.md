@@ -481,3 +481,68 @@ Judgement calls: the old "What is it?" dialog, "Split into smaller steps" and "M
 **beta3 (Jacek, 2026-12-06: the pan is "a bit too fast").** Drag edge pan slowed by about a quarter: horizontal 180 / 650 px/s (was 240 / 900), the list 150 / 500 (was 200 / 700); measured 178 and 654 px/s. Finger pans between columns get `scroll-snap-stop: always`, so a flick moves one column at most. No other change. Not tested on a phone.
 
 **0.3.0 (2026-12-06).** Jacek: "looks good", called final for others to test. Same code as beta3; version 0.3.0 (versionCode 14), published as a normal (not pre-) release; README points at it and at the latest release.
+
+## 12. v0.4: a home-screen widget (Opus, 2026-12-06)
+
+Brief: Jacek, after 0.3.0: "Do the widget now". The last big friction-cutter: see your #1 card and start it without opening the app.
+
+### 12.1 Decisions
+
+**One widget, one job: the next thing and its Start.** No list, no board, no statistics on the home screen. The calm rule holds: no counts of what is undone, no red.
+
+| state | widget shows | taps |
+|---|---|---|
+| empty Doing | "Pick one thing to do" | anywhere opens the app (Doing) |
+| ready | "#1 · <title>" and "Next: <first step>" if any; button **Start 20 min** (the `focus_last` length, as in the app) | title area opens the app; Start starts the focus on that card |
+| ready, parent with an open step | "#1 · <parent>" and "Next step: <step>"; button **Start** | Start opens the app at Doing; the app's own Start moves the step into Doing, which stays in one place (JS) |
+| running | "<title>", a counting clock (countdown: time left; stopwatch: time so far), "Session N on this card"; button **Stop** | title opens the app; Stop stops and logs (the app asks "What did you do?" next time it opens, as for any focus that ended while it was closed) |
+| paused | as running, the clock still, "Paused"; button **Resume** | |
+
+- **No ticking from the app.** The clock is a `Chronometer` in `RemoteViews` (`setChronometer` plus `setChronometerCountDown` for a countdown, API 24+). Android draws it, so the widget costs nothing while it runs. `updatePeriodMillis = 0`: no polling. The widget is redrawn only when something changes: every bridge call that changes the board or the timer, `TimerAlarm` at the end of a focus, recovery at app start, and `ACTION_APPWIDGET_UPDATE`.
+- **The same rules as the app.**
+  - Start from the widget calls the same `Db` start method as the bridge, with the same length rule (`focus_last`; free time from the calendar shortens it only if the calendar switch is on and the permission granted). It arms `TimerAlarm` exactly as the bridge does.
+  - If a focus already runs on another card, the widget shows that one (running state), so it can never start a second.
+  - Stop calls the same stop method. All writes stay single transactions with their `card_events` and session rows.
+- **The pure part** goes in a new core class `WidgetModel.java` (no Android imports, in `tests/core.txt`). It takes the Doing cards in order (id, title, first step, open-step title for a parent), the open session (card, mode, planned, active seconds, running since elapsed or paused), `focus_last` and the session count. It returns the state, the texts, the button label and action, and the chronometer base and direction. Sentence-named core tests cover every row of the table.
+- **Android side:**
+  - `NextWidget extends AppWidgetProvider` (exported, filter `APPWIDGET_UPDATE` only) builds the views from `WidgetModel`.
+  - Button taps go through explicit `PendingIntent`s (`FLAG_IMMUTABLE`) to a **non-exported** receiver `WidgetAction` with the actions START, STOP, RESUME. They carry the card id they were drawn for. The receiver re-checks against the database that the card is still #1 in Doing, or that the session is still open, and otherwise just redraws.
+  - Opening the app uses an explicit activity `PendingIntent` (immutable).
+  - `NextWidget.refresh(context)` is a static helper, called from the bridge after changes, from `TimerAlarm`, and from `onResume`.
+- **Look:**
+  - Layout `res/layout/widget_next.xml`, about 4×1 cells, resizable horizontally and vertically (`res/xml/widget_next_info.xml`, `minWidth` 250dp, `minHeight` 40dp, `targetCellWidth` 4 and `targetCellHeight` 1 for API 31+, `previewLayout` the same layout, a description "Your next thing and its Start").
+  - Rounded background, light and dark through `values` / `values-night` colours using the app's palette. Button at least 48dp; text sized in sp so it follows the font size.
+  - `contentDescription` on the title area ("Open Little Kanban: #1, <title>") and the button ("Start focus 20 min on <title>" / "Stop focus on <title>").
+- **Notification permission:** a Start from the widget before the app ever asked for it starts the focus without a notification (the log is the same). The app asks the next time it opens, as now.
+- **Version:** 0.4.0-beta1 (versionCode 15). No schema change.
+
+### 12.2 Decided against
+
+- A list widget (several cards): more to look at, `RemoteViewsService` plumbing. The app is one tap away.
+- Swipe or done buttons on the widget: finishing deserves the app's Undo; the widget is for starting.
+- A per-second update from the app: battery for nothing, since Chronometer draws itself.
+- A lock-screen or notification-shade card: not asked for; the focus notification already exists.
+
+### 12.3 Tests
+
+1. **Core:** `WidgetModel`, one test per table row, plus: a running focus on another card wins over #1; the countdown base equals now + time left; the stopwatch base equals now − time so far; a paused focus has a still clock; a parent's open step text; an empty title is never shown as "#1 · ".
+2. **Emulator smoke (CI):**
+   - `adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n pl.littlekanban/.NextWidget`: the app does not crash and logcat shows no exception.
+   - The provider is listed by `adb shell dumpsys appwidget`, or `cmd appwidget`, if available on the image.
+   - Placing the widget and tapping its buttons needs a launcher and is not automated: said plainly in the release notes.
+3. **Phone (Jacek):** add the widget, Start from it, lock the phone, check the clock and the end notification, Stop from the widget, open the app and answer "What did you do?". Also dark mode and a large font.
+
+### 12.4 Phase and model routing
+
+| phase | what | who | release |
+|---|---|---|---|
+| G | `WidgetModel` + tests, `NextWidget`, `WidgetAction`, layout and info XML, refresh calls, smoke step, version 0.4.0-beta1, release notes, README, help text | Sonnet builds; **Opus** reviews the exported/non-exported split, the `PendingIntent` flags, the re-check before any write, and that widget writes use the same `Db` paths as the bridge | 0.4.0-beta1 (pre-release) via the manual release run |
+
+### 12.5 Status of phase G (Sonnet, 2026-12-06)
+
+Built, awaiting Opus review and a phone: `WidgetModel` (core, `tests/T9.java`, every row of the table plus the 12.3 item 1 cases), `NextWidget`, `WidgetAction` (not exported, re-checks the database before any write), `Focus` (the one place that starts, pauses, resumes and stops a focus and arms the alarm; the bridge and the widget both call it), layout, info XML, light and night colours, smoke step (update broadcast, provider listed), upgrade test now from v0.3.0, version 0.4.0-beta1.
+- Redraws: one place, `Db.changed()`, after board writes, undo, restore, session start, pause, resume and stop, and a change of `focus_last`; plus `TimerAlarm.handle` and `tick` (recovery, `onResume`).
+- The length rule exists twice, as before: in the page (`startSpec`) and now in `WidgetModel.minutes` for the widget's Start. They must stay equal.
+- Resources are read with `getIdentifier` because `build.sh` does not generate an `R` class.
+- Not checked: the Java for the widget was not compiled locally (no Android SDK on the build machine); only CI compiles it. The button's label can be a little out of date when the calendar's free time changes, since the widget is not redrawn on a timer; the start itself uses the length of that moment.
+- Placing the widget and tapping it was not tested on a phone.
