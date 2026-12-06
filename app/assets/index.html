@@ -121,7 +121,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .flist .sb small{display:block;color:var(--muted);font-size:13px}
 /* the quiet note at the bottom: one question, a few buttons, never a dialog */
 #wnote{position:fixed;left:12px;right:12px;bottom:76px;z-index:39;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:10px 12px 6px;box-shadow:0 3px 12px rgba(0,0,0,.3)}
-#wnote .q{font-weight:600;margin:0 0 2px}
+#wnote .q{display:block;font-weight:600;margin:0 0 2px}
 #wnote .w2{color:var(--muted);font-size:14px;margin:0 0 8px;overflow-wrap:anywhere}
 #wnote .row{flex-wrap:wrap;margin-bottom:4px}
 #wnote .sb{flex:1 1 120px;padding:0 6px}
@@ -869,10 +869,11 @@ function mv(id,colId,idx){
 // The note: one question and a few buttons at the bottom, never a dialog; it fades after 20 s and is never shown again for the same move.
 function showNote(q,sub,buttons,inp){
   var n=$('wnote');n.textContent='';
-  n.appendChild(el('p','q',q));
+  var box=inp?el('input'):null;
+  var qe=el(box?'label':'p','q',q);if(box){box.id='wnoteIn';qe.htmlFor='wnoteIn'} // with a field the question is its label: touching the question puts the cursor in the field
+  n.appendChild(qe);
   if(sub)n.appendChild(el('p','w2',sub));
-  var box=null;
-  if(inp){box=el('input');box.maxLength=200;box.setAttribute('aria-label',inp);box.placeholder=inp;n.appendChild(box)} // an optional field: never focused by itself
+  if(box){box.maxLength=200;box.setAttribute('aria-label',inp);box.placeholder=inp;n.appendChild(box)} // an optional field: never focused by itself
   var r=el('div','row'),save=null;
   buttons.forEach(function(b){
     var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);

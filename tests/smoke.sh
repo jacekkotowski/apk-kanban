@@ -57,7 +57,7 @@ if [ -n "$S" ]; then
       adb shell input tap $ST; sleep 2
       adb exec-out screencap -p > smoke_stopped.png
       # The quiet note after the focus: "What did you do?" with one optional field. Type a memo, Enter saves it; the Log of the card panel then shows it.
-      MI=$(find_text 'What did you do\?')
+      MI=$(find_text '([^"]* done\. )?What did you do\?') # the question is the label of the field: tapping it puts the cursor there
       if [ -n "$MI" ]; then
         adb shell input tap $MI; sleep 1
         adb shell input text "smoke%smemo"; sleep 1

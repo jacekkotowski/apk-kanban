@@ -89,6 +89,9 @@ async function noteText(page) { return page.evaluate(function () { var n = docum
   row('after Stop the quiet note asks', 'What did you do? with Save and Skip, no Break (not a finished countdown)', nt, /What did you do\?/.test(nt) && /Save/.test(nt) && /Skip/.test(nt) && !/Break/.test(nt));
   var focusedIn = await page.evaluate(function () { return document.activeElement && document.activeElement.tagName; });
   row('the note does not take focus by itself', 'not an input', focusedIn, focusedIn !== 'INPUT');
+  await page.click('#wnote .q'); await sleep(100);
+  var inField = await page.evaluate(function () { return document.activeElement && document.activeElement.tagName === 'INPUT'; });
+  row('touching the question puts the cursor in the field', 'the field has focus', inField ? 'the field has focus' : 'no focus', inField);
   await page.click('#wnote >> text=Skip'); await sleep(100);
   await page.click('.dmain'); await sleep(200);
   var lg = await texts(page, '#sSess .srow span');
