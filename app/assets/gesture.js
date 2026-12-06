@@ -31,14 +31,14 @@
     // edge pan while a card is dragged (edgeSpeed): distances are px from the screen edge the finger is approaching, speeds px per second
     edgeZone: 72,      // the finger must be this close to the edge for any pan
     edgeFast: 24,      // the last px before the edge: the fast stage
-    edgeSlow: 240,     // slow stage speed (horizontal board)
-    edgeMax: 900,      // fast stage speed (horizontal board)
+    edgeSlow: 180,     // slow stage speed (horizontal board)
+    edgeMax: 650,      // fast stage speed (horizontal board)
     edgeRamp: 8,       // px over which the speed rises from slow to fast, so there is no jump
     edgeArm: 24,       // px the finger must have moved towards the edge since the drag began
     edgeDwell: 250     // ms the finger must have stayed in the zone before the pan starts
   };
   // The vertical card list uses the same rules with lower speeds: pass as the cfg of edgeSpeed.
-  var VERT = {edgeSlow: 200, edgeMax: 700};
+  var VERT = {edgeSlow: 150, edgeMax: 500};
 
   // Speed in px per second of the pan towards an edge. dist = px from that edge (may be negative past it), armed = the finger has moved
   // edgeArm px towards the edge, dwellMs = time the finger has been in the zone. 0 unless armed, dwelt and inside the zone.

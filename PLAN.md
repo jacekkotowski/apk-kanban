@@ -477,3 +477,5 @@ Judgement calls: the old "What is it?" dialog, "Split into smaller steps" and "M
 |---|---|---|---|
 | E | one-tap Start + `focus_last` + Other length; first-step question removed from Start; schema v4 `memo`; `SessionLog`; Log list; after-focus quiet note; session counts (card, running, today); exports | Sonnet builds; **Opus** reviews the schema upgrade, the Timer/recovery path of the after-focus note, and that no time is invented | — |
 | F | Split into steps in the Waiting note and adviser rule 3; `edgeSpeed` two-stage time-based pan with arming, dwell and column tick; swipe_feel drag cases; smoke; version 0.3.0-beta2 (versionCode 12), release notes, README | Sonnet builds; **Opus** reruns swipe_feel and tunes CFG | 0.3.0-beta2 via the manual release run on main |
+
+**beta3 (Jacek, 2026-12-06: the pan is "a bit too fast").** Drag edge pan slowed by about a quarter: horizontal 180 / 650 px/s (was 240 / 900), the list 150 / 500 (was 200 / 700); measured 178 and 654 px/s. Finger pans between columns get `scroll-snap-stop: always`, so a flick moves one column at most. No other change. Not tested on a phone.
