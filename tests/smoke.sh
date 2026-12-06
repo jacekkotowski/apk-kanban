@@ -64,7 +64,7 @@ if [ -n "$S" ]; then
         MC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$MC" ] || MC="$((W * 50 / 100)) $((H * 17 / 100))"
         adb shell input tap $MC; sleep 2
         adb exec-out screencap -p > smoke_memo.png
-        if [ -z "$(find_text '[^"]*smoke memo[^"]*')" ]; then echo "The memo typed in the after-focus note is not in the Log of the card panel (see smoke_memo.png)"; FAIL=1; fi
+        if [ -z "$(find_text '[^"]*smoke memo[^"]*')" ]; then echo "The memo typed in the after-focus note is not in the Log of the card panel (see smoke_memo.png)"; FAIL=1; show_ui "card panel after the memo"; fi
         CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
       else echo "No What did you do? note after Stop"; FAIL=1; fi
     else
@@ -93,6 +93,7 @@ sleep 2
 if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the swipe did not bring the card back"; FAIL=1; fi
 adb exec-out screencap -p > smoke_undone.png
 
+show_ui "before the split"
 # Split the card into two steps: tap the card, More, Split into steps, type two steps (Enter moves to the next row, Enter in the last row closes the keyboard), Accept.
 # Each step is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card')

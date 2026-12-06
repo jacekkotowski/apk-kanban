@@ -36,3 +36,11 @@ add_doing() {
 wait_text() {
   for j in 1 2 3 4 5 6 7 8; do P2=$(find_text "$1"); [ -n "$P2" ] && { echo "$P2"; return; }; sleep 3; done
 }
+
+# Prints what is on the screen as text and content descriptions (one line each, at most 70), so a failed search can be read in the job log.
+show_ui() {
+  echo "--- on screen: $1"
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | sed 's/></>\n</g' | grep -o '\(text\|content-desc\|hint\)="[^"]\+"' | head -70
+  echo "---"
+}
