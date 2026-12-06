@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Little Kanban</title>
 <style>
-:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#5d6b7e;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2;--warn:#a85a00;--red:#d64545;--blue:#2f6fb3}
-.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#9fb0c4;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B;--warn:#e3a85b;--red:#e06b6b;--blue:#6ea6e6}
+:root{--bg:#F6F4EF;--fg:#1B2A41;--muted:#566478;--card:#fff;--line:#dcd8cf;--accent:#2f6fb3;--col:#ECE9E2;--warn:#a85a00;--red:#c23a3a;--blue:#2a62a3}
+.dark{--bg:#1B2A41;--fg:#E8EDF3;--muted:#aebdd0;--card:#243650;--line:#34496a;--accent:#7FB0E8;--col:#21324B;--warn:#e3a85b;--red:#ee8c8c;--blue:#8dbaf0}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 header{display:flex;align-items:center;gap:8px;padding:8px 12px;height:52px}
@@ -26,8 +26,10 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .p2,.p3{background:color-mix(in srgb,var(--card) 94%,var(--accent))}
 .rank{color:var(--muted);font-size:12px;margin-right:6px}
 .grip{position:absolute;right:0;top:0;bottom:0;width:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;letter-spacing:-5px;touch-action:none}
-.card.sw-l{background:color-mix(in srgb,var(--card) 72%,var(--red));border-left-color:var(--red)}
-.card.sw-r{background:color-mix(in srgb,var(--card) 72%,var(--blue));border-left-color:var(--blue)}
+.swlab{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;font-size:15px;color:var(--muted);pointer-events:none;opacity:0}
+.swlab.fw{color:var(--blue)}.swlab.armed{font-weight:700}
+.card.fly,.dcard.fly{transition:transform .12s ease-in,opacity .12s ease-in}
+.dcard.back{transition:transform .15s}
 .card.ranking{box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:2}
 .card.back{transition:transform .15s}
 .ph{border:2px dashed var(--accent);border-radius:10px;margin:0 0 8px;background:color-mix(in srgb,var(--card) 60%,transparent)}
@@ -84,7 +86,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #doing{height:calc(100% - 52px);overflow-y:auto;padding:4px 16px 24px;max-width:560px;margin:0 auto}
 #doing .today{color:var(--muted);font-size:14px;margin:0 0 14px}
 #doing h2{font-size:20px;margin:6px 0 12px}
-.dcard{background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dcard{position:relative;background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1);touch-action:pan-y;-webkit-user-select:none;user-select:none;will-change:transform}
 .dcard.d1{background:color-mix(in srgb,var(--card) 90%,var(--accent));padding:20px 16px}
 .dmain{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0 0 10px}
 .dmain .rk{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
@@ -166,6 +168,24 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .help p{margin:0 0 8px;font-size:15px}
 .help b{font-weight:700}
+.rq{display:flex;flex-wrap:wrap;align-items:center;margin:14px 0 0;color:var(--muted);font-size:15px}
+.rq button{min-height:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 10px;text-decoration:underline}
+/* weekly review: one sheet, four pages; quiet, no warning colours */
+#rsheet{padding-bottom:72px}
+#rsheet .rnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}
+#rsheet .rnav .sb{flex:0 0 96px;min-width:0}
+#rsheet .rnav .rc{flex:1 1 56px;text-align:center;color:var(--muted);font-size:15px}
+#rsheet h3{font-size:18px;margin:8px 0 6px;outline:none}
+#rsheet h4{font-size:15px;margin:16px 0 4px}
+#rsheet ul{margin:0 0 8px;padding:0 0 0 20px}#rsheet li{padding:3px 0;overflow-wrap:anywhere}
+#rsheet .big{font-size:18px;font-weight:600;margin:4px 0 8px}
+.rrow{border-bottom:1px solid var(--line);padding:8px 0 4px}
+.rrow .rt{font-weight:600;overflow-wrap:anywhere}
+.rrow .rs{color:var(--muted);font-size:14px;margin:2px 0 4px;overflow-wrap:anywhere}
+.rrow .row{flex-wrap:wrap;margin:6px 0 4px}.rrow .sb{flex:1 1 90px;padding:0 6px}
+.rpick{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.sheet .rpick input{width:24px;height:24px;min-height:24px;margin:0;padding:0;flex:none}
+.rpick.dis{opacity:.5}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head><body>
@@ -188,6 +208,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
     <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
     <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
     <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
+    <div class="row"><button class="sb" id="sPlan" aria-label="Plan in calendar">Plan in calendar</button></div>
     <div class="row"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button></div>
     <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
     <div id="sCols" hidden></div>
@@ -214,18 +235,29 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div class="sheet" id="menusheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
   <h2>Menu</h2>
   <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
+  <div class="row"><button class="sb big left" id="mnRev" aria-label="Weekly review">Weekly review</button></div>
   <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
   <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
+  <div class="row"><button class="sb big left" id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar">Show free time from my calendar: off</button></div>
   <div class="row"><button class="sb big left" id="mnHelp" aria-label="How it works">How it works</button></div>
   <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
 </div>
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
   <p><b>Doing</b> is home: up to three cards, the first one large. Tap <b>Start</b>, name a first small step if you like, pick a time. Stopping early still counts as work.</p>
-  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. On the full board (the icon at the top), swipe a card sideways to move it, or hold and drag it. The card's buttons do the same: Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
+  <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
+  <p>Letting go archives a card: it stays in backups and exports. Nothing is scored or compared with other weeks.</p>
   <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <p class="where" id="hVer"></p>
+</div>
+<div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-label="Weekly review" hidden>
+  <div class="sh"><h2>Weekly review</h2><button class="sb" id="rClose" aria-label="Close the weekly review">Close</button></div>
+  <div class="rnav"><button class="sb" id="rBack" aria-label="Previous page">Back</button><span class="rc" id="rCount"></span><button class="sb" id="rNext" aria-label="Next page">Next</button></div>
+  <div id="rBody"></div>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
   <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
@@ -357,7 +389,7 @@ function showFamily(fid){
 }
 function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
 function doingCard(k,i){
-  var d=el('div','dcard'+(i===0?' d1':''));
+  var d=el('div','dcard'+(i===0?' d1':''));d.dataset.id=k.id;d.dataset.ci=B.columns.indexOf(colRole('active'));
   var m=el('button','dmain');m.setAttribute('aria-label',cardLabel(k,'Doing',i+1)+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
   var fb=famBadge(d,k);if(fb)d.appendChild(fb);
   m.appendChild(el('span','rk','#'+(i+1)));
@@ -375,10 +407,12 @@ function doingCard(k,i){
     var s=el('button','sb golow','Stop');s.setAttribute('aria-label','Stop focus and log the time');
     s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
     r.appendChild(p);r.appendChild(s);d.appendChild(r);
+    var nt=el('button','sb golow','Note a thought');nt.setAttribute('aria-label','Note a thought');nt.style.cssText='width:100%;margin-top:8px';
+    nt.onclick=function(){noteThought(k)};d.appendChild(nt);
   }else if(pick!==null&&String(pick)===String(k.id)){
     var r2=el('div','row choices');
-    [['10 min','countdown',10,true],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
-      var b=el('button','sb golow'+(x[3]?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch'));
+    [['10 min','countdown',10],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
+      var hl=x[2]===sug(),b=el('button','sb golow'+(hl?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch')+(hl&&FS.kind!=='none'?' (suggested for your free time)':''));
       b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k);else startOn(k.id,x[1],x[2])};r2.appendChild(b);
     });
     d.appendChild(r2);
@@ -393,10 +427,22 @@ function doingCard(k,i){
   }
   return d;
 }
+// free time from the calendar (only when the menu switch is on): one quiet line; Java does the arithmetic (Free.java) and caches it for 60 s
+var FS={kind:'none',suggest:10};
+function getFS(){try{FS=A.freeState?JSON.parse(A.freeState()):{kind:'none',suggest:10}}catch(e){FS={kind:'none',suggest:10}}return FS}
+function freeLine(){
+  var f=getFS();
+  if(f.kind==='free')return 'Free until '+f.until+' · '+hmf(f.min*60);
+  if(f.kind==='busy')return 'In a calendar event until '+f.until;
+  if(f.kind==='rest')return 'Free for the rest of today';
+  return '';
+}
+function sug(){return FS.kind==='none'?10:FS.suggest}
 function renderDoing(){
   var d=$('doing');d.textContent='';getTS();
   var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
   if(t.finished>0||Math.floor(t.focusSecs/60)>0)d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused')); // nothing while both are zero
+  var fl=freeLine();if(fl)d.appendChild(el('p','today',fl));
   if(!act){
     d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
   }else if(!cards.length){
@@ -420,6 +466,12 @@ function renderDoing(){
     }
   }
   var an=act?adviserNote(act):null;if(an)d.appendChild(an);
+  if(A.reviewDue&&A.reviewDue()){
+    var rq=el('div','rq'),rb=el('button',null,'Weekly review · 10 min'),rn=el('button',null,'Not now');
+    rb.setAttribute('aria-label','Weekly review, about 10 minutes: open it');rn.setAttribute('aria-label','Not now: hide the weekly review until tomorrow');
+    rb.onclick=openReview;rn.onclick=function(){if(A.reviewNotNow)A.reviewNotNow();render();say('Weekly review hidden until tomorrow')};
+    rq.appendChild(rb);rq.appendChild(rn);d.appendChild(rq);
+  }
   var foot=el('div','foot'),parts=[],lc=colRole('backlog'),wc=colRole('blocked'),fc=colRole('done');
   if(lc)parts.push(['Later '+lc.cards.length,lc.id,'Later: '+lc.cards.length+' cards. Open the board']);
   if(wc)parts.push(['Waiting '+wc.cards.length,wc.id,'Waiting: '+wc.cards.length+' cards. Open the board']);
@@ -510,26 +562,66 @@ var barTimer=0;
 function swBar(text,undo){var b=$('swbar');$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';b.classList.toggle('off',!text);b.inert=!text}
 function hideBar(){clearTimeout(barTimer);swBar('',false)}
 function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
-$('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel()};
+$('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel();if(!$('rsheet').hidden){rLoad();rPaint()}};
 
 // ---- gestures: the state machine is in gesture.js; this part only reads touches and moves things on the page ----
-var cur=null,lastTouchEnd=-1e6,board=$('board');
-function tint(card,side){card.classList.toggle('sw-l',side==='l');card.classList.toggle('sw-r',side==='r')}
+var cur=null,lastTouchEnd=-1e6,board=$('board'),RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)');
+function calm(){return !!(RM&&RM.matches)}
+// Where a swipe sends a card: by the ROLE of its column (Gesture.swipeTarget), and only where the card sheet offers the same button.
+function swipeTo(id,dir,long){
+  var f=find(id);if(!f||!A.moveCard)return null;
+  var to=Gesture.swipeTarget(f.col.role,dir,long,B.columns,f.ci);
+  if(to&&to.role==='done'&&f.card.nextLeaf)return null; // a parent with open steps is finished through its steps
+  return to;
+}
+function swipeText(id,to){
+  var f=find(id);
+  return to.role==='done'?'Finish ✓':to.role==='backlog'?'Later':to.role==='blocked'?'Wait ⏸':to.role==='active'?(f&&f.col.role==='done'?'Reopen':'Doing'):to.name;
+}
+// the label sits in the gap the card uncovers; it fades in with distance and turns bold when the swipe is armed
+function showLabel(c,r){
+  var to=r.ok?swipeTo(c.id,r.dir,r.long):null;
+  if(!to){dropLabel(c);return}
+  if(!c.lab){c.lab=el('span','swlab');c.lab.setAttribute('aria-hidden','true');c.card.appendChild(c.lab)}
+  var w=Math.abs(r.dx),l=c.lab;
+  l.textContent=swipeText(c.id,to);
+  l.className='swlab'+(r.dir>0?' fw':'')+(r.armed?' armed':'');
+  l.style.width=w+'px';l.style.opacity=Math.min(1,w/(Gesture.CFG.commit*c.w));
+  l.style.right=r.dir>0?'100%':'auto';l.style.left=r.dir>0?'auto':'100%';
+}
+function dropLabel(c){if(c.lab){if(c.lab.parentNode)c.lab.parentNode.removeChild(c.lab);c.lab=null}}
 function reset(c){
   clearTimeout(c.timer);
   if(c.dragging)stopDrag(c);
-  c.card.classList.remove('sw-l','sw-r','ranking');
-  c.card.classList.add('back');c.card.style.transform='';
+  dropLabel(c);
+  c.card.classList.remove('ranking','fly');
+  c.card.classList.add('back');c.card.style.transform='';c.card.style.opacity='';
   setTimeout(function(){c.card.classList.remove('back')},200);
 }
 function finish(c){clearTimeout(c.timer);if(cur===c)cur=null}
+// A swipe does what the card sheet's button does: the same guardMove question, the same mv (so the Waiting note and the finish-the-parent note follow), then Undo.
+function swipeGo(c,to){
+  var id=c.id;
+  guardMove(id,to.role,to.id,function(stop){
+    var run=function(){
+      if(stop)A.stopTimer();
+      if(mv(id,to.id,-1)){hideBar();render();tick();bar(to.role==='done'?'Finished':'Moved to '+to.name)}else reset(c);
+    };
+    if(calm()){run();return}
+    c.card.classList.remove('back');c.card.classList.add('fly');
+    c.card.style.transform='translateX('+(c.dir*c.w)+'px)';c.card.style.opacity='0';
+    setTimeout(run,120);
+  },function(){reset(c)},false);
+}
 function apply(c,r){
   var s=r.state,d=r.decision;
   if(s==='swipe-h'){
-    var ok=c.g.target(r.dx)>=0;
     c.card.classList.remove('back');
-    c.card.style.transform='translateX('+(ok?r.dx:r.dx*0.15)+'px)';
-    tint(c.card,ok?(r.dx<0?'l':'r'):null);
+    c.card.style.transform='translateX('+(r.ok?r.dx:r.dx*0.15)+'px)'; // no destination: the card only gives a little (rubber band)
+    c.dir=r.dir;
+    showLabel(c,r);
+    if((r.armed&&!c.armed)||(r.long&&!c.long)){if(A.haptic)A.haptic()} // one tick each time a threshold is crossed upwards
+    c.armed=r.armed;c.long=r.long;
   }else if(s==='rank'){
     c.card.classList.remove('back');c.card.classList.add('ranking');
     c.card.style.transform='translateY('+r.dy+'px)';
@@ -540,15 +632,17 @@ function apply(c,r){
   if(!d)return;
   var id=c.id;
   if(d.type==='scroll'){finish(c)}
-  else if(d.type==='tap'){finish(c);lastTouchEnd=now();try{c.card.focus({preventScroll:true})}catch(x){}openSheet(id)} // focus the card first, so closing the sheet returns here
+  else if(d.type==='tap'){
+    finish(c);
+    if(c.doing)return; // on Doing the buttons and the card itself take the click
+    lastTouchEnd=now();try{c.card.focus({preventScroll:true})}catch(x){}openSheet(id) // focus the card first, so closing the sheet returns here
+  }
   else if(d.type==='spring'||d.type==='cancel'){reset(c);finish(c)}
   else if(d.type==='move'){
-    var to=B.columns[c.ci+d.dir];finish(c);
-    if(!to||!A.moveCard){reset(c);return}
-    guardMove(id,to.role,to.id,function(stop){
-      if(stop)A.stopTimer();
-      if(mv(id,to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
-    },function(){reset(c)},false);
+    finish(c);
+    var to=swipeTo(id,d.dir,d.long);
+    if(!to){reset(c);return}
+    c.dir=d.dir;swipeGo(c,to);
   }else if(d.type==='rank'){
     finish(c);
     if(A.shiftCard&&A.shiftCard(''+id,d.steps)){render();bar(d.steps<0?'Moved up':'Moved down')}else reset(c);
@@ -562,35 +656,41 @@ function apply(c,r){
     },function(){render()},false);
   }
 }
-board.addEventListener('touchstart',function(e){
-  if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
-  if(e.target.closest&&e.target.closest('.fb'))return; // the family badge is a button of its own
-  var card=e.target.closest&&e.target.closest('.card');
-  if(!card||!window.Gesture)return;
-  if(cur){clearTimeout(cur.timer);cur=null}
-  var r=card.getBoundingClientRect(),t=e.touches[0];
-  var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,dragging:false,target:null};
-  c.g=Gesture.create({width:r.width,grip:t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length});
-  c.g.down(now(),t.clientX,t.clientY);
-  c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},Gesture.CFG.hold+20);
-  cur=c;
-},{passive:true});
-board.addEventListener('touchmove',function(e){
-  var c=cur;if(!c)return;
-  var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
-  var r=c.g.move(now(),t.clientX,t.clientY);
-  if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault();
-  apply(c,r);
-},{passive:false});
-board.addEventListener('touchend',function(e){
-  var c=cur;if(!c)return;
-  var t=e.changedTouches[0];
-  var r=c.g.up(now(),t.clientX,t.clientY);
-  if(r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
-  apply(c,r);
-},{passive:false});
-board.addEventListener('touchcancel',function(){var c=cur;if(c)apply(c,c.g.cancel())});
-board.addEventListener('contextmenu',function(e){e.preventDefault()});
+// The same handlers serve the board (.card: grip, long-press drag) and the Doing screen (.dcard: swipe only).
+function bindSwipe(root,cls,doing){
+  root.addEventListener('touchstart',function(e){
+    if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
+    if(e.target.closest&&e.target.closest('.fb'))return; // the family badge is a button of its own
+    var card=e.target.closest&&e.target.closest(cls);
+    if(!card||!window.Gesture)return;
+    if(cur){clearTimeout(cur.timer);cur=null}
+    var r=card.getBoundingClientRect(),t=e.touches[0],cf=doing?Gesture.DOING:Gesture.CFG;
+    var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,w:r.width,dir:1,armed:false,long:false,lab:null,doing:doing,dragging:false,target:null};
+    c.g=Gesture.create({width:r.width,grip:!doing&&t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length,cfg:doing?Gesture.DOING:null,
+      offer:function(dir,long){return swipeTo(c.id,dir,long)}});
+    c.g.down(now(),t.clientX,t.clientY);
+    if(isFinite(cf.hold))c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},cf.hold+20);
+    cur=c;
+  },{passive:true});
+  root.addEventListener('touchmove',function(e){
+    var c=cur;if(!c||c.doing!==doing)return;
+    var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
+    var r=c.g.move(now(),t.clientX,t.clientY);
+    if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault(); // never on a tap: the buttons in a card still work
+    apply(c,r);
+  },{passive:false});
+  root.addEventListener('touchend',function(e){
+    var c=cur;if(!c||c.doing!==doing)return;
+    var t=e.changedTouches[0];
+    var r=c.g.up(now(),t.clientX,t.clientY);
+    if(!doing&&r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
+    apply(c,r);
+  },{passive:false});
+  root.addEventListener('touchcancel',function(){var c=cur;if(c&&c.doing===doing)apply(c,c.g.cancel())});
+  root.addEventListener('contextmenu',function(e){if(!doing)e.preventDefault()});
+}
+bindSwipe(board,'.card',false);
+bindSwipe($('doing'),'.dcard',true);
 
 // ---- long-press drag across columns: a floating copy, a dashed placeholder at the drop spot, auto-scroll at the edges ----
 function startDrag(c){
@@ -655,6 +755,7 @@ function openSheet(id){
   $('sFinish').disabled=!fin||f.col.role==='done';
   $('sLater').disabled=!lat||f.col.role==='backlog';$('sWait').disabled=!wai||f.col.role==='blocked';
   $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;setMore(false);
+  getFS();[10,25,50].forEach(function(m){var b=$('sF'+m);b.classList.toggle('primary',m===sug());b.setAttribute('aria-label','Start focus '+m+' min'+(m===sug()&&FS.kind!=='none'?' (suggested for your free time)':''))});
   $('scrim').hidden=false;$('sheet').hidden=false;
   getTS();paintTimer();paintSessions();
 }
@@ -717,6 +818,7 @@ $('sClose').onclick=closeSheet;
 $('scrim').onclick=function(){
   if(!$('sheet').hidden)closeSheet();
   else if(!$('msheet').hidden)closeMenu();
+  else if(!$('rsheet').hidden)closeReview();
   else if(!$('stsheet').hidden)closeStats();
   else if(!$('xsheet').hidden)closeX();
   else if(!$('hsheet').hidden)closeHelp();
@@ -903,10 +1005,11 @@ $('menu').onclick=openMain;$('mClose').onclick=closeMenu;
 $('mAdd').onclick=function(){var v=$('mNew').value;if(A.addColumn(v)!=='0'){$('mNew').value='';render();buildPanel();bar('Column added')}};
 
 // ---- main menu: Statistics, Backup & export, Edit columns ----
-function openMain(){hideNote();$('scrim').hidden=false;$('menusheet').hidden=false}
+function openMain(){hideNote();paintCal();$('scrim').hidden=false;$('menusheet').hidden=false}
 function closeMain(){$('menusheet').hidden=true;$('scrim').hidden=true}
 $('mnClose').onclick=closeMain;
 $('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
+$('mnRev').onclick=function(){$('menusheet').hidden=true;openReview()};
 $('mnX').onclick=function(){$('menusheet').hidden=true;openX()};
 $('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
 $('mnHelp').onclick=function(){$('hVer').textContent='Little Kanban '+(A.version?A.version():'');$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
@@ -1254,9 +1357,190 @@ function backToPlace(){
     a.box.scrollTop+=a.el.getBoundingClientRect().top-a.box.getBoundingClientRect().top-a.off;
   })});
 }
+// ---- quick capture: one field, the card goes to the top of Later (the same path as Share) ----
+function oneField(o){
+  dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      var t=v.t.trim();if(!t)return 'Write something first';
+      if(!A.addToLater||A.addToLater(t,o.note||'')==='0')return 'Could not add the card';
+      render();say('Saved to Later');bar('Saved to Later');
+    }},{label:'Close'}]});
+  var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
+  inp.maxLength=200;inp.enterKeyHint='done';
+  inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
+}
+function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}
+function addFromNative(){if(A.takeAdd&&A.takeAdd())openAdd()}
+// a thought during a focus: the timer is not touched
+function noteThought(k){oneField({text:'Note a thought. It goes to Later; the focus keeps running.',label:'Thought',note:'Noted during a focus on '+k.title})}
+// when the app comes forward again (a card may have been shared in meanwhile)
+function refreshNow(){if(!topSheet())render()}
+// the menu switch for free time from the calendar; the permission is asked when it is switched on
+function paintCal(){
+  var on=!!(A.calendarOn&&A.calendarOn()),b=$('mnCal');
+  b.setAttribute('aria-checked',on?'true':'false');b.textContent='Show free time from my calendar: '+(on?'on':'off');
+}
+function calendarChanged(ok){paintCal();render();say(ok?'Calendar free time is on':'Calendar not allowed, free time stays off')}
+$('mnCal').onclick=function(){
+  var on=!!(A.calendarOn&&A.calendarOn());
+  if(!A.setCalendar)return;
+  var r=A.setCalendar(!on);paintCal();render();
+  if(r==='on')say('Calendar free time is on');else if(r==='off')say('Calendar free time is off');
+};
+$('mnCal').hidden=!A.setCalendar;
+$('mnCal').parentNode.hidden=!A.setCalendar;
+// Plan it: the calendar app's own new-event screen, filled in; nothing is stored here
+$('sPlan').onclick=function(){
+  var f=S&&find(S.id);if(!f)return;
+  var k=f.card,leaf=k.nextLeaf,title=leaf?leaf.title+' ('+k.title+')':k.title,d=[];
+  var first=leaf?leaf.title:(k.next||'');
+  if(first&&!leaf)d.push('First step: '+first);
+  var n=(S&&$('sNote').value||k.note||'').trim();if(n)d.push(n);
+  d.push('From Little Kanban');
+  var ok=A.planIt?A.planIt(title,d.join('\n')):false;
+  if(!ok)bar('No calendar app found');
+};
+// ---- weekly review: four pages in one sheet. The rules and the lists are in Review.java; every move and archive below is the same call as everywhere else (one transaction, one card_events row). ----
+var R={page:0,d:{},picks:[],kept:{}},RN=['Finished this week','Waiting','Doing and next up','Someday'],DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function rLoad(){try{R.d=JSON.parse(A.reviewData?A.reviewData():'{}')}catch(e){R.d={}}['finished','waiting','doing','later','someday'].forEach(function(k){R.d[k]=R.d[k]||[]})}
+function openReview(){hideNote();R={page:0,d:{},picks:[],kept:{}};rLoad();rPaint();$('scrim').hidden=false;$('rsheet').hidden=false}
+function closeReview(){rApply();$('rsheet').hidden=true;$('scrim').hidden=true;render()}
+$('rClose').onclick=closeReview;
+function rGo(p){rApply();R.page=Math.max(0,Math.min(3,p));rLoad();rPaint(-2)}
+$('rBack').onclick=function(){rGo(R.page-1)};$('rNext').onclick=function(){rGo(R.page+1)};
+function rRows(){return Array.prototype.slice.call($('rBody').querySelectorAll('.rrow'))}
+function rIndex(id){var r=rRows();for(var i=0;i<r.length;i++)if(String(r[i].dataset.id)===String(id))return i;return -1}
+function rAfter(i){render();rLoad();rPaint(i)}
+// picked cards go to the top of Later, the first picked on top: the last picked is moved first. Only the last move can be undone, so no Undo is offered.
+function rApply(){
+  var n=R.picks.length,lat=colRole('backlog');
+  if(!n||!lat)return;
+  var ids=R.picks.slice();R.picks=[];
+  for(var i=ids.length-1;i>=0;i--)mv(ids[i],lat.id,0);
+  render();note(n+(n>1?' cards':' card')+' at the top of Later');
+}
+function rBtn(label,aria,fn){var b=el('button','sb',label);b.type='button';b.setAttribute('aria-label',aria);b.onclick=fn;return b}
+function rItem(k,sub,btns){
+  var r=el('div','rrow');r.dataset.id=k.id;r.appendChild(el('div','rt',k.title));
+  var s=[];if(sub)s.push(sub);if(R.kept[k.id])s.push('✓ '+R.kept[k.id]);
+  if(s.length)r.appendChild(el('div','rs',s.join(' · ')));
+  var b=el('div','row');btns.forEach(function(x){b.appendChild(x)});r.appendChild(b);return r;
+}
+function rMove(k,col,msg){
+  if(!col)return;
+  guardMove(k.id,col.role,col.id,function(stop){
+    if(stop)A.stopTimer();
+    var i=rIndex(k.id);
+    if(mv(k.id,col.id,-1)){rAfter(i);bar(msg)}
+  },null,false);
+}
+function rKeep(k,txt){var i=rIndex(k.id);R.kept[k.id]=txt;rPaint(i);say(txt+': '+k.title)}
+function rLetGo(k){
+  var go=function(withSteps){guardMove(k.id,null,null,function(stop){
+    if(stop)A.stopTimer();
+    var i=rIndex(k.id);
+    if(A.archiveCard(''+k.id,withSteps)){rAfter(i);bar('Let go of “'+k.title+'”')}
+  },null,true)};
+  var n=kidsOf(k.id);
+  if(!n){go(false);return}
+  dlg({text:'“'+k.title+'” has '+n+' step'+(n>1?'s':'')+'. Let go of them too?',buttons:[
+    {label:'Let go of the steps too',primary:true,fn:function(){closeDlg();go(true);return false}},
+    {label:'Keep the steps',fn:function(){closeDlg();go(false);return false}},
+    {label:'Cancel'}]});
+}
+function rLetGoAll(){
+  var l=R.d.someday,n=l.length;
+  dlg({text:'Let go of all '+n+' cards? They are archived, not deleted: they stay in backups and exports.',buttons:[
+    {label:'Let go of all '+n,primary:true,fn:function(){
+      var o=A.timerState?getTS().open:null,c=0;
+      l.forEach(function(k){if(o&&String(o.card)===String(k.id))return;if(A.archiveCard(''+k.id,false))c++});
+      render();rLoad();rPaint(-2);note('Let go of '+c+(c===1?' card':' cards'));say('Let go of '+c+(c===1?' card':' cards'));
+    }},
+    {label:'Cancel'}]});
+}
+function rFocus(i){
+  var rows=rRows(),t=null;
+  if(i>=0&&rows.length)t=rows[Math.min(i,rows.length-1)].querySelector('button');
+  if(!t)t=$('rBody').querySelector('h3');
+  if(t)try{t.focus({preventScroll:i>=0})}catch(e){}
+}
+function rPaint(foc){
+  var b=$('rBody'),d=R.d,p=R.page,act=colRole('active'),lat=colRole('backlog');
+  b.textContent='';
+  $('rCount').textContent=(p+1)+' of 4';
+  $('rBack').disabled=p===0;$('rNext').disabled=p===3;
+  var h=el('h3',null,RN[p]);h.tabIndex=-1;h.setAttribute('aria-label','Page '+(p+1)+' of 4: '+RN[p]);b.appendChild(h);
+  if(p===0){
+    var n=d.finished.length,f=d.focusS||0,t;
+    if(!n&&f<60)t='A quiet week. That’s fine.';
+    else{
+      t=n?'You finished '+n+(n===1?' thing':' things'):'';
+      if(f>=60)t+=(t?' and focused ':'You focused ')+hmf(f);
+      t+='.';
+    }
+    b.appendChild(el('p','big',t));
+    if(n){var ul=el('ul');d.finished.forEach(function(x){ul.appendChild(el('li',null,x))});b.appendChild(ul)}
+  }else if(p===1){
+    if(!d.waiting.length)b.appendChild(el('p','where','Nothing is waiting.'));
+    d.waiting.forEach(function(k){
+      var s=[];if(k.reason)s.push('Waiting on '+k.reason);
+      if(k.days>=0)s.push(k.days===0?'since today':k.days===1?'1 day':k.days+' days');
+      b.appendChild(rItem(k,s.join(' · '),[
+        rBtn('Back to Doing','Back to Doing: '+k.title,function(){rMove(k,act,'Moved to '+(act?act.name:'Doing'))}),
+        rBtn('Later','Move to Later: '+k.title,function(){rMove(k,lat,'Moved to '+(lat?lat.name:'Later'))}),
+        rBtn('Keep waiting','Keep waiting: '+k.title,function(){rKeep(k,'Staying in Waiting')})]));
+    });
+  }else if(p===2){
+    if(!d.doing.length)b.appendChild(el('p','where','Nothing is in Doing.'));
+    d.doing.forEach(function(k){
+      b.appendChild(rItem(k,'',[
+        rBtn('Keep','Keep in Doing: '+k.title,function(){rKeep(k,'Staying in Doing')}),
+        rBtn('Later','Move to Later: '+k.title,function(){rMove(k,lat,'Moved to '+(lat?lat.name:'Later'))})]));
+    });
+    b.appendChild(el('h4',null,'Pick up to 3 for next week'));
+    b.appendChild(el('p','where','They go to the top of Later, in the order you pick them.'));
+    var cnt=el('p','where','');cnt.id='rPickN';b.appendChild(cnt);
+    if(!d.later.length)b.appendChild(el('p','where','Nothing is in Later.'));
+    var boxes=[];
+    d.later.forEach(function(k){
+      var l=el('label','rpick'),c=el('input');c.type='checkbox';c.checked=R.picks.indexOf(k.id)>=0;
+      c.onchange=function(){
+        var i=R.picks.indexOf(k.id);
+        if(c.checked&&i<0&&R.picks.length<3)R.picks.push(k.id);else if(!c.checked&&i>=0)R.picks.splice(i,1);else c.checked=i>=0;
+        rPickState(boxes);say(R.picks.length+' of 3 picked');
+      };
+      l.appendChild(c);l.appendChild(el('span',null,k.title+(k.someday?' · Someday':'')));l.dataset.id=k.id;b.appendChild(l);boxes.push([k,c,l]);
+    });
+    rPickState(boxes);
+  }else{
+    b.appendChild(el('p','where','Cards nobody has touched for 30 days. Archived cards stay in backups and exports.'));
+    if(!d.someday.length)b.appendChild(el('p','where','Nothing has been sitting for 30 days.'));
+    d.someday.forEach(function(k){b.appendChild(rItem(k,'',[rBtn('Let go','Let go of '+k.title+': archive it',function(){rLetGo(k)})]))});
+    if(d.someday.length>1){var ra=el('div','row');ra.appendChild(rBtn('Let go of all '+d.someday.length,'Let go of all '+d.someday.length+' cards: archive them',rLetGoAll));b.appendChild(ra)}
+    b.appendChild(el('h4',null,'Review day'));
+    var cur=A.reviewDay?A.reviewDay():0,g=el('div','row choices');g.setAttribute('role','group');g.setAttribute('aria-label','Review day');
+    DAYS.concat(['Off']).forEach(function(nm,i){
+      var v=i<7?i:-1,x=el('button','sb'+(v===cur?' sel':''),i<7?nm.slice(0,3):'Off');x.type='button';
+      x.setAttribute('aria-label',i<7?nm:'No review day: the quiet line stays off');x.setAttribute('aria-pressed',v===cur?'true':'false');
+      x.onclick=function(){if(A.setReviewDay&&A.setReviewDay(v)){rPaint(-2);say(i<7?'Review day: '+nm:'Weekly review reminder is off')}};
+      g.appendChild(x);
+    });
+    b.appendChild(g);
+    var fr=el('div','row');fr.style.marginTop='16px';
+    var fb=el('button','sb big primary','Finish review');fb.type='button';fb.setAttribute('aria-label','Finish the review');
+    fb.onclick=function(){if(A.reviewDone)A.reviewDone();closeReview();note('Review done');say('Review done')};
+    fr.appendChild(fb);b.appendChild(fr);
+  }
+  if(foc!=null)rFocus(foc<0?-1:foc);
+}
+function rPickState(boxes){
+  var full=R.picks.length>=3;
+  boxes.forEach(function(x){var on=R.picks.indexOf(x[0].id)>=0;x[1].disabled=full&&!on;x[2].classList.toggle('dis',full&&!on)});
+  var c=$('rPickN');if(c)c.textContent=R.picks.length+' of 3 picked'+(full?'. That is the most.':'');
+}
 // ---- sheets and questions: focus goes into one when it opens, stays inside it (Tab wraps, the page behind is inert) and returns to what opened it ----
-var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','stsheet','xsheet','dlg'];
-var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',stsheet:'stClose',xsheet:'xClose'};
+var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','rsheet','stsheet','xsheet','dlg'];
+var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',rsheet:'rClose',stsheet:'stClose',xsheet:'xClose'};
 var openers=[]; // one entry per open sheet, the last is the one on top: {id, el, key}
 function opKey(e){
   if(!e||e===document.body)return null;
@@ -1310,5 +1594,7 @@ document.addEventListener('keydown',function(e){
 });
 render();
 tick();
+paintCal();
+addFromNative();
 </script>
 </body></html>

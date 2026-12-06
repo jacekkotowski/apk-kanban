@@ -182,3 +182,186 @@ Orchestrator: the main session (Opus 5.5) — design, review of each diff and CI
 **Known limits.** Undo is one level and lives in memory (lost if Android kills the app within 4 s; adding a card or splitting clears it). A column counts as Doing, Waiting or Finished by its role now (earlier roles are not stored). Changing a role does not backfill cards. The Doing limit is advice only. Column edits write no `card_events`. The card list of a family and the density rules apply to the board; the Doing screen does not change with density. A board card carries its family badge button inside a button-role card (nested; a screen reader reaches the family list from the Doing screen and the card sheet is the main path). Only the first board and only English exist. The swipe, drag and hold thresholds (30 %, 56 px, 400 ms, 10 px slop, 1.5 ratio) are guesses. The font-size multiplication is capped at 250 %; at a very large font the header (52 px high) and the three-button rows may be tight.
 
 **Never verified on a real phone.** The Android file dialogs and restoring into the real database; the alarm and the notification with the screen off, in Doze or after a reboot; the Android 13 notification permission dialog; swipe and drag against column scrolling; text selection on long-press; two-finger pinch (the emulator cannot pinch: the density rules are tested as pure functions and in a browser with a stub, the pinch handler itself is not run); TalkBack (the focus and live-region code was run in a desktop browser only, never with a screen reader); the real font scale and dark theme on a physical screen (checked with the emulator's font scale 1.5 and night mode); a large board; battery and speed over days.
+
+## 10. v0.3 plan: friendlier swipe, faster capture, calendar, weekly review (Opus, 2026-12-06)
+
+Brief: Jacek tried 0.2.0-beta1 on his phone: "swiping works but is a bit unfriendly". He asked for three things: (1) better swipe, (2) quick capture, a distraction note and "Plan it" in the calendar, (3) a weekly review and free time from the calendar. Plan only; Sonnet builds, Opus designs and reviews. Answers from the Q&A of 2026-12-06 are marked **(Jacek)**.
+
+**Status of phase A (alpha1, 0.3.0-alpha1):** built. `gesture.js` has `CFG` ratio 1.2, `long` 0.6, `fling` 0.6 px/ms over `flingWin` 80 ms with `flingMin` 40 px, `Gesture.DOING` (hold Infinity, grip 0), `Gesture.swipeTarget(role, dir, long, columns, idx)` and the state fields `ok`, `armed`, `long`, `dir`; the page asks for destinations through `info.offer`. 109 node checks (was 57). `index.html`: the same handlers serve the board and the Doing screen (`bindSwipe`), the label sits in the gap behind the card, `A.haptic()` ticks once per upward crossing, fly-out 120 ms (none under reduced motion), the move goes through `guardMove` and `mv` like the buttons. `tests/swipe_feel.js` passes 29 of 29 cases on the new page (21 of 29 failed on 0.2, table in 10.4); it skips itself when Playwright is missing, so `tests/run.sh` still runs in CI. Choices where this section was open: `swipeTarget` gives a long swipe only to a Doing card (for every other role long = short; with no Waiting column a long swipe on a Doing card still goes to Later); a custom column needs the card's own column index (`idx`) to find its neighbour; the swipe and the Finish button differ in one place: the card sheet's Finish button is not disabled for a parent with open steps in the 0.2 code (only Start is hidden), but the swipe offers no Finish there, as 10.2 and case (h) say. Headless Chromium sends a touch event only about every 30 ms when each one is awaited, so the harness sends moves without waiting; the 80 ms flick (a) is close to the fling limit and may rarely fail on a loaded machine. Not tested on a phone: the feel of every threshold, the haptic tick, a real thumb against column scroll.
+
+**Status of phase B (alpha2, 0.3.0-alpha2):** built. New core classes `Capture.java` (title and note from a shared subject and text; a title cut at 200 characters keeps the cut part in the note; a text equal to the title is not repeated) and `Free.java` (`merge`, `state`, `suggestMinutes`, `suggestStart`), 50 new core checks in `tests/T6.java` (444 in all). `ShareActivity` (exported, translucent, `ACTION_SEND` text/plain) adds the card through `Db.addToLater` (new; one transaction through the existing `addCard`, now with a note argument; a `card_events` create row as always). The shortcut `res/xml/shortcuts.xml` (labels in `res/values/strings.xml`, which `aapt2 compile --dir app/res` picks up) sends `pl.littlekanban.ADD` to `MainActivity`; it is read in `onCreate` and `onNewIntent` and the page picks it up with `takeAdd()`. The one-field sheets (Add to Later, Note a thought) use the existing `dlg` sheet, so focus, trap, inert, give-back and Close are the same as everywhere. The Doing screen redraws when the app comes forward (`refreshNow`), so a shared card is there at once. Calendar: `READ_CALENDAR`, asked when the menu switch is turned on (refused: back to off, the page hears `calendarChanged`); the reader queries `CalendarContract.Instances` with begin, end, all-day, availability and own attendee status only (no title column), drops all-day, free and declined, and a `SecurityException` gives "nothing"; the answer is cached 60 s. Differences from the text above: `suggestStart` takes the end of the day as well as tomorrow 09:00, because only the caller knows where the day ends; and `planIt(title, description)` takes the text from the page, which already knows the open step, so the bridge needs no extra database query. Not tested on a phone: the permission dialog, a real calendar (declined, all-day, free, overlapping), a real calendar app opening, the shortcut and the keyboard from it, sharing from real apps.
+
+**Status of phase C (alpha3, 0.3.0-alpha3):** built. New core class `Review.java` (no Android imports, in `tests/core.txt`, checks in `tests/T7.java`, 497 core checks in all): `due(now, tz, reviewDay, last, notNowDay)` (the review day and the day after, only when the last review is more than 5 days old or never, not after "Not now" today, never when off; day boundaries by `Calm.dayStart`, the weekday read in the phone's zone, so a 23 hour day at a clock change is no special case: tested in New York and Tokyo), `week(input)` (finished leaves since Monday, latest first, and the week's focus seconds; it uses `Stats.bounds`, `Stats.replay`, `Stats.compute` and a new one-line accessor `Stats.finishedIn`, which `compute` now uses too, so the list and the number cannot differ) and `data(input)` (Waiting with reason and days, Doing, Later with Someday last, Someday by `Calm.someday`). The settings are keys of the `prefs` table (so they are in the backup): `review_day` ("0" to "6", "off"; default 0 = Sunday), `review_last` (wall ms), `review_notnow` (the local midnight of the day "Not now" was pressed, which is the "local date" of the plan). Bridge: `reviewDue`, `reviewData`, `reviewNotNow`, `reviewDone`, `reviewDay`, `setReviewDay`. Page: the quiet line sits at the foot of the Doing screen, above the Later / Waiting links (it should not push the cards down); menu entry "Weekly review"; one sheet `#rsheet` with the count "2 of 4", Back, Next and Close at the top (so the Undo bar at the bottom never hides them), the page heading takes focus on each page, a row that is acted on hands focus to the next row. Choices where the text was open: "Keep" and "Keep waiting" only mark the row "Staying in ..." for this review (nothing is written); picked cards are moved when the user leaves page 3 (Next, Back, Close or Finish), last picked first, each with `moveCard(..., 0)`, and the bar says "N cards at the top of Later" without Undo because only the last move could be undone; "Let go of all N" archives each card without its steps (`withSteps` false, so steps that are not Someday stay), also without Undo; a card with steps asks the same question as the Archive button; "Back to Doing" and "Later" put the card at the top of the column and show the normal bar with Undo, after which the page refreshes. Also fixed from the phase B review: the calendar query only reads calendars that are switched on (`Instances.VISIBLE = 1`). `Db.VERSION` stays 3. Not tested on a phone: how the quiet line and the pages look and feel under a thumb, TalkBack, whether the review day logic is right across a real weekend.
+
+### v0.3.0 status (after beta1)
+
+**What works** (rules tested on a PC, the screens in an Android emulator in CI, the page in a desktop browser at 390 px wide in light and dark): swipe by meaning with flick, long swipe to Waiting, label and tick, and the same swipe on the Doing screen; share to Later, the Add to Later shortcut, Note a thought during a focus; Plan in calendar; optional free time from the calendar (event times only, off by default); the weekly review with its four pages, the quiet line and the review day. Tests: 497 core checks, 109 gesture checks, 29 swipe feel cases (`tests/swipe_feel.js`, cloud session only). The upgrade test installs v0.2.0-beta1 and updates it to this build.
+
+**Finishing pass (phase D).** A browser check of every new screen found no console errors, no unnamed controls and no touch target under 48 px. It did find a few text colours just under 4.5:1 contrast (muted text in both themes, the blue Finish label and the red Archive in dark); the three colours were adjusted. The review's Back / Next row now wraps instead of pushing Next off screen at very large text.
+
+**Known limits.** The Finish button in the card panel of a parent with open steps is still enabled, while the swipe gives no Finish there (a parent is finished through its steps). Left as it is: disabling it would remove the only way to finish a parent whose steps are abandoned. Undo is still one level and in memory. The calendar read needs the user's permission and works only with calendars synced to the phone's calendar provider. The Wait label uses a pause symbol that depends on the phone's fonts.
+
+**Never verified on a real phone.** The swipe feel under a real thumb (thresholds, fling speed, the haptic tick), sharing from real apps (browser, Gmail), the shortcut and the keyboard coming up from it, the calendar permission dialog and reading a real calendar (declined, all-day, overlapping events), Plan in calendar with a real calendar app, the weekly review under a thumb, TalkBack, and everything listed under 0.2.0 that was not verified either.
+
+### 10.1 Why the swipe feels unfriendly (read from the 0.2 code)
+
+1. **Wrong destination.** A swipe moves one column (`gesture.js` `target()`). The columns are Later · Doing · Waiting · Finished, so a swipe right on a Doing card sends it to **Waiting**, not Finished. Finishing is the most common action.
+2. **A quick flick does nothing.** A swipe counts only by distance: 30 % of the card's width (`CFG.commit`), about 90 px. Speed is ignored, so a short, fast thumb flick springs back.
+3. **Thumb arcs turn into scrolling.** The direction is decided after 10 px and needs |dx| > 1.5·|dy|. A thumb moves in an arc, so a sideways swipe that starts slightly upwards becomes a scroll.
+4. **No preview.** Before you let go you only see a red or blue tint. It doesn't say where the card will go, and red means "wrong" (the calm design avoids red).
+5. **The card disappears.** After a move the board redraws at once; nothing shows where the card went.
+6. **The home screen has no swipe.** Doing is where you spend most of your time; it only has buttons.
+
+### 10.2 Decisions
+
+**Swipe by meaning, plus one long swipe (Jacek).** The destination depends on the role of the card's column, never its name or position. "Column for role R" = the first column with role R in board order. If there is no such column, that direction does nothing (the card springs back and the label shows nothing).
+
+| card is in (role) | swipe right | swipe left | long swipe left (≥ 60 % of width) |
+|---|---|---|---|
+| backlog (Later) | active (Doing) | nothing | nothing |
+| active (Doing) | done (Finish) | backlog (Later) | blocked (Wait) |
+| blocked (Waiting) | active (Doing) | backlog (Later) | nothing |
+| done (Finished) | nothing | active (reopen in Doing) | nothing |
+| custom | next column in order (0.2 behaviour) | previous column | nothing |
+
+- A swipe does exactly what the matching card-panel button does, through the same function: `sFinish` for done, the More… Later and Wait actions, `mv` for the others. This keeps all side effects identical: `guardMove` ("Stop and log 12 min?"), the Waiting note after entering a blocked column, the "all steps finished, finish the parent?" prompt, and Undo. Rule: **a swipe is only offered where the button is offered.** For example, a parent with open steps has no Finish button, so swiping right on it does nothing.
+- There is one long swipe only (left from Doing = Wait). No other long swipes and no settings for swipe actions.
+
+**Feel (numbers are starting points; all in `Gesture.CFG`, tuned on the phone):**
+- Direction: `slop` 10 px stays; `ratio` goes from 1.5 to **1.2**. Once the gesture is `swipe-h`, vertical movement is ignored until the finger lifts.
+- Commit: |dx| ≥ 30 % of the width, **or a fling**: speed ≥ 0.6 px/ms over the samples of the last 80 ms, |dx| ≥ 40 px, and the speed in the same direction as dx. A fling never triggers the long swipe; long needs real distance (≥ `long` = 0.6 of the width).
+- Moving back below a threshold disarms it (you can always change your mind before lifting).
+
+**Preview and feedback:**
+- A label sits behind the card on the side the card uncovers: "Finish ✓", "Later", "Wait ⏸", "Doing", "Reopen". It fades in with distance (opacity = |dx| / threshold) and turns bold when armed. At ≥ 60 % on a Doing card, the left label changes from "Later" to "Wait ⏸".
+- Colours: forward uses `--blue`; aside and wait use `--muted` on a neutral background. **No red** (remove `.sw-l` red).
+- **Haptic tick** once each time a threshold is crossed upwards (armed, and long armed). This goes through a new bridge method `haptic()` → `runOnUiThread(webView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK))`. No permission is needed, and it follows the phone's own vibration setting.
+- **Fly-out:** on commit the card slides off (translateX ±width, opacity 0, 120 ms), then the move runs and the page redraws. The bar says what happened and offers Undo ("Finished · Undo"). With `prefers-reduced-motion`, there is no slide and no fade.
+- No-target direction: the card follows the finger at 15 % (rubber band, as now) and shows no label.
+
+**Doing screen gets the same swipe (Jacek)** on its `.dcard` cards, with the same table. There is no rank grip and no long-press drag on Doing (`cfg.hold = Infinity`, `grip = 0`). A tap must still reach the buttons inside the card (Start, the card title): on Doing, the touch handler calls `preventDefault` only on `touchmove` once the state is `swipe-h`, never on a tap. The help text ("How it works") is updated for the new swipe meanings.
+
+**Quick capture.**
+- *Share to Little Kanban:* a new small `ShareActivity` (exported, translucent, no UI) handles `ACTION_SEND` with `text/plain`. Title = first non-empty line of EXTRA_SUBJECT, else of EXTRA_TEXT, cut to 200 characters. Note = the rest (links, extra lines). The card goes to the **top of Later** through the normal add path (one transaction, `card_events` create row). Then a Toast "Added to Later" and `finish()`, so the person stays in the app they shared from. The pure split goes in a new core class `Capture.java` (no Android imports, added to `tests/core.txt`). The `MainActivity` reloads in `onResume` as now.
+- *App icon shortcut:* a static shortcut "Add to Later" (`res/xml/shortcuts.xml`, `<meta-data android:name="android.app.shortcuts">`). It opens `MainActivity` with action `pl.littlekanban.ADD`, which opens a one-field sheet "Add to Later" with the keyboard up. Check that `aapt2 compile` picks up `res/xml` in `build.sh`.
+
+**Distraction note during a focus.** While a focus runs, the running Doing card shows a 48 px button "Note a thought". It opens one field; Enter or Save adds a card at the top of Later with the note "Noted during a focus on <card title>". The timer is untouched. The live region `#live` says "Saved to Later". Nothing is counted (no interruption score).
+
+**Plan it (calendar, no permission).** The card panel's More… gets "Plan in calendar". Bridge `planIt(cardId)` sends `Intent.ACTION_INSERT` on `CalendarContract.Events.CONTENT_URI`:
+- TITLE = card title (for a parent with an open step: "<step> (<parent>)");
+- DESCRIPTION = first step and note, plus "From Little Kanban";
+- begin = the time from `Free.suggestStart` (below), end = begin + 25 min.
+
+The person sets the real time in their calendar app and saves there. If there is no calendar app (`ActivityNotFoundException`), the bar says "No calendar app found". Nothing is stored in our database.
+
+**Free time from the calendar (Jacek: early, together with Plan it).**
+- An opt-in switch in the menu: "Show free time from my calendar". Turning it on asks for `READ_CALENDAR` (new `<uses-permission>`; still **no INTERNET permission**). If it's refused, the switch goes back to off.
+- `Db` is not involved. A small reader queries `CalendarContract.Instances` for [now, local midnight] and leaves out all-day events, events marked free (`AVAILABILITY_FREE`) and events the person declined (`SELF_ATTENDEE_STATUS = DECLINED`). It passes plain (begin, end) pairs to the new core class `Free.java`. Event titles are **not** read, shown, stored or exported: only times.
+- `Free.java` (pure, core tests):
+  - `state(intervals, now, dayEnd)` → busy now until T / free until T (minutes) / free for the rest of the day / nothing (no data).
+  - `suggestMinutes(freeMin)` → the largest of 50 / 25 / 10 that fits in freeMin − 5 min, else 10.
+  - `suggestStart(intervals, now)` → the next quarter hour, moved to the first gap of ≥ 25 min today, else tomorrow 09:00.
+  - Overlapping and nested events merge; an event that started earlier but is still running counts as busy.
+- The Doing screen shows one quiet line under the today line: "Free until 14:00 · 50 min", "In a calendar event until 14:30" or "Free for the rest of today". The Start choice highlights `suggestMinutes`; nothing is ever blocked. The calendar is read when Doing renders, cached for 60 s.
+
+**Weekly review (Jacek: menu entry plus a quiet line).**
+- Prefs: `review_day` (0 to 6, default 0 = Sunday; "off" possible; chosen in the review's last page and in the menu), `review_last` (wall ms), `review_notnow` (local date).
+- **Quiet line** on Doing: "Weekly review · 10 min" with "Not now". It shows on the review day and the day after, when `review_last` is more than 5 days old and "Not now" was not pressed today. Pure rule in `Review.due(now, zoneDayStart, day, last, notNow)`; core tests cover the day after, the 5-day rule, Not now, the day boundary and "off". No notification.
+- **Four pages** in one sheet (Back / Next, "2 of 4", Close at the top; focus rules as for every sheet):
+  1. *Finished this week* (Monday 00:00 to now, `Stats` week definitions): "You finished 6 things and focused 4 h 10 min", then the titles. No comparison with other weeks.
+  2. *Waiting*: each card in a blocked column with its reason and days waiting. Buttons: Back to Doing · Later · Keep waiting.
+  3. *Doing and next up*: each Doing card with Keep / Later; then "Pick up to 3 for next week" from Later (Someday cards last, as checkboxes). The picked cards move to the top of Later in the order picked, which is what the empty Doing screen offers first.
+  4. *Someday*: cards untouched for 30 days. "Let go" archives one card; "Let go of all N" archives all of them after a confirm. The screen says "Archived cards stay in backups and exports". Also on this page: the review day choice.
+- Every move or archive goes through the existing functions (one transaction, `card_events` rows). Undo covers only the last action, as everywhere; the screen doesn't promise more. "Finish review" sets `review_last` and shows "Review done" in the bar.
+
+**No schema change in v0.3** (`Db.VERSION` stays 3). The only new stored data are prefs keys. The upgrade test still runs, but from v0.2.0-beta1 (the workflow currently downloads v0.2.0-alpha6: update it).
+
+### 10.3 Decided against, for now (and why)
+
+- **Two-way Google Calendar sync (Google API):** needs the internet permission, a Google account and sign-in, all three against the app's rules. It also copies what the Calendar app already does.
+- **A calendar grid or month view inside the app:** heavy, and the calendar app does it better. "Plan it" plus "Free until" give the useful part.
+- **Writing focus sessions into the calendar:** a second permission (write) and calendar clutter. Statistics already show focus time.
+- **Due dates and "overdue":** dated things go into the calendar with "Plan it". "Overdue" and red clash with the calm design. Revisit only if Jacek misses dates after using Plan it.
+- **Recurring cards:** a scheduler and settings for little gain. A repeating calendar event, or a card kept in Later, does it.
+- **Tags, labels, filters, search:** families already group. More fields mean more upkeep, which is the trap the app avoids.
+- **Home-screen widget:** the largest effort (RemoteViews, update timing). Do it after v0.3 only if share plus the shortcut aren't fast enough.
+- **Quick Settings tile, voice capture:** the share target and shortcut cover capture; the keyboard's microphone already does voice.
+- **Customisable swipe actions, more long swipes:** hidden rules nobody remembers. One long swipe is the limit.
+- **Red swipe tint:** red means "wrong" or "delete".
+- **Interruption counts, scores, streaks, automatic next focus or break:** against the "no scores, never automatic" rules (sections 3 and 5b).
+- **A weekly review notification:** Jacek chose the quiet line instead.
+
+### 10.4 Testing ("I count on you to test")
+
+1. **Swipe measurement first (before any change):** a Playwright script in `tests/swipe_feel.js`. It runs in the cloud session, not CI (the runner has no Playwright, and the APK stays library-free). It loads `index.html` with a stub `Android` bridge (a fixed board: two Later, two Doing, one Waiting, one Finished) at 412×915 and sends real touch sequences through CDP `Input.dispatchTouchEvent` with timestamps. It prints a table of what happened for each case:
+   - (a) fast flick right of 60 px in 80 ms on a Doing card;
+   - (b) slow drag right of 60 px over 600 ms;
+   - (c) thumb arc: 140 px right while rising 70 px (about 27°);
+   - (d) vertical scroll of 200 px with 15 px sideways drift;
+   - (e) a long swipe left at 65 %, and the same released at 45 %;
+   - (f) a swipe left on a Later card (nothing);
+   - (g) a tap on the Doing card's Start button (choices open, no swipe);
+   - (h) a right swipe on a Doing parent with open steps (nothing).
+   The 0.2 baseline is recorded in this section; the new build must show: a, c, e moved as the table says; b, d, f, h unchanged; g opens Start. The harness also checks the label text at each threshold and that `haptic()` was called exactly once per arming.
+2. **Node, in CI (`tests/gesture.js`):** new sentence checks for the pure parts.
+   - `Gesture.swipeTarget(role, dir, long, columns)` for every row of the table, with a missing role and with custom columns.
+   - Fling: commits a short fast swipe; doesn't commit a short slow one; doesn't commit when the speed points against dx; never chooses long.
+   - Moving back below a threshold disarms it.
+   - The 1.2 ratio decides a 27° arc as swipe and a 15 px drift on a 200 px scroll as scroll.
+   - Doing config: no drag, no grip.
+3. **Java core (`tests/run.sh`):** `Capture`, `Free`, `Review` with sentence names (for example "a declined event does not make the person busy", "overlapping events merge into one busy stretch", "the review is due the day after the review day if not done").
+4. **Emulator smoke (CI):**
+   - `adb shell input swipe` with a 120 ms duration right on the Doing card → it appears under Finished; Undo brings it back.
+   - A share intent: `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "Buy stamps" -n pl.littlekanban/.ShareActivity` → "Buy stamps" is in Later.
+   - The review sheet's four pages open (screenshots).
+   - "Plan it" needs a calendar app; the emulator image may have none, so only check that the bar says something sensible.
+5. **Only on the phone (Jacek), written in the release notes:** does the swipe feel right (thresholds)? Is the haptic tick noticeable but not annoying? Does share work from the browser and from Gmail? Does "Plan it" open Google Calendar filled in? Is "Free until" correct with a real calendar (declined, all-day and overlapping events)?
+
+**0.2 baseline** (run on the 0.2.0-beta1 page, before any change in phase A; `ASSETS=<copy of app/assets> node tests/swipe_feel.js`; the "expected" column is the NEW behaviour, so the failures are the point):
+
+```
+case                                                                        expected                                what happened            result
+[board] (a) fast flick right 60 px in 80 ms, Doing card                     moves to Finished (21>4)                none                     FAIL
+[board] (b) slow drag right 60 px over 600 ms                               no move                                 none                     ok
+[board] (c) thumb arc 140 px right, rising 70 px                            moves to Finished (21>4)                none                     FAIL
+[board] (d) vertical scroll 200 px, 15 px drift                             no move                                 none                     ok
+[board] (e) long swipe left, released at 65 %                               moves to Waiting (21>3)                 21>1                     FAIL
+[board] (e) label at 45 % and at 65 %                                       "Later" op 1, then "Wait ⏸" bold        no label / no label      FAIL
+[board] (e) haptic ticks on the way to 65 %                                 2 (armed, then long)                    0                        FAIL
+[board] (e) same swipe left released at 45 %                                moves to Later (21>1), 1 tick           21>1, 0 tick(s)          FAIL
+[board] (k) label going right at 15 % and 40 %                              faint "Finish ✓", then bold "Finish ✓"  no label / no label      FAIL
+[board] (k) ticks: armed, back, armed again, back; then release at 10 %     2 ticks, no move                        0 tick(s), none          FAIL
+[board] (h) right swipe on a parent with open steps                         no move, no label                       22>3, no label           FAIL
+[doing] (a) fast flick right 60 px in 80 ms, Doing card                     moves to Finished (21>4)                none                     FAIL
+[doing] (b) slow drag right 60 px over 600 ms                               no move                                 none                     ok
+[doing] (c) thumb arc 140 px right, rising 70 px                            moves to Finished (21>4)                none                     FAIL
+[doing] (d) vertical scroll 200 px, 15 px drift                             no move                                 none                     ok
+[doing] (e) long swipe left, released at 65 %                               moves to Waiting (21>3)                 none                     FAIL
+[doing] (e) label at 45 % and at 65 %                                       "Later" op 1, then "Wait ⏸" bold        no label / no label      FAIL
+[doing] (e) haptic ticks on the way to 65 %                                 2 (armed, then long)                    0                        FAIL
+[doing] (e) same swipe left released at 45 %                                moves to Later (21>1), 1 tick           none, 0 tick(s)          FAIL
+[doing] (k) label going right at 15 % and 40 %                              faint "Finish ✓", then bold "Finish ✓"  no label / no label      FAIL
+[doing] (k) ticks: armed, back, armed again, back; then release at 10 %     2 ticks, no move                        0 tick(s), none          FAIL
+[doing] (h) right swipe on a parent with open steps                         no move, no label                       none, no label           ok
+[board] (f) swipe left on a Later card                                      no move, no label                       none, no label           ok
+[board] Later card swiped right 45 %                                        moves to Doing (11>2)                   11>2                     ok
+[board] Finished card swiped left 45 %                                      reopens in Doing (41>2)                 41>3                     FAIL
+[board] Waiting card swiped right 45 %                                      moves to Doing (31>2)                   31>4                     FAIL
+[doing] (g) tap on the Start button of a Doing card                         time choices open, no move              choices open, none       ok
+[doing] (i) reduced motion: move within 40 ms of the lift                   moved already (21>4)                    none                     FAIL
+[doing] (i2) normal motion: not moved at the lift, moved after the fly-out  none, then 21>4, bar "Finished"         none, then none, bar ""  FAIL
+29 cases, 21 not as expected
+```
+
+### 10.5 Phases and model routing
+
+Each phase ends as before: green CI for the exact commit and a GitHub pre-release. Sonnet sessions get this section as their brief. Opus reviews every diff.
+
+| phase | what | who | release |
+|---|---|---|---|
+| A | swipe: measure 0.2 (`swipe_feel.js` baseline), `swipeTarget` table, fling, ratio 1.2, long swipe, label, haptic bridge, fly-out, no red, Doing screen swipe, help text, node checks, smoke swipe | Sonnet builds; **Opus** reviews the gesture diff, reruns `swipe_feel.js` and tunes CFG if a case fails | 0.3.0-alpha1 |
+| B | `Capture` + `ShareActivity` + shortcut; distraction note; `Free` + calendar reader + opt-in switch + Doing line + Start highlight; Plan it | Sonnet builds; **Opus** reviews the permission flow, the calendar query (declined, free, all-day) and that no event title is stored | 0.3.0-alpha2 |
+| C | `Review.due`, quiet line, four review pages, review day choice | Sonnet | 0.3.0-alpha3 |
+| D | versions (versionCode 8+, `MainActivity.VERSION`), README (permissions now: notifications, optional calendar read), release notes with the phone checklist, upgrade test from v0.2.0-beta1, final smoke | Sonnet; **Opus** final review | 0.3.0-beta1 |
+
+Phase A is the most valuable and the most delicate: build it first and alone, and get Jacek's verdict on the feel before B.

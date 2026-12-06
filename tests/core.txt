@@ -8,3 +8,6 @@ Stats.java
 Adviser.java
 Backup.java
 Export.java
+Capture.java
+Free.java
+Review.java

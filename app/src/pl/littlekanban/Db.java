@@ -174,7 +174,19 @@ final class Db extends SQLiteOpenHelper {
     }
 
     /** A new card at the top of a column; returns its id, or 0 when the title is empty. */
-    synchronized long addCard(long columnId, String title) {
+    synchronized long addCard(long columnId, String title) { return addCard(columnId, title, ""); }
+
+    /** A new card at the top of the first column with the role backlog (Later); 0 when the title is empty or there is no such column. */
+    synchronized long addToLater(String title, String note) {
+        long col = 0;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id FROM columns WHERE role='backlog' AND archived=0 ORDER BY board_id, ord LIMIT 1", null)) {
+            if (c.moveToFirst()) col = c.getLong(0);
+        }
+        return col == 0 ? 0 : addCard(col, title, note);
+    }
+
+    /** Same, with a note. */
+    synchronized long addCard(long columnId, String title, String note) {
         title = title == null ? "" : title.trim();
         if (title.isEmpty()) return 0;
         SQLiteDatabase db = getWritableDatabase();
@@ -189,6 +201,7 @@ final class Db extends SQLiteOpenHelper {
             ContentValues v = new ContentValues();
             String role = role(db, columnId);
             v.put("board_id", board); v.put("column_id", columnId); v.put("rank", 0); v.put("title", title); v.put("created", now);
+            if (note != null && !note.trim().isEmpty()) v.put("note", note.trim());
             Long st = Flow.started(null, role, now), dn = Flow.done(null, null, role, now);
             if (st != null) v.put("started", st);
             if (dn != null) v.put("done", dn);
@@ -842,6 +855,32 @@ final class Db extends SQLiteOpenHelper {
             fams.put(new JSONObject().put("id", f.id).put("name", f.name).put("focusS", f.focusS).put("finished", f.finished).put("total", f.total)
                     .put("cycleN", f.cycleN).put("cycleMedian", f.cycleMedianMs).put("waitMs", f.waitMs));
         return o.put("fams", fams).toString();
+    }
+
+    /** A small stored setting (the prefs table is part of the backup). */
+    synchronized String pref(String k, String def) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT v FROM prefs WHERE k=?", new String[]{k})) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getString(0) : def;
+        }
+    }
+    synchronized void setPref(String k, String v) { getWritableDatabase().execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{k, v}); }
+
+    /** What the pages of the weekly review list (rules in Review): finished this week, Waiting, Doing, Later, Someday. */
+    synchronized String reviewJson() throws Exception {
+        Review.Data d = Review.data(input(getReadableDatabase()));
+        JSONArray fin = new JSONArray();
+        for (String t : d.week.titles) fin.put(t);
+        JSONObject o = new JSONObject().put("finished", fin).put("focusS", d.week.focusS);
+        JSONArray w = new JSONArray(), dg = new JSONArray(), l = new JSONArray(), sd = new JSONArray();
+        for (Review.Item i : d.waiting) {
+            JSONObject x = new JSONObject().put("id", i.id).put("title", i.title).put("days", i.days);
+            if (i.reason != null) x.put("reason", i.reason);
+            w.put(x);
+        }
+        for (Review.Item i : d.doing) dg.put(new JSONObject().put("id", i.id).put("title", i.title));
+        for (Review.Item i : d.later) l.put(new JSONObject().put("id", i.id).put("title", i.title).put("someday", i.someday));
+        for (Review.Item i : d.someday) sd.put(new JSONObject().put("id", i.id).put("title", i.title));
+        return o.put("waiting", w).put("doing", dg).put("later", l).put("someday", sd).toString();
     }
 
     private static final String ADV = "adv:";

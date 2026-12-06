@@ -5,8 +5,17 @@ import android.content.res.Configuration;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.content.ActivityNotFoundException;
+import android.content.ContentUris;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.CalendarContract;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TimeZone;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -17,19 +26,23 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-beta1";
+    static final String VERSION = "0.3.0-beta1";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
     private Db db;
     private android.content.SharedPreferences prefs;
-    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42;
+    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43;
+    static final String ACTION_ADD = "pl.littlekanban.ADD";  // the app icon shortcut "Add to Later"
+    private volatile boolean addPending;                    // the shortcut asked for the "Add to Later" sheet; the page picks it up with takeAdd()
+    private String calCache; private long calAt;           // the free-time answer, kept for 60 seconds
     private Backup.Snap pendingRestore; // a chosen backup file that was read and checked, waiting for the user's yes
     private String fileResult = "";     // what the page picks up (takeFileResult): the outcome of the last file dialog
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         db = Db.get(this);
+        addPending = ACTION_ADD.equals(getIntent().getAction());
         prefs = getSharedPreferences("kanban", MODE_PRIVATE);
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -62,6 +75,77 @@ public class MainActivity extends Activity {
         super.onResume();
         TimerAlarm.ensureChannel(this);
         TimerAlarm.handle(this);
+        if (web != null) web.evaluateJavascript("window.refreshNow&&refreshNow()", null); // a card may have been shared in while the app was away
+    }
+
+    /** The app icon shortcut while the app is already open (singleTask): the page opens its one-field sheet. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && ACTION_ADD.equals(i.getAction())) {
+            addPending = true;
+            web.evaluateJavascript("window.addFromNative&&addFromNative()", null);
+        }
+    }
+
+    // ---- calendar (opt-in): only the times of events are read, never a title ----
+    private boolean calPerm() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.READ_CALENDAR") == PackageManager.PERMISSION_GRANTED; }
+    private boolean calOn() { return prefs.getBoolean("calFree", false) && calPerm(); }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != REQ_CAL) return;
+        boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        prefs.edit().putBoolean("calFree", ok).apply(); // refused: the switch goes back to off
+        calCache = null;
+        web.evaluateJavascript("window.calendarChanged&&calendarChanged(" + ok + ")", null);
+    }
+
+    /**
+     * Busy stretches from now to `to` as (begin, end) pairs, or null when the switch is off, the permission is missing or the calendar cannot be read.
+     * Left out: all-day events, events marked free, events the person declined. The projection has no title column on purpose.
+     */
+    private List<long[]> calendarIntervals(long from, long to) {
+        if (!calOn()) return null;
+        Cursor c = null;
+        try {
+            Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
+            ContentUris.appendId(b, from); ContentUris.appendId(b, to);
+            c = getContentResolver().query(b.build(), new String[]{CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
+                    CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.SELF_ATTENDEE_STATUS}, CalendarContract.Instances.VISIBLE + " = 1", null, null); // only calendars the user has switched on
+            if (c == null) return null;
+            List<long[]> out = new ArrayList<>();
+            while (c.moveToNext()) {
+                if (c.getInt(2) == 1) continue;                                                       // all-day
+                if (c.getInt(3) == CalendarContract.Events.AVAILABILITY_FREE) continue;               // marked free
+                if (c.getInt(4) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue;     // declined
+                out.add(new long[]{c.getLong(0), c.getLong(1)});
+            }
+            return out;
+        } catch (SecurityException e) { return null; } catch (Exception e) { android.util.Log.e("kanban", "calendar read failed", e); return null; }
+        finally { if (c != null) c.close(); }
+    }
+
+    private static String hhmm(long t, TimeZone tz) {
+        java.util.Calendar c = java.util.Calendar.getInstance(tz); c.setTimeInMillis(t);
+        return String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
+    }
+
+    private synchronized String freeState() {
+        long now = System.currentTimeMillis();
+        if (calCache != null && now >= calAt && now - calAt < 60_000L) return calCache;
+        TimeZone tz = TimeZone.getDefault();
+        long end = Calm.dayEnd(now, tz);
+        Free.State st = Free.state(calendarIntervals(now, end), now, end);
+        int free = Free.FREE.equals(st.kind) ? st.minutes : Free.REST.equals(st.kind) ? (int) ((end - now) / Free.MIN) : 0;
+        String r;
+        try {
+            org.json.JSONObject j = new org.json.JSONObject().put("kind", st.kind).put("suggest", Free.suggestMinutes(free));
+            if (Free.FREE.equals(st.kind)) j.put("min", st.minutes);
+            if (Free.FREE.equals(st.kind) || Free.BUSY.equals(st.kind)) j.put("until", hhmm(st.until, tz));
+            r = j.toString();
+        } catch (Exception e) { r = "{\"kind\":\"none\"}"; }
+        calCache = r; calAt = now;
+        return r;
     }
 
     private ScaleGestureDetector pinch;
@@ -134,6 +218,8 @@ public class MainActivity extends Activity {
     /** What the page may ask of Java. Every call returns at once; writes happen in one transaction. */
     final class Bridge {
         @JavascriptInterface public String version() { return VERSION; }
+        // a short tick when a swipe becomes armed; it follows the phone's own vibration setting and needs no permission
+        @JavascriptInterface public void haptic() { runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)); }
         @JavascriptInterface public boolean dark() { return MainActivity.this.dark(); }
         @JavascriptInterface public String board() {
             try { return db.boardJson(); } catch (Exception e) { return "{}"; }
@@ -198,6 +284,76 @@ public class MainActivity extends Activity {
             try { return "" + db.addColumn(name); } catch (Exception e) { return "0"; }
         }
         @JavascriptInterface public int density() { return density; }
+
+        // ---- quick capture and calendar ----
+        /** True once after the "Add to Later" shortcut asked for its sheet. */
+        @JavascriptInterface public boolean takeAdd() {
+            boolean a = addPending; addPending = false;
+            if (a) runOnUiThread(() -> web.postDelayed(() -> { // the sheet's field has focus; the keyboard is asked for too
+                web.requestFocus();
+                android.view.inputmethod.InputMethodManager m = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (m != null) m.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            }, 500));
+            return a;
+        }
+        /** A card at the top of Later (the capture sheet); same path as sharing. Returns the id, "0" when nothing was added. */
+        @JavascriptInterface public String addToLater(String title, String note) {
+            try { return "" + db.addToLater(title, note); } catch (Exception e) { return "0"; }
+        }
+        @JavascriptInterface public boolean calendarOn() { return calOn(); }
+        /** "on", "off", or "asking" (the permission dialog is open; the page hears the answer in calendarChanged). */
+        @JavascriptInterface public String setCalendar(boolean on) {
+            calCache = null;
+            if (!on) { prefs.edit().putBoolean("calFree", false).apply(); return "off"; }
+            if (calPerm()) { prefs.edit().putBoolean("calFree", true).apply(); return "on"; }
+            runOnUiThread(() -> requestPermissions(new String[]{"android.permission.READ_CALENDAR"}, REQ_CAL));
+            return "asking";
+        }
+        /** {"kind":"busy"|"free"|"rest"|"none","until":"HH:MM","min":n,"suggest":10|25|50}; "none" when the switch is off or the calendar cannot be read. */
+        @JavascriptInterface public String freeState() { try { return MainActivity.this.freeState(); } catch (Exception e) { return "{\"kind\":\"none\"}"; } }
+        /** Opens the calendar app's own "new event" screen, filled in. Nothing is stored here. False when no calendar app exists. */
+        @JavascriptInterface public boolean planIt(String title, String description) {
+            try {
+                long now = System.currentTimeMillis(); TimeZone tz = TimeZone.getDefault();
+                long end = Calm.dayEnd(now, tz);
+                java.util.Calendar tom = java.util.Calendar.getInstance(tz); tom.setTimeInMillis(end); tom.set(java.util.Calendar.HOUR_OF_DAY, 9);
+                long begin = Free.suggestStart(calendarIntervals(now, end), now, end, tom.getTimeInMillis());
+                final Intent i = new Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+                        .putExtra(CalendarContract.Events.TITLE, title == null ? "" : title).putExtra(CalendarContract.Events.DESCRIPTION, description == null ? "" : description)
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + Free.SLOT);
+                final java.util.concurrent.FutureTask<Boolean> t = new java.util.concurrent.FutureTask<>(() -> {
+                    try { startActivity(i); return true; } catch (ActivityNotFoundException e) { return false; }
+                });
+                runOnUiThread(t);
+                return t.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception e) { android.util.Log.e("kanban", "planIt failed", e); return false; }
+        }
+
+        // ---- weekly review: the rules are in Review.java; the settings are in the prefs table (review_day, review_last, review_notnow) ----
+        /** The review day: 0 = Sunday to 6 = Saturday, -1 = off. */
+        @JavascriptInterface public int reviewDay() {
+            try { String v = db.pref("review_day", "0"); return "off".equals(v) ? Review.OFF : Math.max(0, Math.min(6, Integer.parseInt(v))); } catch (Exception e) { return 0; }
+        }
+        @JavascriptInterface public boolean setReviewDay(int v) {
+            try { db.setPref("review_day", v < 0 || v > 6 ? "off" : "" + v); return true; } catch (Exception e) { return false; }
+        }
+        /** True when the quiet line "Weekly review" should show on the Doing screen. */
+        @JavascriptInterface public boolean reviewDue() {
+            try {
+                return Review.due(System.currentTimeMillis(), TimeZone.getDefault(), reviewDay(), Long.parseLong(db.pref("review_last", "0")), Long.parseLong(db.pref("review_notnow", "0")));
+            } catch (Exception e) { return false; }
+        }
+        /** "Not now": the line stays away until tomorrow. */
+        @JavascriptInterface public boolean reviewNotNow() {
+            try { db.setPref("review_notnow", "" + Calm.dayStart(System.currentTimeMillis(), TimeZone.getDefault())); return true; } catch (Exception e) { return false; }
+        }
+        /** "Finish review": the time of this review is kept (wall clock). */
+        @JavascriptInterface public boolean reviewDone() {
+            try { db.setPref("review_last", "" + System.currentTimeMillis()); return true; } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public String reviewData() {
+            try { return db.reviewJson(); } catch (Exception e) { android.util.Log.e("kanban", "reviewData failed", e); return "{}"; }
+        }
 
         // ---- focus timer: the rules are in Timer.java, the storage in Db; session writes never touch the board's Undo ----
         /** The open session with its live seconds, the uncertain ones and the latest closed one. Also settles what must be settled. */

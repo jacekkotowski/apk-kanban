@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="add" android:enabled="true" android:icon="@drawable/ic" android:shortcutShortLabel="@string/sc_add_short" android:shortcutLongLabel="@string/sc_add_long">
+    <intent android:action="pl.littlekanban.ADD" android:targetPackage="pl.littlekanban" android:targetClass="pl.littlekanban.MainActivity"/>
+  </shortcut>
+</shortcuts>
