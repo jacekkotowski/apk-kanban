@@ -48,4 +48,4 @@ Report anything at **[Issues](https://github.com/jacekkotowski/apk-kanban/issues
 
 ## Build
 
-Needs the Android SDK (platform 36, build-tools 36.0.0) and a `signing.env` next to `build.sh` (`KS_FILE=…`, `KS_PASS=…`). Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`. GitHub Actions tests, builds, runs an emulator test with an upgrade from the previous release, and publishes a release for every `v*` tag. Plan, decisions and known limits: `PLAN.md`.
+Needs the Android SDK (platform 36, build-tools 36.0.0) and a `signing.env` next to `build.sh` (`KS_FILE=…`, `KS_PASS=…`). Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`. GitHub Actions tests, builds, runs an emulator test with an upgrade from the previous release, and publishes a release for every `v*` tag, or from a manual run on main with "release" ticked (it then tags the version in the manifest). Plan, decisions and known limits: `PLAN.md`.

@@ -189,6 +189,15 @@ eq('a swipe left of 47 percent is the normal left swipe', {type: 'move', dir: -1
 a = play({width: 300, offer: offer('backlog', 0)}, [[0, 280, 100], [200, 200, 100], [400, 150, 100], [600, 90, 100]]);
 eq('a Later card swiped left springs back', 'spring', a.r.decision.type);
 eq('a swipe with no destination is no mutation', 0, a.g.mutations);
+var NOLATER = [{id: 2, role: 'active'}, {id: 3, role: 'blocked'}, {id: 4, role: 'done'}];
+function offerIn(cols, role, idx) { return function (d, l) { return G.swipeTarget(role, d, l, cols, idx); }; }
+eq('with no Later column a Doing card long left still goes to Waiting', 'blocked', (G.swipeTarget('active', -1, true, NOLATER, 0) || {}).role);
+a = play({width: 300, offer: offerIn(NOLATER, 'active', 0)}, [[0, 280, 100], [200, 200, 100], [400, 150, 100], [600, 90, 100]]);
+eq('with no Later column a long swipe left on a Doing card moves it as the long swipe', {type: 'move', dir: -1, long: true, fling: false}, a.r.decision);
+a = play({width: 300, offer: offerIn(NOLATER, 'active', 0)}, [[0, 280, 100], [200, 200, 100], [400, 150, 100], [600, 140, 100]]);
+eq('with no Later column a short swipe left on a Doing card springs back', 'spring', a.r.decision.type);
+a = play({width: 300, offer: offerIn(NOLATER, 'active', 0)}, [[0, 250, 100], [10, 235, 100], [20, 220, 100], [30, 205, 100], [40, 190, 100], [50, 175, 100]]);
+eq('with no Later column a short fling left on a Doing card springs back', 'spring', a.r.decision.type);
 
 function feed(info, pts) { var g = G.create(info), r = g.down(pts[0][0], pts[0][1], pts[0][2]); for (var i = 1; i < pts.length; i++) r = g.move(pts[i][0], pts[i][1], pts[i][2]); return r; }
 var r1 = feed(DO, [[0, 100, 100], [50, 125, 100], [100, 170, 100]]);
