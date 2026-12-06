@@ -100,6 +100,9 @@ adb exec-out screencap -p > smoke_undone.png
 # A move into Waiting asks "What is it waiting on?" and offers Split into steps (this card has no steps yet). One dump holds the note and the Undo bar; Undo brings the card back to Doing.
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
 adb shell input tap $C; sleep 2
+MO=$(find_text 'More actions'); [ -n "$MO" ] || MO="$((W * 81 / 100)) $((H * 83 / 100))"
+adb shell input tap $MO; sleep 2
+adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # the buttons of More are below the fold
 WT=$(find_text 'Move to Waiting'); [ -n "$WT" ] || WT="$((W * 75 / 100)) $((H * 66 / 100))"
 adb shell input tap $WT; sleep 1
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
