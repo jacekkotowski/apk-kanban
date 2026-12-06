@@ -2,4 +2,8 @@
 <resources>
   <string name="sc_add_short">Add to Later</string>
   <string name="sc_add_long">Add a card to Later</string>
+  <string name="widget_description">Your next thing and its Start</string>
+  <string name="widget_preview_title">#1 · Write the report</string>
+  <string name="widget_preview_sub">Next: outline the intro</string>
+  <string name="widget_preview_button">Start 20 min</string>
 </resources>

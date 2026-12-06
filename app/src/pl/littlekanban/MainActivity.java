@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.3.0";
+    static final String VERSION = "0.4.0-beta1";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -88,8 +88,8 @@ public class MainActivity extends Activity {
     }
 
     // ---- calendar (opt-in): only the times of events are read, never a title ----
-    private boolean calPerm() { return Build.VERSION.SDK_INT < 23 || checkSelfPermission("android.permission.READ_CALENDAR") == PackageManager.PERMISSION_GRANTED; }
-    private boolean calOn() { return prefs.getBoolean("calFree", false) && calPerm(); }
+    private boolean calPerm() { return Focus.calPerm(this); }
+    private boolean calOn() { return Focus.calOn(this); }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
@@ -100,30 +100,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.calendarChanged&&calendarChanged(" + ok + ")", null);
     }
 
-    /**
-     * Busy stretches from now to `to` as (begin, end) pairs, or null when the switch is off, the permission is missing or the calendar cannot be read.
-     * Left out: all-day events, events marked free, events the person declined. The projection has no title column on purpose.
-     */
-    private List<long[]> calendarIntervals(long from, long to) {
-        if (!calOn()) return null;
-        Cursor c = null;
-        try {
-            Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
-            ContentUris.appendId(b, from); ContentUris.appendId(b, to);
-            c = getContentResolver().query(b.build(), new String[]{CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
-                    CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.SELF_ATTENDEE_STATUS}, CalendarContract.Instances.VISIBLE + " = 1", null, null); // only calendars the user has switched on
-            if (c == null) return null;
-            List<long[]> out = new ArrayList<>();
-            while (c.moveToNext()) {
-                if (c.getInt(2) == 1) continue;                                                       // all-day
-                if (c.getInt(3) == CalendarContract.Events.AVAILABILITY_FREE) continue;               // marked free
-                if (c.getInt(4) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue;     // declined
-                out.add(new long[]{c.getLong(0), c.getLong(1)});
-            }
-            return out;
-        } catch (SecurityException e) { return null; } catch (Exception e) { android.util.Log.e("kanban", "calendar read failed", e); return null; }
-        finally { if (c != null) c.close(); }
-    }
+    private List<long[]> calendarIntervals(long from, long to) { return Focus.calendarIntervals(this, from, to); } // only times, never titles
 
     private static String hhmm(long t, TimeZone tz) {
         java.util.Calendar c = java.util.Calendar.getInstance(tz); c.setTimeInMillis(t);
@@ -136,7 +113,7 @@ public class MainActivity extends Activity {
         TimeZone tz = TimeZone.getDefault();
         long end = Calm.dayEnd(now, tz);
         Free.State st = Free.state(calendarIntervals(now, end), now, end);
-        int free = Free.FREE.equals(st.kind) ? st.minutes : Free.REST.equals(st.kind) ? (int) ((end - now) / Free.MIN) : 0;
+        int free = Focus.freeMinutes(st, now, end);
         String r;
         try {
             org.json.JSONObject j = new org.json.JSONObject().put("kind", st.kind).put("suggest", Free.suggestMinutes(free));
@@ -362,15 +339,14 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String startTimer(String cardId, String mode, int minutes) {
             try {
-                TimerAlarm.handle(MainActivity.this); // a countdown that ended while the app was away is settled first
-                long id = db.startSession(Long.parseLong(cardId), mode, minutes * 60L);
-                if (id > 0) { TimerAlarm.sync(MainActivity.this, db); askNotificationPermissionOnce(); }
+                long id = Focus.start(MainActivity.this, db, Long.parseLong(cardId), mode, minutes); // the widget's Start goes the same way
+                if (id > 0) askNotificationPermissionOnce();
                 return "" + id;
             } catch (Exception e) { android.util.Log.e("kanban", "startTimer failed", e); return "0"; }
         }
-        @JavascriptInterface public boolean pauseTimer() { boolean ok = db.pauseSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
-        @JavascriptInterface public boolean resumeTimer() { boolean ok = db.resumeSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
-        @JavascriptInterface public boolean stopTimer() { boolean ok = db.stopSession(); TimerAlarm.sync(MainActivity.this, db); return ok; }
+        @JavascriptInterface public boolean pauseTimer() { return Focus.pause(MainActivity.this, db); }
+        @JavascriptInterface public boolean resumeTimer() { return Focus.resume(MainActivity.this, db); }
+        @JavascriptInterface public boolean stopTimer() { return Focus.stop(MainActivity.this, db); }
         @JavascriptInterface public String cardSessions(String cardId) {
             try { return db.sessionsJson(Long.parseLong(cardId)); } catch (Exception e) { return "[]"; }
         }

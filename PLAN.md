@@ -537,3 +537,12 @@ Brief: Jacek, after 0.3.0: "Do the widget now". The last big friction-cutter: se
 | phase | what | who | release |
 |---|---|---|---|
 | G | `WidgetModel` + tests, `NextWidget`, `WidgetAction`, layout and info XML, refresh calls, smoke step, version 0.4.0-beta1, release notes, README, help text | Sonnet builds; **Opus** reviews the exported/non-exported split, the `PendingIntent` flags, the re-check before any write, and that widget writes use the same `Db` paths as the bridge | 0.4.0-beta1 (pre-release) via the manual release run |
+
+### 12.5 Status of phase G (Sonnet, 2026-12-06)
+
+Built, awaiting Opus review and a phone: `WidgetModel` (core, `tests/T9.java`, every row of the table plus the 12.3 item 1 cases), `NextWidget`, `WidgetAction` (not exported, re-checks the database before any write), `Focus` (the one place that starts, pauses, resumes and stops a focus and arms the alarm; the bridge and the widget both call it), layout, info XML, light and night colours, smoke step (update broadcast, provider listed), upgrade test now from v0.3.0, version 0.4.0-beta1.
+- Redraws: one place, `Db.changed()`, after board writes, undo, restore, session start, pause, resume and stop, and a change of `focus_last`; plus `TimerAlarm.handle` and `tick` (recovery, `onResume`).
+- The length rule exists twice, as before: in the page (`startSpec`) and now in `WidgetModel.minutes` for the widget's Start. They must stay equal.
+- Resources are read with `getIdentifier` because `build.sh` does not generate an `R` class.
+- Not checked: the Java for the widget was not compiled locally (no Android SDK on the build machine); only CI compiles it. The button's label can be a little out of date when the calendar's free time changes, since the widget is not redrawn on a timer; the start itself uses the length of that moment.
+- Placing the widget and tapping it was not tested on a phone.

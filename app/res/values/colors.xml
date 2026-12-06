@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- the app's day palette (the CSS variables of index.html) -->
+  <color name="w_bg">#F6F4EF</color>
+  <color name="w_fg">#1B2A41</color>
+  <color name="w_muted">#566478</color>
+  <color name="w_line">#DCD8CF</color>
+  <color name="w_accent">#2F6FB3</color>
+  <color name="w_btn_text">#FFFFFF</color>
+</resources>

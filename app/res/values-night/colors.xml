@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- the app's night palette -->
+  <color name="w_bg">#1B2A41</color>
+  <color name="w_fg">#E8EDF3</color>
+  <color name="w_muted">#AEBDD0</color>
+  <color name="w_line">#34496A</color>
+  <color name="w_accent">#7FB0E8</color>
+  <color name="w_btn_text">#1B2A41</color>
+</resources>
