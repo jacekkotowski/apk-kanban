@@ -370,6 +370,14 @@ Phase A is the most valuable and the most delicate: build it first and alone, an
 
 Brief: Jacek's phone test of 0.3.0-beta1. (1) Starting a focus is too much work: Start should just start; write the note by itself; show the number of sessions. (2) He liked the split suggestion and wants it offered when a card goes to Waiting. (3) Moving a card a little to the left or right pans the board too fast to control; make it two-stage: a small move pans slowly, a bigger one faster. Answers from the Q&A of 2026-12-06 are marked **(Jacek)**.
 
+### Status of phase E (Sonnet, 2026-12-06; not a release, versions are raised in phase F)
+
+Built: one-tap Start with `focus_last` and Other length (Doing card, card panel, parent's next step; the first-step question is gone from Start, the field stays in the panel); presets 10 / 20 / 50 / stopwatch, `Free.suggestMinutes` 50 / 20 / 10; schema v4 with `work_sessions.memo` (one `onUpgrade` block), `Db.setMemo` (one transaction with a `memo` card_events row), bridge `setMemo`, `focusLast`, `setFocusLast`, `memoAsked`, `setMemoAsked`; core class `SessionLog`; the Log list in the card panel (memo and time edited separately); the quiet after-focus note with Save, Break 5 min (countdown reached its target only) and Skip; session counts (`Calm.counts`, `Calm.sessionSums`; `sessN` and `sessS` per card, `sessions` today) on the Doing card, the board card, while running and in the today line; CSV `memo` column, Markdown log lines; tests `T8`, `tests/start_feel.js`, `tests/smoke.sh`, and `tests/upgrade.sh` now upgrading from 0.3.0-beta1 with a session.
+
+Decisions made while building: (1) the time on a card count is the sum of the sessions' stored active seconds (so a correction shows), not of the intervals; (2) a running or paused session counts but adds no time yet; (3) the after-focus note is asked for every ended session, also one under a minute (it then says only "What did you do?"), and for a session that ended in the last 12 hours while the app was closed; (4) the note stays while the field has focus or text; (5) the panel's old Break button is gone, its place is the note; the break clock still shows in the panel; (6) `Free.SLOT` (25 minutes, the gap "Plan in calendar" looks for) is not a focus preset and is unchanged.
+
+Not tested on a phone: the note over the soft keyboard, one-tap Start with notification permission on Android 13+, the app-closed path (it is covered only by the emulator upgrade test, which leaves a stopped session for the new build to ask about), and the look of the Log at large text. Nothing of phase F (Waiting split, drag pan) is built.
+
 ### 11.1 What is wrong now (from the code)
 
 - **Start takes 3 to 4 steps:** Start → "What is the first 10-minute step?" (first time per card) → a choice of 10 / 25 / 50 / stopwatch → the timer. This is the moment a hesitant person most needs to be easy; every question is a reason to put it off.

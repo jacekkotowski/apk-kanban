@@ -14,7 +14,7 @@ import java.util.Set;
  * Writing, reading and checking a backup are pure functions of plain values (no Android imports, no org.json), so tests/run.sh proves
  * that what is written is read back identical, and that a damaged or newer file is refused before anything is replaced.
  *
- * Shape: {"format":"little-kanban-backup","schema":3,"app":"...","exported":"ISO time","exported_ms":N,
+ * Shape: {"format":"little-kanban-backup","schema":4,"app":"...","exported":"ISO time","exported_ms":N,
  *         "tables":{"cards":{"columns":["id",...],"rows":[[1,...],...]}, ...}}
  * A value is null, a whole number, a decimal number or text (the database holds nothing else).
  */
@@ -32,7 +32,7 @@ final class Backup {
         KNOWN.put("columns", Arrays.asList("id", "board_id", "name", "role", "ord", "wip_limit", "archived"));
         KNOWN.put("cards", Arrays.asList("id", "board_id", "column_id", "rank", "parent_id", "family_id", "title", "note", "created", "started", "done", "archived", "next_step"));
         KNOWN.put("card_events", Arrays.asList("id", "card_id", "at", "type", "from_col", "to_col", "from_rank", "to_rank", "info"));
-        KNOWN.put("work_sessions", Arrays.asList("id", "card_id", "mode", "planned_s", "started_wall", "run_since_wall", "active_s", "ended_wall", "status", "note", "run_wall", "run_elapsed", "boot_count", "last_seen_wall"));
+        KNOWN.put("work_sessions", Arrays.asList("id", "card_id", "mode", "planned_s", "started_wall", "run_since_wall", "active_s", "ended_wall", "status", "note", "run_wall", "run_elapsed", "boot_count", "last_seen_wall", "memo"));
         KNOWN.put("work_intervals", Arrays.asList("id", "session_id", "start_wall", "end_wall", "secs"));
         KNOWN.put("session_corrections", Arrays.asList("id", "session_id", "at", "old_active_s", "new_active_s", "reason"));
         KNOWN.put("prefs", Arrays.asList("k", "v"));

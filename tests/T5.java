@@ -477,7 +477,7 @@ final class T5 {
         s.tables.put(name, t);
     }
 
-    static String bad(Backup.Snap s) { return Backup.check(s, 3); }
+    static String bad(Backup.Snap s) { return Backup.check(s, 4); }
 
     static void backup() {
         Backup.Snap s = sample();
@@ -509,7 +509,7 @@ final class T5 {
         eq("a table that is not a table is refused", true, refused("{\"format\":\"little-kanban-backup\",\"schema\":3,\"tables\":{\"cards\":5}}"));
         eq("a file of another program is refused", true, refused("{\"format\":\"other\",\"schema\":3,\"tables\":{}}"));
 
-        Backup.Snap newer = sample(); newer.schema = 4;
+        Backup.Snap newer = sample(); newer.schema = 5;
         eq("a backup of a newer schema is refused", true, bad(newer) != null && bad(newer).contains("newer"));
         Backup.Snap older = sample(); older.schema = 1;
         eq("a backup of an older schema is accepted", null, bad(older));
@@ -582,9 +582,9 @@ final class T5 {
         String sc = Export.sessionsCsv(in);
         String[] lines = sc.split("\r\n");
         eq("the sessions file has a header and ten sessions", 11, lines.length);
-        eq("the sessions header", "session_id,card_id,card,mode,planned_s,started,ended,active_s,status,correction_s", lines[0]);
-        eq("a session line has the title, ISO times with an offset and the status", "2,4,Draft,countdown,1500,2026-11-10T14:00:00Z,2026-11-10T14:12:00Z,720,stopped,0", lines[2]);
-        eq("a stopwatch has no planned seconds", "3,5,Review,stopwatch,,2026-11-10T23:30:00Z,2026-11-11T00:30:00Z,3600,stopped,0", lines[3]);
+        eq("the sessions header", "session_id,card_id,card,mode,planned_s,started,ended,active_s,status,correction_s,memo", lines[0]);
+        eq("a session line has the title, ISO times with an offset and the status", "2,4,Draft,countdown,1500,2026-11-10T14:00:00Z,2026-11-10T14:12:00Z,720,stopped,0,", lines[2]);
+        eq("a stopwatch has no planned seconds", "3,5,Review,stopwatch,,2026-11-10T23:30:00Z,2026-11-11T00:30:00Z,3600,stopped,0,", lines[3]);
         String ic = Export.intervalsCsv(in);
         eq("the intervals file has a header and ten rows", 11, ic.split("\r\n").length);
         eq("an interval line has its length in seconds", "2,2,4,Draft,2026-11-10T14:00:00Z,2026-11-10T14:12:00Z,720", ic.split("\r\n")[2]);
@@ -594,7 +594,7 @@ final class T5 {
         eq("an event line names the column it entered", "1,1,Reopened,2026-11-03T09:00:00Z,create,,Later,,,", ec.split("\r\n")[1]);
         Stats.Input q = fx();
         q.corrections.add(new Stats.Corr(2, 720, 900));
-        eq("a correction shows in the sessions file as its difference", true, Export.sessionsCsv(q).contains("stopped,180\r\n"));
+        eq("a correction shows in the sessions file as its difference", true, Export.sessionsCsv(q).contains("stopped,180,\r\n"));
 
         eq("a title that starts with = gets a leading apostrophe", "'=1+1", Export.safe("=1+1"));
         eq("a title that starts with + gets a leading apostrophe", "'+49 123", Export.safe("+49 123"));
@@ -610,7 +610,7 @@ final class T5 {
         fz.corrections.add(new Stats.Corr(99, 300, 180));
         eq("a formula title is written with its apostrophe in the sessions file and the quotes are doubled", true, Export.sessionsCsv(fz).contains(",\"'=HYPERLINK(\"\"http://x\"\",\"\"click\"\")\",countdown,"));
         eq("a formula title is written with its apostrophe in the events file", true, Export.eventsCsv(fz).contains(",\"'=HYPERLINK("));
-        eq("a negative number is not a text cell and stays as it is", true, Export.sessionsCsv(fz).contains(",stopped,-120\r\n"));
+        eq("a negative number is not a text cell and stays as it is", true, Export.sessionsCsv(fz).contains(",stopped,-120,\r\n"));
 
         Stats.Result week = Stats.compute(in, Stats.WEEK);
         String md = Export.markdown(in, week, "My board", "0.2.0-alpha6");

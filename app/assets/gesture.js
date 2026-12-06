@@ -148,12 +148,13 @@
   }
 
   // Card density on the board (the pinch size in percent): 90 or less shows only the family stripe and the title, 130 or more also
-  // a second line: the first line of the note, or else the card's focus total. Pure, so it is tested here.
+  // a second line: the first line of the note, or else the card's newest log line, or else its focus total. Pure, so it is tested here.
   var Dens = {
     mode: function (pct) { return pct <= 90 ? 's' : (pct >= 130 ? 'l' : 'm'); },
-    sub: function (note, focusS) {
+    sub: function (note, focusS, logLine) {
       var lines = String(note || '').split(/\r?\n/);
       for (var i = 0; i < lines.length; i++) { var t = lines[i].trim(); if (t) return t; }
+      if (logLine && String(logLine).trim()) return String(logLine).trim();
       var m = Math.floor((focusS || 0) / 60);
       if (m < 1) return '';
       return (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min') + ' focused';

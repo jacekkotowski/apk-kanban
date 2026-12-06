@@ -21,7 +21,7 @@ Later versions install over this one and keep your board (same signing key). All
 
 ## What it does
 
-- **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button (10, 25 or 50 minutes, or a stopwatch).
+- **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button that starts at once with the length used last (20 minutes at first; **Other length**: 10, 20, 50 minutes or a stopwatch).
 - **Four columns by role:** Later, Waiting, Doing, Finished. Rename, reorder, add more.
 - **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging, or by buttons. Every change has a 4-second **Undo**.
 - **Waiting** asks quietly what the card waits on. **Split** a big card into steps; steps share a colour and the parent shows "2/5".

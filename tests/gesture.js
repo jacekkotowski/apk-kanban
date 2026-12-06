@@ -131,6 +131,10 @@ eq('a large card shows the first line of its note', 'Call Anna', D.sub('Call Ann
 eq('a large card skips empty lines at the top of its note', 'Call Anna', D.sub('\n  \n Call Anna ', 0));
 eq('a large card without a note shows its focus total', '25 min focused', D.sub('', 1500));
 eq('a focus total over an hour shows hours and minutes', '1 h 5 min focused', D.sub(null, 3900));
+eq('a large card with no note shows its newest log line', '6 Dec 14:05 · 20 min · drafted the intro', D.sub('', 0, '6 Dec 14:05 · 20 min · drafted the intro'));
+eq('a large card with a note shows the note, not the log line', 'Call Anna', D.sub('Call Anna', 0, '6 Dec 14:05 · 20 min'));
+eq('a log line comes before the focus total', '6 Dec 14:05 · 20 min', D.sub('', 1500, '6 Dec 14:05 · 20 min'));
+eq('an empty log line falls back to the focus total', '25 min focused', D.sub('', 1500, '  '));
 eq('a large card with neither note nor focus shows nothing', '', D.sub('', 0));
 eq('under a minute of focus shows nothing', '', D.sub(undefined, 50));
 

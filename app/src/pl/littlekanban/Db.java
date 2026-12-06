@@ -17,7 +17,7 @@ import java.util.List;
  * Every change of a card writes a row to card_events, so statistics can be computed from history later.
  */
 final class Db extends SQLiteOpenHelper {
-    static final int VERSION = 3;
+    static final int VERSION = 4;
     private static Db one;
     private final Context ctx;
 
@@ -45,7 +45,7 @@ final class Db extends SQLiteOpenHelper {
         // status: active, paused, done, stopped, uncertain. At most one row may be active or paused (index below).
         db.execSQL("CREATE TABLE work_sessions(id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id), mode TEXT NOT NULL, planned_s INTEGER,"
                 + " started_wall INTEGER NOT NULL, run_since_wall INTEGER, active_s INTEGER NOT NULL DEFAULT 0, ended_wall INTEGER, status TEXT NOT NULL, note TEXT,"
-                + " run_wall INTEGER, run_elapsed INTEGER, boot_count INTEGER, last_seen_wall INTEGER)"); // the last four are the v2 columns (onUpgrade adds them with ALTER)
+                + " run_wall INTEGER, run_elapsed INTEGER, boot_count INTEGER, last_seen_wall INTEGER, memo TEXT)"); // run_wall to last_seen_wall are the v2 columns, memo the v4 column (onUpgrade adds them with ALTER)
         db.execSQL("CREATE UNIQUE INDEX one_open_session ON work_sessions((1)) WHERE status IN ('active','paused')");
         db.execSQL(WORK_INTERVALS);
         db.execSQL("CREATE TABLE session_corrections(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES work_sessions(id), at INTEGER NOT NULL,"
@@ -88,6 +88,10 @@ final class Db extends SQLiteOpenHelper {
             }
             for (java.util.Map.Entry<Long, String> e : rename.entrySet()) db.execSQL("UPDATE columns SET name=? WHERE id=?", new Object[]{e.getValue(), e.getKey()});
         }
+        if (from < 4) {
+            // v4: the optional "What did you do?" of a session (PLAN.md section 11.2). Nothing else changes; every session is kept as it is.
+            db.execSQL("ALTER TABLE work_sessions ADD COLUMN memo TEXT");
+        }
     }
 
     /** The first board with its columns and their cards in order, as JSON for the page. */
@@ -106,6 +110,19 @@ final class Db extends SQLiteOpenHelper {
         try (Cursor c = db.rawQuery("SELECT s.card_id, SUM(i.end_wall - i.start_wall) / 1000 FROM work_intervals i JOIN work_sessions s ON s.id=i.session_id WHERE s.status<>'uncertain' GROUP BY s.card_id", null)) {
             while (c.moveToNext()) focus.put(c.getLong(0), c.getLong(1));
         }
+        java.util.Map<Long, long[]> own = new java.util.HashMap<>(); // per card: {counted sessions, seconds of the ended ones} (Calm.counts)
+        java.util.Map<Long, String> logLine = new java.util.HashMap<>(); // per card: its newest log line (ended, not uncertain)
+        java.util.TimeZone tz = java.util.TimeZone.getDefault();
+        try (Cursor c = db.rawQuery("SELECT card_id, status, active_s, started_wall, memo FROM work_sessions ORDER BY started_wall, id", null)) {
+            while (c.moveToNext()) {
+                long card = c.getLong(0); String st = c.getString(1);
+                if (!Calm.counts(st)) continue;
+                long[] o = own.get(card);
+                if (o == null) { o = new long[2]; own.put(card, o); }
+                o[0]++;
+                if (SessionLog.shows(st)) { o[1] += c.getLong(2); logLine.put(card, SessionLog.line(c.getLong(3), c.getLong(2), c.isNull(4) ? null : c.getString(4), tz)); }
+            }
+        }
         JSONArray cols = new JSONArray();
         try (Cursor c = db.rawQuery("SELECT id, name, role, wip_limit FROM columns WHERE board_id=? AND archived=0 ORDER BY ord", new String[]{"" + board})) {
             while (c.moveToNext()) {
@@ -119,6 +136,9 @@ final class Db extends SQLiteOpenHelper {
                         if (!k.isNull(4)) card.put("family", k.getLong(4));
                         Long fs = focus.get(k.getLong(0));
                         if (fs != null && fs > 0) card.put("focusS", fs);
+                        long[] sn = Calm.sessionSums(nodes, own, k.getLong(0));
+                        if (sn[0] > 0) card.put("sessN", sn[0]).put("sessS", sn[1]); // a parent: its own sessions and those of its steps
+                        if (logLine.containsKey(k.getLong(0))) card.put("logLine", logLine.get(k.getLong(0)));
                         if (!k.isNull(5)) card.put("next", k.getString(5)); // absent = never asked, empty = skipped
                         if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
                         if ("blocked".equals(col.getString("role")) && !k.isNull(7) && !k.getString(7).isEmpty()) card.put("waiting", k.getString(7)); // what the card waits on
@@ -170,7 +190,11 @@ final class Db extends SQLiteOpenHelper {
                 + " WHERE s.status<>'uncertain' AND i.end_wall>? AND i.start_wall<?", new String[]{"" + from, "" + to})) {
             while (c.moveToNext()) secs += Timer.clipMs(c.getLong(0), c.getLong(1), from, to) / 1000;
         }
-        return new JSONObject().put("finished", finished).put("focusSecs", secs);
+        int sessions = 0; // sessions that began today and count (ended and not uncertain, or running)
+        try (Cursor c = db.rawQuery("SELECT status FROM work_sessions WHERE started_wall>=? AND started_wall<?", new String[]{"" + from, "" + to})) {
+            while (c.moveToNext()) if (Calm.counts(c.getString(0))) sessions++;
+        }
+        return new JSONObject().put("finished", finished).put("focusSecs", secs).put("sessions", sessions);
     }
 
     /** A new card at the top of a column; returns its id, or 0 when the title is empty. */
@@ -760,6 +784,28 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
+    /**
+     * The optional "What did you do?" of an ended session that is not uncertain (the same sessions that have a log line). Empty text clears it.
+     * One transaction: the memo and a card_events row of type "memo" for the session's card. It is not a time correction and writes no session_corrections row.
+     */
+    synchronized boolean setMemo(final long sessionId, String text) {
+        final String memo = SessionLog.clean(text);
+        return tx((db, wall, el, boot) -> {
+            long card; String status, old;
+            try (Cursor c = db.rawQuery("SELECT card_id, status, memo FROM work_sessions WHERE id=?", new String[]{"" + sessionId})) {
+                if (!c.moveToFirst()) return false;
+                card = c.getLong(0); status = c.getString(1); old = c.isNull(2) ? null : c.getString(2);
+            }
+            if (!SessionLog.shows(status)) return false;
+            if (memo == null ? old == null : memo.equals(old)) return false;
+            ContentValues v = new ContentValues();
+            if (memo == null) v.putNull("memo"); else v.put("memo", memo);
+            db.update("work_sessions", v, "id=?", new String[]{"" + sessionId});
+            event(db, card, wall, "memo", null, null, null, null, "session " + sessionId);
+            return true;
+        });
+    }
+
     /** When the alarm should ring (elapsedRealtime clock), or -1 when no alarm is needed. */
     synchronized long alarmElapsed() {
         Open o = openSession(getReadableDatabase());
@@ -783,10 +829,10 @@ final class Db extends SQLiteOpenHelper {
             while (c.moveToNext()) unsure.put(new JSONObject().put("id", c.getLong(0)).put("card", c.getLong(1)).put("title", c.getString(2)).put("active", c.getLong(3)));
         }
         out.put("uncertain", unsure);
-        try (Cursor c = db.rawQuery("SELECT s.id, s.card_id, c.title, s.status, s.mode, s.active_s, s.ended_wall FROM work_sessions s JOIN cards c ON c.id=s.card_id"
+        try (Cursor c = db.rawQuery("SELECT s.id, s.card_id, c.title, s.status, s.mode, s.active_s, s.ended_wall, s.memo FROM work_sessions s JOIN cards c ON c.id=s.card_id"
                 + " WHERE s.status IN ('done','stopped','uncertain') ORDER BY s.id DESC LIMIT 1", null)) {
             if (c.moveToFirst()) out.put("last", new JSONObject().put("id", c.getLong(0)).put("card", c.getLong(1)).put("title", c.getString(2)).put("status", c.getString(3))
-                    .put("countdown", "countdown".equals(c.getString(4))).put("active", c.getLong(5)).put("ended", c.isNull(6) ? 0 : c.getLong(6)));
+                    .put("countdown", "countdown".equals(c.getString(4))).put("active", c.getLong(5)).put("ended", c.isNull(6) ? 0 : c.getLong(6)).put("memo", c.isNull(7) ? "" : c.getString(7)));
         }
         return out.toString();
     }
@@ -795,10 +841,14 @@ final class Db extends SQLiteOpenHelper {
     synchronized String sessionsJson(long cardId) throws Exception {
         SQLiteDatabase db = getReadableDatabase();
         JSONArray a = new JSONArray();
-        try (Cursor c = db.rawQuery("SELECT id, mode, planned_s, started_wall, active_s, status, (SELECT COUNT(*) FROM session_corrections WHERE session_id=work_sessions.id)"
+        try (Cursor c = db.rawQuery("SELECT id, mode, planned_s, started_wall, active_s, status, (SELECT COUNT(*) FROM session_corrections WHERE session_id=work_sessions.id), memo"
                 + " FROM work_sessions WHERE card_id=? ORDER BY started_wall DESC, id DESC LIMIT 30", new String[]{"" + cardId})) {
-            while (c.moveToNext()) a.put(new JSONObject().put("id", c.getLong(0)).put("countdown", "countdown".equals(c.getString(1))).put("planned", c.getLong(2))
-                    .put("started", c.getLong(3)).put("active", c.getLong(4)).put("status", c.getString(5)).put("corrected", c.getInt(6) > 0));
+            while (c.moveToNext()) {
+                String memo = c.isNull(7) ? null : c.getString(7), ln = SessionLog.lineFor(c.getString(5), c.getLong(3), c.getLong(4), memo, java.util.TimeZone.getDefault());
+                a.put(new JSONObject().put("id", c.getLong(0)).put("countdown", "countdown".equals(c.getString(1))).put("planned", c.getLong(2))
+                        .put("started", c.getLong(3)).put("active", c.getLong(4)).put("status", c.getString(5)).put("corrected", c.getInt(6) > 0)
+                        .put("memo", memo == null ? "" : memo).put("line", ln == null ? "" : ln)); // line "" = this session has no log line
+            }
         }
         return a.toString();
     }
@@ -821,8 +871,8 @@ final class Db extends SQLiteOpenHelper {
             while (c.moveToNext()) in.events.add(new Stats.Ev(c.getLong(0), c.getLong(1), c.getLong(2), c.getString(3), longOrNull(c, 4), longOrNull(c, 5),
                     c.isNull(6) ? null : Integer.valueOf(c.getInt(6)), c.isNull(7) ? null : Integer.valueOf(c.getInt(7)), c.isNull(8) ? null : c.getString(8)));
         }
-        try (Cursor c = db.rawQuery("SELECT id, card_id, mode, planned_s, status, active_s, started_wall, COALESCE(ended_wall, 0) FROM work_sessions ORDER BY id", null)) {
-            while (c.moveToNext()) in.sessions.add(new Stats.Sess(c.getLong(0), c.getLong(1), c.getString(2), c.getLong(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7)));
+        try (Cursor c = db.rawQuery("SELECT id, card_id, mode, planned_s, status, active_s, started_wall, COALESCE(ended_wall, 0), memo FROM work_sessions ORDER BY id", null)) {
+            while (c.moveToNext()) in.sessions.add(new Stats.Sess(c.getLong(0), c.getLong(1), c.getString(2), c.getLong(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7), c.isNull(8) ? null : c.getString(8)));
         }
         try (Cursor c = db.rawQuery("SELECT id, session_id, start_wall, end_wall FROM work_intervals ORDER BY id", null)) {
             while (c.moveToNext()) in.intervals.add(new Stats.Iv(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3)));

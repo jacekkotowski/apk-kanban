@@ -63,8 +63,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .chip[hidden]{display:none}
 .timer{border:1px solid var(--line);border-radius:12px;padding:8px 10px 2px;margin-bottom:8px;background:var(--card)}
 .timer .big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 0 8px}
-.srow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0;font-size:14px}
-.srow span{flex:1}
+.srow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);padding:4px 0;font-size:14px}
+.srow span{flex:1 1 160px;overflow-wrap:anywhere}
 .srow .sb{flex:0 0 72px}
 .srow.unsure span{color:var(--warn);font-weight:600}
 #dscrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:45}
@@ -95,6 +95,10 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .dmain .nx{display:block;color:var(--muted);font-size:15px;margin-top:6px;overflow-wrap:anywhere}
 .d1 .dmain .nx{font-size:17px}
 .dtime{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 0 8px}
+.dsess{color:var(--muted);font-size:14px;margin:-4px 0 8px}
+.dmain .ses{display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.sb.quiet{text-decoration:underline}
+#wnote input{display:block;width:100%;min-height:48px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--fg);font-size:16px}
 .more{display:block;width:100%;min-height:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;text-align:left;padding:0 4px}
 .pull{display:block;width:100%;min-height:56px;text-align:left;margin:0 0 8px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font:17px system-ui,sans-serif;overflow-wrap:anywhere}
 .pull:active{background:var(--col)}
@@ -156,6 +160,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .anote .sb{flex:1 1 110px;padding:0 6px}
 #xMsg{min-height:20px;margin:8px 0 0}
 /* density of the board (the pinch size): compact shows the stripe and the title only, large adds a second line */
+.card .ses{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.dens-s .card .ses{display:none}
 .card .sub{display:none;color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dens-s .card .rank,.dens-s .card .pg,.dens-s .card .wt,.dens-s .card .fb{display:none}
 .dens-s .card.fam{padding-left:10px}
@@ -199,10 +205,11 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="where" id="sNextHint" hidden></div>
-  <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus">Start</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
-  <div class="row choices" id="sFocusBox" hidden><button class="sb primary" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb" id="sF25" aria-label="Start focus 25 min">25 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
-  <div class="row" id="sBreak" hidden><button class="sb" id="sBreakBtn" aria-label="Break 5 min">Break 5 min</button></div>
+  <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus 20 min">Start 20 min</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
+  <div class="row"><button class="sb quiet" id="sOther" aria-label="Other length">Other length</button></div>
+  <div class="row choices" id="sFocusBox" hidden><button class="sb" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb primary" id="sF20" aria-label="Start focus 20 min">20 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
   <div class="where" id="sBreakText" hidden></div>
+  <div id="sSess"></div>
   <div id="sMoreBox" hidden>
     <div class="where" id="sWhere"></div>
     <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
@@ -212,7 +219,6 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
     <div class="row"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button></div>
     <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
     <div id="sCols" hidden></div>
-    <div id="sSess"></div>
   </div>
   <div class="row"><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
 </div>
@@ -244,7 +250,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 </div>
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
-  <p><b>Doing</b> is home: up to three cards, the first one large. Tap <b>Start</b>, name a first small step if you like, pick a time. Stopping early still counts as work.</p>
+  <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
+  <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
@@ -354,7 +361,13 @@ function cardLabel(k,colName,rank){
   if(k.prog)s+=', '+k.prog[0]+' of '+k.prog[1]+' steps finished';
   if(f&&f.name)s+=', family '+f.name;
   if(k.waiting)s+=', waiting: '+k.waiting;
+  var ss=sessText(k);if(ss)s+=', '+ss.replace(' · ',', ');
   return s;
+}
+// "3 sessions · 1 h 5 min" (nothing when there is none; a parent counts its steps too; the time only from one minute on)
+function sessText(k){
+  var n=k.sessN||0;if(!n)return '';
+  return n+' session'+(n===1?'':'s')+((k.sessS||0)>=60?' · '+hm(k.sessS):'');
 }
 function progPill(k){
   if(!k.prog)return null;
@@ -396,34 +409,41 @@ function doingCard(k,i){
   var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
   if(k.nextLeaf)m.appendChild(el('span','nx','Next step: '+k.nextLeaf.title));
   else if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
+  var sx=sessText(k);if(sx&&!runningCard(k)){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');m.appendChild(se)} // the label of the button already says it
   m.onclick=function(){openSheet(k.id)};d.appendChild(m);
   if(runningCard(k)){
     var o=TS.open,t=el('div','dtime',o.countdown?clock(o.planned-o.active)+' left':clock(o.active));t.id='dtime';t.setAttribute('role','timer');
     if(o.status==='paused')t.textContent+=' (paused)';
     d.appendChild(t);
+    if(k.sessN)d.appendChild(el('div','dsess','Session '+k.sessN+' on this card'));
     var r=el('div','row'),rs=o.status==='paused';
     var p=el('button','sb golow',rs?'Resume':'Pause');p.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
     p.onclick=function(){if(rs)A.resumeTimer();else A.pauseTimer();say(rs?'Focus resumed':'Focus paused');tick();render()};
     var s=el('button','sb golow','Stop');s.setAttribute('aria-label','Stop focus and log the time');
-    s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
+    s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l&&l.status==='uncertain')note('Not sure about this one: decide its time')}; // done or stopped: the quiet "What did you do?" note answers
     r.appendChild(p);r.appendChild(s);d.appendChild(r);
     var nt=el('button','sb golow','Note a thought');nt.setAttribute('aria-label','Note a thought');nt.style.cssText='width:100%;margin-top:8px';
     nt.onclick=function(){noteThought(k)};d.appendChild(nt);
   }else if(pick!==null&&String(pick)===String(k.id)){
-    var r2=el('div','row choices');
-    [['10 min','countdown',10],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
-      var hl=x[2]===sug(),b=el('button','sb golow'+(hl?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch')+(hl&&FS.kind!=='none'?' (suggested for your free time)':''));
-      b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k);else startOn(k.id,x[1],x[2])};r2.appendChild(b);
+    // "Other length": 10 · 20 · 50 · Stopwatch; choosing one starts at once and becomes the length Start uses next time
+    var r2=el('div','row choices'),sp=startSpec();
+    LENGTHS.forEach(function(x){
+      var hl=x[2]===sp.min,b=el('button','sb golow'+(hl?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch')+' on '+(k.nextLeaf?'the next step: '+k.nextLeaf.title:k.title));
+      b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k,true);else startOn(k.id,x[1],x[2],undefined,true)};r2.appendChild(b);
     });
     d.appendChild(r2);
   }else if(k.nextLeaf&&TS.open&&String(TS.open.card)===String(k.nextLeaf.id)){
     // the next step is the focus that runs (its own card is above this one): no second Start here
   }else{
-    var g=el('button','sb primary '+(i===0?'go':'golow'),'Start');
-    g.setAttribute('aria-label',k.nextLeaf?'Start focus on the next step: '+k.nextLeaf.title:'Start focus on '+k.title);
-    if(TS.open){g.disabled=true;g.setAttribute('aria-label','Start focus: a focus already runs on another card')}
-    g.onclick=function(){if(k.nextLeaf){pick=k.id;render()}else beginStart(k)}; // a step is itself the first small step: no question about it
-    d.appendChild(g);
+    // one tap starts with the length used last; "Other length" opens the choice
+    var sp=startSpec(),who=k.nextLeaf?'the next step: '+k.nextLeaf.title:k.title;
+    var sr=el('div','row'),g=el('button','sb primary '+(i===0?'go':'golow'),sp.label);
+    g.setAttribute('aria-label','Start focus '+(sp.min?sp.min+' min':'stopwatch')+' on '+who+(sp.adj?' (shortened to your free time)':''));
+    var ol=el('button','sb quiet','Other length');ol.setAttribute('aria-label','Other length for '+who);
+    if(TS.open){g.disabled=true;ol.disabled=true;g.setAttribute('aria-label','Start focus: a focus already runs on another card')}
+    g.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,sp.mode,sp.min,k);else startOn(k.id,sp.mode,sp.min)};
+    ol.onclick=function(){pick=k.id;render()};
+    sr.appendChild(g);sr.appendChild(ol);d.appendChild(sr);
   }
   return d;
 }
@@ -438,10 +458,29 @@ function freeLine(){
   return '';
 }
 function sug(){return FS.kind==='none'?10:FS.suggest}
+// Start: the length used last (pref focus_last: "10", "20", "50" or "sw"; 20 the first time). With calendar free time on and less of it than that,
+// the suggested length is used instead (focus_last stays as it is). min 0 = stopwatch. adj = shortened to the free time.
+var LENGTHS=[['10 min','countdown',10],['20 min','countdown',20],['50 min','countdown',50],['Stopwatch','stopwatch',0]];
+function focusLast(){var v=A.focusLast?A.focusLast():'20';return v==='10'||v==='50'||v==='sw'?v:'20'}
+function startSpec(){
+  var v=focusLast();
+  if(v==='sw')return{mode:'stopwatch',min:0,label:'Start stopwatch',adj:false};
+  var m=parseInt(v,10),adj=false;
+  getFS();if(FS.kind==='free'&&FS.min<m){m=FS.suggest;adj=true}
+  return{mode:'countdown',min:m,label:'Start '+m+' min',adj:adj};
+}
+// "Today: 4 sessions · 1 h 20 min focused · 2 finished"; parts that are zero are left out, nothing at all when all are
+function todayLine(t){
+  var p=[];
+  if(t.sessions>0)p.push(t.sessions+' session'+(t.sessions===1?'':'s'));
+  if(Math.floor((t.focusSecs||0)/60)>0)p.push(hmf(t.focusSecs)+' focused');
+  if(t.finished>0)p.push(t.finished+' finished');
+  return p.length?'Today: '+p.join(' · '):'';
+}
 function renderDoing(){
   var d=$('doing');d.textContent='';getTS();
   var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
-  if(t.finished>0||Math.floor(t.focusSecs/60)>0)d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused')); // nothing while both are zero
+  var tl=todayLine(t);if(tl)d.appendChild(el('p','today',tl));
   var fl=freeLine();if(fl)d.appendChild(el('p','today',fl));
   if(!act){
     d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
@@ -482,21 +521,8 @@ function renderDoing(){
   });
   d.appendChild(foot);
 }
-// Starting a card with no first step asks once: "What is the first 10-minute step?" (a step, or Skip). Skip is remembered as an empty step.
-function askFirst(k,then){
-  dlg({text:'What is the first 10-minute step?',fields:[{name:'s',label:'First step',value:''}],buttons:[
-    {label:'Save and start',primary:true,fn:function(v){
-      if(A.editCard)A.editCard(''+k.id,k.title,k.note||'',v.s.trim());
-      load();then();
-    }},
-    {label:'Skip',fn:function(){if(A.editCard)A.editCard(''+k.id,k.title,k.note||'','');load();then()}}]});
-}
-function beginStart(k){
-  var go=function(){pick=k.id;render()};
-  if(k.next===undefined)askFirst(k,go);else go();
-}
 // parent: when the focus starts on the next step of a card, the step moves into Doing, above that card
-function startOn(id,mode,min,parent){
+function startOn(id,mode,min,parent,remember){
   if(!A.startTimer)return;
   if(A.startTimer(''+id,mode,min)==='0'){pick=null;note('Could not start: a focus may already be running');tick();render();return}
   if(parent){
@@ -506,6 +532,7 @@ function startOn(id,mode,min,parent){
       mv(id,act.id,ix);
     }
   }
+  if(remember&&A.setFocusLast)A.setFocusLast(mode==='stopwatch'?'sw':''+min);
   pick=null;tick();render();note('Focus started: Pause or Stop it in its card');
 }
 
@@ -531,7 +558,8 @@ function renderBoard(){
       if(lv)tx.appendChild(el('span','rank','#'+lv));
       var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
       if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
-      var sub=Gesture.Dens.sub(k.note,k.focusS);if(sub)tx.appendChild(el('span','sub',sub)); // shown only at large density (CSS)
+      var sx=sessText(k);if(sx){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');tx.appendChild(se)} // not at the compact density (CSS); the card's label says it
+      var sub=Gesture.Dens.sub(k.note,0,k.logLine);if(sub)tx.appendChild(el('span','sub',sub)); // the first line of the note, else the newest log line; shown only at large density (CSS)
       d.appendChild(tx);
       var g=el('div','grip','⋮⋮');g.setAttribute('aria-hidden','true');d.appendChild(g); // a touch handle: the card's buttons (Up, Down, Move to…) do the same
       d.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openSheet(k.id)}};
@@ -755,7 +783,8 @@ function openSheet(id){
   $('sFinish').disabled=!fin||f.col.role==='done';
   $('sLater').disabled=!lat||f.col.role==='backlog';$('sWait').disabled=!wai||f.col.role==='blocked';
   $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;setMore(false);
-  getFS();[10,25,50].forEach(function(m){var b=$('sF'+m);b.classList.toggle('primary',m===sug());b.setAttribute('aria-label','Start focus '+m+' min'+(m===sug()&&FS.kind!=='none'?' (suggested for your free time)':''))});
+  var sp=startSpec();[10,20,50].forEach(function(m){var b=$('sF'+m);b.classList.toggle('primary',m===sp.min);b.setAttribute('aria-label','Start focus '+m+' min'+(m===sp.min&&sp.adj?' (suggested for your free time)':''))});
+  $('sFSw').classList.toggle('primary',sp.min===0);
   $('scrim').hidden=false;$('sheet').hidden=false;
   getTS();paintTimer();paintSessions();
 }
@@ -772,7 +801,8 @@ function closeSheet(){
   if(!S){$('sheet').hidden=true;return}
   var saved=saveText();
   S=null;$('sheet').hidden=true;$('scrim').hidden=$('msheet').hidden;
-  if(saved){render();bar('Saved')}
+  if(saved){render();bar('Saved')}else if(memoDirty)render();
+  memoDirty=false;
 }
 // role / destCol: where a card is going (for the "Stop and log" question); archive: true when the card leaves the board
 function act(fn,msg,role,destCol,archive){
@@ -837,17 +867,25 @@ function mv(id,colId,idx){
   return ok;
 }
 // The note: one question and a few buttons at the bottom, never a dialog; it fades after 20 s and is never shown again for the same move.
-function showNote(q,sub,buttons){
+function showNote(q,sub,buttons,inp){
   var n=$('wnote');n.textContent='';
   n.appendChild(el('p','q',q));
   if(sub)n.appendChild(el('p','w2',sub));
-  var r=el('div','row');
+  var box=null;
+  if(inp){box=el('input');box.maxLength=200;box.setAttribute('aria-label',inp);box.placeholder=inp;n.appendChild(box)} // an optional field: never focused by itself
+  var r=el('div','row'),save=null;
   buttons.forEach(function(b){
     var x=el('button','sb'+(b.primary?' primary':''),b.label);x.type='button';if(b.aria)x.setAttribute('aria-label',b.aria);
-    x.onclick=function(){hideNote();if(b.fn)b.fn()};r.appendChild(x);
+    if(b.primary)save=x;
+    x.onclick=function(){var v=box?box.value:'';hideNote();if(b.fn)b.fn(v)};r.appendChild(x);
   });
+  if(box)box.onkeydown=function(e){if(e.key==='Enter'&&save){e.preventDefault();save.click()}};
   n.appendChild(r);n.hidden=false;say(q+(sub?'. '+sub:''));
-  clearTimeout(wTimer);wTimer=setTimeout(hideNote,20000);
+  clearTimeout(wTimer);
+  var fade=function(){ // the note fades after 20 s, but never while the person is typing in it
+    if(box&&(document.activeElement===box||box.value.trim()))wTimer=setTimeout(fade,5000);else hideNote();
+  };
+  wTimer=setTimeout(fade,20000);
 }
 function hideNote(){clearTimeout(wTimer);$('wnote').hidden=true}
 // A hidden element that is shown does not always make a screen reader speak, so notes and timer changes are also written to #live.
@@ -1195,56 +1233,94 @@ function tick(){
   var prev=TS.open;getTS();paintChip();
   var sig=function(o){return o?o.id+o.status:''};
   if(prev&&!TS.open){
-    render();
     var l=TS.last;
-    if(l&&String(l.id)===String(prev.id)&&l.status==='done')note('Focus finished: '+l.title);
+    if(l&&String(l.id)===String(prev.id))endedHere=+l.id; // it ended while this page was open
+    memoCheck();render(); // the note first, so that the adviser's note does not come with it
     if(S)paintSessions();
   }else if(V==='doing'&&sig(prev)!==sig(TS.open))render();
   var dt=$('dtime'),o=TS.open;
   if(dt&&o)dt.textContent=(o.countdown?clock(o.planned-o.active)+' left':clock(o.active))+(o.status==='paused'?' (paused)':'');
   if(S)paintTimer();
   if(!dlgOpen&&TS.uncertain.length){var u=TS.uncertain[0];if(!askedU[u.id]){askedU[u.id]=1;askUncertain(u)}}
+  memoCheck();
+}
+// After a focus ends (the target was reached, or Stop) one quiet note asks "What did you do?" with an optional field. The answer is the
+// memo of that session (Db.setMemo); Skip or the fade leaves the plain log line. A focus that ended while the app was closed asks once,
+// the next time Doing shows (pref memo_asked = the last session asked about). Only one quiet note at a time, and never over a sheet or a dialog.
+var endedHere=0;
+function memoCheck(){
+  if(!A.setMemo||!A.memoAsked||!A.stopTimer)return;
+  var l=TS.last;
+  if(!l||TS.open||(l.status!=='done'&&l.status!=='stopped')||l.memo)return;
+  if(+l.id<=+A.memoAsked()||Date.now()-l.ended>12*3600000)return;
+  if(V!=='doing'&&+l.id!==endedHere)return;
+  if(dlgOpen||!$('wnote').hidden||pendWait!==null||pendFin!==null||document.querySelector('.sheet:not([hidden])'))return; // wait until the screen is free
+  A.setMemoAsked(''+l.id);
+  var btns=[{label:'Save',primary:true,aria:'Save what you did',fn:function(v){
+    if(!v.trim())return;
+    if(!A.setMemo(''+l.id,v)){note('Could not save');return}
+    say('Saved in the log');render();if(S)paintSessions();
+  }}];
+  if(l.countdown&&l.status==='done')btns.push({label:'Break 5 min',aria:'Break 5 min',fn:function(){if(A.startBreak)A.startBreak();say('Break started: 5 minutes, not logged as work');note('Break: 5 min, not logged as work')}});
+  btns.push({label:'Skip',aria:'Skip: leave the log line as it is'});
+  showNote(l.active>=60?hm(l.active)+' done. What did you do?':'What did you do?','“'+l.title+'”',btns,'What did you do?');
+  if(V==='doing'&&document.querySelector('.anote'))renderDoing(); // the adviser's note gives way
 }
 function paintTimer(){
-  var o=TS.open,mine=!!o&&String(o.card)===String(S.id),fb=$('sStart');
+  var o=TS.open,mine=!!o&&String(o.card)===String(S.id),fb=$('sStart'),sp=startSpec();
   $('sTimer').hidden=!mine;
   if(mine){
-    fb.hidden=true;$('sFocusBox').hidden=true;
+    fb.hidden=true;$('sOther').hidden=true;$('sFocusBox').hidden=true;
     $('sTimerText').textContent=(o.countdown?clock(o.planned-o.active)+' left':clock(o.active))+(o.status==='paused'?' (paused)':'');
     var pb=$('sPause'),rs=o.status==='paused';pb.textContent=rs?'Resume':'Pause';pb.setAttribute('aria-label',rs?'Resume focus':'Pause focus');
   }else{
-    fb.hidden=!!S.openSteps;fb.disabled=!!o;
-    fb.setAttribute('aria-label',o?'Start focus: a focus already runs on another card':'Start focus');
+    fb.hidden=!!S.openSteps;fb.disabled=!!o;$('sOther').hidden=!!S.openSteps;$('sOther').disabled=!!o;
+    fb.textContent=sp.label;
+    fb.setAttribute('aria-label',o?'Start focus: a focus already runs on another card':'Start focus '+(sp.min?sp.min+' min':'stopwatch')+' on '+S.title+(sp.adj?' (shortened to your free time)':''));
     if(o)$('sFocusBox').hidden=true;
   }
-  // a break is offered after a countdown has finished, never started by itself, and never written to the work log
+  // a break is offered in the quiet note after a countdown has finished (never started by itself, never written to the work log); here only its clock shows
   var l=TS.last,br=!o&&!!l&&String(l.card)===String(S.id)&&l.countdown&&l.status==='done'&&l.ended>0&&Date.now()-l.ended<3600000;
   var left=br&&A.breakLeft?A.breakLeft():0;
-  $('sBreak').hidden=!br||left>0;$('sBreakText').hidden=!(br&&left>0);
+  $('sBreakText').hidden=!(br&&left>0);
   if(left>0)$('sBreakText').textContent='Break: '+clock(left)+' left (not logged as work)';
 }
-// A focus stopped early is work, never "failed" or "partial": every closed session reads "N min focused".
-var LBL={done:'focused',stopped:'focused',uncertain:'not sure',active:'running',paused:'paused'};
+// A focus stopped early is work, never "failed" or "partial": it has a log line like any other.
 function paintSessions(){
   var box=$('sSess');box.textContent='';
   if(!S||!A.cardSessions)return;
   var list=[];try{list=JSON.parse(A.cardSessions(''+S.id))}catch(e){}
   if(!list.length)return;
-  box.appendChild(el('div','where','Focus sessions'));
+  box.appendChild(el('div','where','Log'));
   list.forEach(function(x){
     var d=new Date(x.started),when=d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     var r=el('div','srow'+(x.status==='uncertain'?' unsure':''));
-    var lbl=(x.status==='done'||x.status==='stopped')?hm(x.active)+' focused':hm(x.active)+' · '+(LBL[x.status]||x.status);
-    r.appendChild(el('span',null,when+' · '+lbl+(x.corrected?' · corrected':'')));
-    if(x.status==='done'||x.status==='stopped'){
-      var b=el('button','sb','Edit');b.setAttribute('aria-label','Edit the time of the session of '+when);b.onclick=function(){editSession(x)};r.appendChild(b);
-    }else if(x.status==='uncertain'){
-      var q=el('button','sb','Decide');q.setAttribute('aria-label','Decide the time of the session of '+when);
-      q.onclick=function(){askUncertain({id:x.id,title:S?S.title:'',active:x.active})};r.appendChild(q);
+    if(x.line){ // an ended session: the line is made in Java from the stored times (SessionLog), so a correction changes it
+      r.appendChild(el('span',null,x.line+(x.corrected?' · corrected':'')));
+      var m=el('button','sb',x.memo?'Words':'Add words');m.setAttribute('aria-label',(x.memo?'Edit what you did':'Say what you did')+' in the session of '+when);m.onclick=function(){editMemo(x)};r.appendChild(m);
+      var b=el('button','sb','Time');b.setAttribute('aria-label','Edit the time of the session of '+when);b.onclick=function(){editSession(x)};r.appendChild(b);
+    }else{
+      r.appendChild(el('span',null,when+' · '+hm(x.active)+' · '+(LBL[x.status]||x.status)));
+      if(x.status==='uncertain'){
+        var q=el('button','sb','Decide');q.setAttribute('aria-label','Decide the time of the session of '+when);
+        q.onclick=function(){askUncertain({id:x.id,title:S?S.title:'',active:x.active})};r.appendChild(q);
+      }
     }
     box.appendChild(r);
   });
 }
+var LBL={uncertain:'not sure',active:'running',paused:'paused'};
+// The words of a log line: not a time correction, so no reason is asked and nothing goes to session_corrections.
+function editMemo(x){
+  dlg({text:'What did you do in this session?',fields:[{name:'m',label:'What did you do?',value:x.memo||''}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      if(v.m.trim()===(x.memo||'')||!A.setMemo)return; // nothing to change
+      if(!A.setMemo(''+x.id,v.m))return 'Could not save';
+      memoDirty=true;paintSessions();
+    }},
+    {label:'Cancel'}]});
+}
+var memoDirty=false;
 // A small question box. fn returns a string (shown as an error, the box stays), false (the box stays, e.g. another one was opened) or nothing (the box closes).
 function dlg(o){
   var box=$('dlg');box.textContent='';dlgOpen=true;
@@ -1309,33 +1385,25 @@ function editSession(x){
     }},
     {label:'Cancel'}]});
 }
-function startFocus(mode,min){
+function startFocus(mode,min,remember){
   if(!S||!A.startTimer)return;
   if(A.startTimer(''+S.id,mode,min)==='0'){note('Could not start: a focus may already be running');$('sFocusBox').hidden=true;tick();paintSessions();return}
+  if(remember&&A.setFocusLast)A.setFocusLast(mode==='stopwatch'?'sw':''+min);
   closeSheet();tick();note('Focus started: Pause or Stop it in its card');
 }
-// Start in the card panel: a card with no first step asks once (the field in the panel counts as an answer).
-$('sStart').onclick=function(){
-  var show=function(){$('sFocusBox').hidden=false};
-  if(!S)return;
-  if(S.next===undefined&&!S.skipped&&!$('sStep').value.trim()){
-    dlg({text:'What is the first 10-minute step?',fields:[{name:'s',label:'First step',value:''}],buttons:[
-      {label:'Save and start',primary:true,fn:function(v){if(v.s.trim())$('sStep').value=v.s.trim();else S.skipped=true;show()}},
-      {label:'Skip',fn:function(){S.skipped=true;show()}}]});
-    return;
-  }
-  show();
-};
-$('sF10').onclick=function(){startFocus('countdown',10)};
-$('sF25').onclick=function(){startFocus('countdown',25)};
-$('sF50').onclick=function(){startFocus('countdown',50)};
-$('sFSw').onclick=function(){startFocus('stopwatch',0)};
+// Start in the card panel: one tap starts with the length used last; "Other length" shows 10 · 20 · 50 · Stopwatch, and choosing one starts and is remembered.
+// The first step stays an optional field in the panel.
+$('sStart').onclick=function(){var sp=startSpec();startFocus(sp.mode,sp.min)};
+$('sOther').onclick=function(){$('sFocusBox').hidden=!$('sFocusBox').hidden};
+$('sF10').onclick=function(){startFocus('countdown',10,true)};
+$('sF20').onclick=function(){startFocus('countdown',20,true)};
+$('sF50').onclick=function(){startFocus('countdown',50,true)};
+$('sFSw').onclick=function(){startFocus('stopwatch',0,true)};
 $('sPause').onclick=function(){var was=TS.open&&TS.open.status==='paused';if(was)A.resumeTimer();else A.pauseTimer();say(was?'Focus resumed':'Focus paused');tick();paintSessions()};
 $('sStop').onclick=function(){
   A.stopTimer();tick();paintSessions();
-  var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused');
+  var l=TS.last;if(l&&l.status==='uncertain')note('Not sure about this one: decide its time'); // done or stopped: the quiet "What did you do?" note comes once the card is closed
 };
-$('sBreakBtn').onclick=function(){if(A.startBreak)A.startBreak();paintTimer()};
 $('chip').onclick=function(){
   var o=TS.open;if(!o)return;
   if(find(o.card)){openSheet(o.card);return}

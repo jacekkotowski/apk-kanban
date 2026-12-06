@@ -66,9 +66,9 @@ final class Export {
         Map<Long, Long> corr = new HashMap<>();
         for (Stats.Corr c : in.corrections) corr.put(c.session, (corr.containsKey(c.session) ? corr.get(c.session) : 0L) + (c.newS - c.oldS));
         StringBuilder b = new StringBuilder();
-        line(b, "session_id", "card_id", "card", "mode", "planned_s", "started", "ended", "active_s", "status", "correction_s");
+        line(b, "session_id", "card_id", "card", "mode", "planned_s", "started", "ended", "active_s", "status", "correction_s", "memo");
         for (Stats.Sess s : in.sessions)
-            line(b, "" + s.id, "" + s.card, safe(t.get(s.card)), safe(s.mode), s.plannedS > 0 ? "" + s.plannedS : "", iso(s.startedWall, in.tz), iso(s.endedWall, in.tz), "" + s.activeS, safe(s.status), "" + (corr.containsKey(s.id) ? corr.get(s.id) : 0L));
+            line(b, "" + s.id, "" + s.card, safe(t.get(s.card)), safe(s.mode), s.plannedS > 0 ? "" + s.plannedS : "", iso(s.startedWall, in.tz), iso(s.endedWall, in.tz), "" + s.activeS, safe(s.status), "" + (corr.containsKey(s.id) ? corr.get(s.id) : 0L), safe(s.memo));
         return b.toString();
     }
 
@@ -108,6 +108,18 @@ final class Export {
 
     private static String focus(long secs) { return secs <= 0 ? "0 min" : span(secs * 1000L); }
 
+    /** The log lines of a card, newest first: ended sessions that are not uncertain (SessionLog), with their memos. */
+    static List<String> logLines(Stats.Input in, long card) {
+        List<Stats.Sess> ss = new ArrayList<>();
+        for (Stats.Sess s : in.sessions) if (s.card == card && SessionLog.shows(s.status)) ss.add(s);
+        Collections.sort(ss, new Comparator<Stats.Sess>() {
+            @Override public int compare(Stats.Sess a, Stats.Sess c2) { return a.startedWall != c2.startedWall ? Long.compare(c2.startedWall, a.startedWall) : Long.compare(c2.id, a.id); }
+        });
+        List<String> out = new ArrayList<>();
+        for (Stats.Sess s : ss) out.add(SessionLog.line(s.startedWall, s.activeS, s.memo, in.tz));
+        return out;
+    }
+
     /** The board, its families with their progress, and this week's first row. week = Stats.compute(in, Stats.WEEK). */
     static String markdown(Stats.Input in, Stats.Result week, String boardName, String appVersion) {
         Map<Long, Stats.Hist> hs = Stats.replay(in);
@@ -146,6 +158,8 @@ final class Export {
                 if (c.family != null && fam.containsKey(c.family)) b.append("   - Family: ").append(fam.get(c.family)).append("\n");
                 int[] p = Family.progress(nodes, c.id);
                 if (p[1] > 0) b.append("   - Steps finished: ").append(p[0]).append("/").append(p[1]).append("\n");
+                List<String> log = logLines(in, c.id);
+                if (!log.isEmpty()) { b.append("   - Log:\n"); for (String l : log) b.append("     - ").append(l).append("\n"); }
             }
             if (cs.isEmpty()) b.append("(no cards)\n");
             b.append("\n");

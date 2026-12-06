@@ -22,6 +22,7 @@ var STUB = '(' + function () {
     version: function () { return 'test'; }, dark: function () { return false; }, density: function () { return 100; },
     board: function () { return JSON.stringify({name: 'Test', columns: cols, families: [], today: {finished: 0, focusSecs: 0}}); },
     timerState: function () { return '{}'; },
+    startTimer: function (c, m, n) { calls.push(['startTimer', +c, m, n]); return '1'; },
     moveCard: function (c, col, i) {
       calls.push(['moveCard', +c, +col]);
       var card = null;
@@ -192,14 +193,15 @@ function linear(a, b, ms) { return {to: b, ms: ms}; }
   res = await run(browser, 'board', 31, function (r) { var y = r.t + r.h / 2; return {start: [r.l + 30, y], steps: [{to: [r.l + 30 + 0.45 * r.w, y], ms: 400}]}; });
   row('[board] Waiting card swiped right 45 %', 'moves to Doing (31>2)', mv(res.st), mv(res.st) === '31>2');
 
-  // (g) a tap on the Start button of a Doing card: the time choices open, nothing moves
+  // (g) a tap on the Start button of a Doing card starts a 20 minute focus at once (PLAN.md 11.2): no time choices, nothing moves
   var o = await open(browser, 'doing'), reads = {};
   var br = await rect(o.page, cardSel('doing', 21, '.sb.primary'));
-  var calls0 = br ? 'button found' : 'no button';
   if (br) await touch(o.cdp, [br.l + br.w / 2, br.t + br.h / 2], [{hold: 60}], reads);
   await sleep(300);
-  var st = await state(o.page); await o.ctx.close();
-  row('[doing] (g) tap on the Start button of a Doing card', 'time choices open, no move', (st.choices ? 'choices open' : 'no choices') + ', ' + mv(st), st.choices && mv(st) === 'none');
+  var st = await state(o.page);
+  var started = await o.page.evaluate(function () { return window.__calls.filter(function (c) { return c[0] === 'startTimer'; }).map(function (c) { return c.slice(1).join(','); }).join(';') || 'none'; });
+  await o.ctx.close();
+  row('[doing] (g) tap on the Start button of a Doing card', 'startTimer(21,countdown,20), no choices, no move', started + ', ' + (st.choices ? 'choices open' : 'no choices') + ', ' + mv(st), started === '21,countdown,20' && !st.choices && mv(st) === 'none');
 
   // (i) with reduced motion the move happens at once (no 120 ms fly-out); without it the card flies out first
   var o2 = await open(browser, 'doing', {reduced: true}), r2 = {};
