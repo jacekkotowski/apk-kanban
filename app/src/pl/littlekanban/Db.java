@@ -174,7 +174,19 @@ final class Db extends SQLiteOpenHelper {
     }
 
     /** A new card at the top of a column; returns its id, or 0 when the title is empty. */
-    synchronized long addCard(long columnId, String title) {
+    synchronized long addCard(long columnId, String title) { return addCard(columnId, title, ""); }
+
+    /** A new card at the top of the first column with the role backlog (Later); 0 when the title is empty or there is no such column. */
+    synchronized long addToLater(String title, String note) {
+        long col = 0;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id FROM columns WHERE role='backlog' AND archived=0 ORDER BY board_id, ord LIMIT 1", null)) {
+            if (c.moveToFirst()) col = c.getLong(0);
+        }
+        return col == 0 ? 0 : addCard(col, title, note);
+    }
+
+    /** Same, with a note. */
+    synchronized long addCard(long columnId, String title, String note) {
         title = title == null ? "" : title.trim();
         if (title.isEmpty()) return 0;
         SQLiteDatabase db = getWritableDatabase();
@@ -189,6 +201,7 @@ final class Db extends SQLiteOpenHelper {
             ContentValues v = new ContentValues();
             String role = role(db, columnId);
             v.put("board_id", board); v.put("column_id", columnId); v.put("rank", 0); v.put("title", title); v.put("created", now);
+            if (note != null && !note.trim().isEmpty()) v.put("note", note.trim());
             Long st = Flow.started(null, role, now), dn = Flow.done(null, null, role, now);
             if (st != null) v.put("started", st);
             if (dn != null) v.put("done", dn);

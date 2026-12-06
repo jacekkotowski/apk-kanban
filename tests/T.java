@@ -23,6 +23,7 @@ public final class T {
         calm();
         family();
         T5.run();
+        T6.run();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }

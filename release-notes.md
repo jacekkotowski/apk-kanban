@@ -1,20 +1,22 @@
-Little Kanban 0.3.0-alpha1 — the first step of v0.3: a friendlier swipe. Everything else is as in 0.2.0-beta1.
+Little Kanban 0.3.0-alpha2: a friendlier swipe (from alpha1, which was not published as a release) and faster capture with the calendar. Everything else is as in 0.2.0-beta1.
 
-**What changed in the swipe**
-- A swipe now means something, by the role of the column the card is in. On a Doing card, swipe right to finish it; swipe left to put it back in Later; swipe a long way left (past 60 % of the card) to move it to Waiting. A Later or Waiting card swiped right goes to Doing. A Finished card swiped left is reopened in Doing. A card in a column you made yourself still moves to the next or previous column.
-- A swipe does exactly what the matching button in the card does (same questions, same notes, same Undo). A card with open steps cannot be finished by swiping: finish its steps.
-- A quick flick is enough: a short, fast swipe counts even if it is under 30 % of the card. A slow short drag still springs back, and you can change your mind: drag back and let go, and nothing happens.
-- Slightly diagonal thumb swipes now count as swipes (the angle limit is gentler), so fewer swipes turn into scrolling.
-- While you drag, a word shows behind the card: Finish ✓, Later, Wait ⏸, Doing or Reopen. It fades in with distance and turns bold when letting go would do it. The old red tint is gone.
-- A short tick (haptic) each time the swipe becomes armed, and again at the long swipe. It follows the phone's own vibration setting.
-- The card slides out before the move and the bar says what happened, with Undo. With "reduce motion" on, there is no sliding.
-- The Doing screen has the same swipe on its cards. Tapping Start, Pause, Stop or the card itself works as before.
-- "How it works" describes the new swipe.
+**Swipe (since alpha1)**
+- A swipe means something, by the role of the column. On a Doing card: right finishes it, left puts it back in Later, a long swipe left moves it to Waiting. Later or Waiting cards swiped right go to Doing; a Finished card swiped left is reopened. It does exactly what the matching button does, with the same questions and Undo.
+- A quick flick is enough, slightly diagonal thumb swipes count, a word shows behind the card (no red), a short haptic tick marks each threshold, and the Doing screen has the same swipe.
+
+**New in this release**
+- **Share to Little Kanban:** in any app (browser, Gmail, notes) use Share and pick Little Kanban. The first line becomes the card title, the rest (links, more lines) its note. The card goes to the top of Later and a small "Added to Later" shows; you stay in the app you shared from.
+- **Add to Later shortcut:** press and hold the app icon, choose Add to Later. A one-field sheet opens with the keyboard up.
+- **Note a thought:** while a focus runs, the running card has a Note a thought button. Type and save: a card goes to the top of Later with "Noted during a focus on ...". The timer is not touched.
+- **Plan in calendar** (card, More...): opens your calendar app's new-event screen with the title, first step and note filled in, at the next free quarter hour that fits 25 minutes. You set the real time and save there. Nothing is stored in Little Kanban. If the phone has no calendar app the bar says so.
+- **Free time from your calendar (off by default):** menu, "Show free time from my calendar". Android asks to let the app read the calendar; if you refuse, the switch stays off. The Doing screen then shows one quiet line ("Free until 14:00 · 50 min", "In a calendar event until 14:30", "Free for the rest of today") and the Start choice highlights 10, 25 or 50 minutes to fit. Only the times of events are read, never titles. All-day events, events marked free and events you declined are ignored. Nothing blocks you either way.
+- Still no internet permission. The new permission is the optional calendar read.
 
 **What to try on the phone**
-- Does the swipe feel right: the 30 % distance, the flick speed, the 60 % long swipe, the angle? These numbers are all in one place (`gesture.js`) and are easy to change.
-- Is the tick noticeable but not annoying? Is the word behind the card easy to read, in day and night mode?
-- Does swiping a Doing card feel safe next to scrolling the Doing screen up and down?
-- Does the board still scroll sideways from the headers, and does hold-and-drag still work?
+- Share from the browser and from Gmail: does the title look right, are the link and the extra lines in the note?
+- Does the shortcut show when you hold the icon, and does the keyboard come up on its own?
+- Does Plan in calendar open Google Calendar (or yours) filled in, with a sensible start time?
+- With the switch on and a real calendar: is "Free until" right with a declined, an all-day, a "free" and two overlapping events?
+- Does the swipe feel right (thresholds, the tick)? See the alpha1 questions in PLAN.md section 10.
 
-**Not tested on a phone.** The swipe was measured on a PC with real touch events in a desktop browser (a flick, a slow drag, a thumb arc, a scroll, the long swipe, taps) and the card finishing and Undo with a fast swipe in an Android emulator. Not tested: how it feels under a real thumb, the haptic tick (the emulator may have no vibration motor), TalkBack, and the earlier 0.2 limits (file dialogs, alarms and notifications with the screen off, pinch).
+**Not tested on a phone.** The new code was tested on a PC (splitting shared text, free time arithmetic, the new screens in a desktop browser) and in an Android emulator: sharing "Buy stamps" and finding the card in Later, the card panel. Not tested: the calendar permission dialog and reading a real calendar, Plan in calendar with a real calendar app, the shortcut and the keyboard coming up from it, sharing from real apps, the swipe feel under a real thumb, TalkBack.

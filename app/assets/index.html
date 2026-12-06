@@ -190,6 +190,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
     <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
     <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
     <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
+    <div class="row"><button class="sb" id="sPlan" aria-label="Plan in calendar">Plan in calendar</button></div>
     <div class="row"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button></div>
     <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
     <div id="sCols" hidden></div>
@@ -218,6 +219,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
   <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
   <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
+  <div class="row"><button class="sb big left" id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar">Show free time from my calendar: off</button></div>
   <div class="row"><button class="sb big left" id="mnHelp" aria-label="How it works">How it works</button></div>
   <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
 </div>
@@ -225,6 +227,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
   <p><b>Doing</b> is home: up to three cards, the first one large. Tap <b>Start</b>, name a first small step if you like, pick a time. Stopping early still counts as work.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <p class="where" id="hVer"></p>
@@ -377,10 +381,12 @@ function doingCard(k,i){
     var s=el('button','sb golow','Stop');s.setAttribute('aria-label','Stop focus and log the time');
     s.onclick=function(){A.stopTimer();tick();render();var l=TS.last;if(l)note(l.status==='uncertain'?'Not sure about this one: decide its time':hm(l.active)+' focused')};
     r.appendChild(p);r.appendChild(s);d.appendChild(r);
+    var nt=el('button','sb golow','Note a thought');nt.setAttribute('aria-label','Note a thought');nt.style.cssText='width:100%;margin-top:8px';
+    nt.onclick=function(){noteThought(k)};d.appendChild(nt);
   }else if(pick!==null&&String(pick)===String(k.id)){
     var r2=el('div','row choices');
-    [['10 min','countdown',10,true],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
-      var b=el('button','sb golow'+(x[3]?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch'));
+    [['10 min','countdown',10],['25 min','countdown',25],['50 min','countdown',50],['Stopwatch','stopwatch',0]].forEach(function(x){
+      var hl=x[2]===sug(),b=el('button','sb golow'+(hl?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch')+(hl&&FS.kind!=='none'?' (suggested for your free time)':''));
       b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k);else startOn(k.id,x[1],x[2])};r2.appendChild(b);
     });
     d.appendChild(r2);
@@ -395,10 +401,22 @@ function doingCard(k,i){
   }
   return d;
 }
+// free time from the calendar (only when the menu switch is on): one quiet line; Java does the arithmetic (Free.java) and caches it for 60 s
+var FS={kind:'none',suggest:10};
+function getFS(){try{FS=A.freeState?JSON.parse(A.freeState()):{kind:'none',suggest:10}}catch(e){FS={kind:'none',suggest:10}}return FS}
+function freeLine(){
+  var f=getFS();
+  if(f.kind==='free')return 'Free until '+f.until+' · '+hmf(f.min*60);
+  if(f.kind==='busy')return 'In a calendar event until '+f.until;
+  if(f.kind==='rest')return 'Free for the rest of today';
+  return '';
+}
+function sug(){return FS.kind==='none'?10:FS.suggest}
 function renderDoing(){
   var d=$('doing');d.textContent='';getTS();
   var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
   if(t.finished>0||Math.floor(t.focusSecs/60)>0)d.appendChild(el('p','today','Today: '+t.finished+' finished · '+hmf(t.focusSecs)+' focused')); // nothing while both are zero
+  var fl=freeLine();if(fl)d.appendChild(el('p','today',fl));
   if(!act){
     d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
   }else if(!cards.length){
@@ -705,6 +723,7 @@ function openSheet(id){
   $('sFinish').disabled=!fin||f.col.role==='done';
   $('sLater').disabled=!lat||f.col.role==='backlog';$('sWait').disabled=!wai||f.col.role==='blocked';
   $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;setMore(false);
+  getFS();[10,25,50].forEach(function(m){var b=$('sF'+m);b.classList.toggle('primary',m===sug());b.setAttribute('aria-label','Start focus '+m+' min'+(m===sug()&&FS.kind!=='none'?' (suggested for your free time)':''))});
   $('scrim').hidden=false;$('sheet').hidden=false;
   getTS();paintTimer();paintSessions();
 }
@@ -953,7 +972,7 @@ $('menu').onclick=openMain;$('mClose').onclick=closeMenu;
 $('mAdd').onclick=function(){var v=$('mNew').value;if(A.addColumn(v)!=='0'){$('mNew').value='';render();buildPanel();bar('Column added')}};
 
 // ---- main menu: Statistics, Backup & export, Edit columns ----
-function openMain(){hideNote();$('scrim').hidden=false;$('menusheet').hidden=false}
+function openMain(){hideNote();paintCal();$('scrim').hidden=false;$('menusheet').hidden=false}
 function closeMain(){$('menusheet').hidden=true;$('scrim').hidden=true}
 $('mnClose').onclick=closeMain;
 $('mnStats').onclick=function(){$('menusheet').hidden=true;openStats()};
@@ -1304,6 +1323,49 @@ function backToPlace(){
     a.box.scrollTop+=a.el.getBoundingClientRect().top-a.box.getBoundingClientRect().top-a.off;
   })});
 }
+// ---- quick capture: one field, the card goes to the top of Later (the same path as Share) ----
+function oneField(o){
+  dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:[
+    {label:'Save',primary:true,fn:function(v){
+      var t=v.t.trim();if(!t)return 'Write something first';
+      if(!A.addToLater||A.addToLater(t,o.note||'')==='0')return 'Could not add the card';
+      render();say('Saved to Later');bar('Saved to Later');
+    }},{label:'Close'}]});
+  var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
+  inp.maxLength=200;inp.enterKeyHint='done';
+  inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
+}
+function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}
+function addFromNative(){if(A.takeAdd&&A.takeAdd())openAdd()}
+// a thought during a focus: the timer is not touched
+function noteThought(k){oneField({text:'Note a thought. It goes to Later; the focus keeps running.',label:'Thought',note:'Noted during a focus on '+k.title})}
+// when the app comes forward again (a card may have been shared in meanwhile)
+function refreshNow(){if(!topSheet())render()}
+// the menu switch for free time from the calendar; the permission is asked when it is switched on
+function paintCal(){
+  var on=!!(A.calendarOn&&A.calendarOn()),b=$('mnCal');
+  b.setAttribute('aria-checked',on?'true':'false');b.textContent='Show free time from my calendar: '+(on?'on':'off');
+}
+function calendarChanged(ok){paintCal();render();say(ok?'Calendar free time is on':'Calendar not allowed, free time stays off')}
+$('mnCal').onclick=function(){
+  var on=!!(A.calendarOn&&A.calendarOn());
+  if(!A.setCalendar)return;
+  var r=A.setCalendar(!on);paintCal();render();
+  if(r==='on')say('Calendar free time is on');else if(r==='off')say('Calendar free time is off');
+};
+$('mnCal').hidden=!A.setCalendar;
+$('mnCal').parentNode.hidden=!A.setCalendar;
+// Plan it: the calendar app's own new-event screen, filled in; nothing is stored here
+$('sPlan').onclick=function(){
+  var f=S&&find(S.id);if(!f)return;
+  var k=f.card,leaf=k.nextLeaf,title=leaf?leaf.title+' ('+k.title+')':k.title,d=[];
+  var first=leaf?leaf.title:(k.next||'');
+  if(first&&!leaf)d.push('First step: '+first);
+  var n=(S&&$('sNote').value||k.note||'').trim();if(n)d.push(n);
+  d.push('From Little Kanban');
+  var ok=A.planIt?A.planIt(title,d.join('\n')):false;
+  if(!ok)bar('No calendar app found');
+};
 // ---- sheets and questions: focus goes into one when it opens, stays inside it (Tab wraps, the page behind is inert) and returns to what opened it ----
 var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','stsheet','xsheet','dlg'];
 var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',stsheet:'stClose',xsheet:'xClose'};
@@ -1360,5 +1422,7 @@ document.addEventListener('keydown',function(e){
 });
 render();
 tick();
+paintCal();
+addFromNative();
 </script>
 </body></html>

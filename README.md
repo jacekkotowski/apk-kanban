@@ -1,6 +1,6 @@
 # Little Kanban
 
-A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries.
+A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries. Permissions: notifications (for the end of a focus) and, only if you switch it on, reading your calendar's event times.
 
 <p>
 <img src="docs/screenshots/doing.png" width="200" alt="Doing screen: one card, its next step and a Start button">
@@ -28,6 +28,8 @@ Later versions install over this one and keep your board (same signing key). All
 - **Honest focus time:** only real time is logged; stopping early is fine.
 - **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
 - **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose. Nothing leaves the phone otherwise.
+- **Quick capture:** Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
+- **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
 - Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
 
 ## Help test it

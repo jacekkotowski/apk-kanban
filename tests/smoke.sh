@@ -7,7 +7,7 @@
 # smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
-# smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
+# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -121,6 +121,14 @@ if [ -z "$(find_text '[^"]*1 / 3[^"]*')" ]; then echo "The board does not show 1
 adb shell input tap $VIEWPOS; sleep 2
 adb exec-out screencap -p > smoke_next_step.png
 if [ -z "$(find_text '[^"]*Next step: Write draft[^"]*')" ]; then echo "The parent in Doing does not show its next step (Write draft)"; FAIL=1; fi
+
+# Share to Little Kanban: plain text from another app becomes a card at the top of Later (ShareActivity shows no screen). The board view must show it.
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '"Buy stamps"' -n pl.littlekanban/.ShareActivity > /dev/null 2>&1
+sleep 4
+adb shell input tap $VIEWPOS; sleep 2 # the board view
+adb exec-out screencap -p > smoke_share.png
+if [ -z "$(find_text '[^"]*Buy stamps[^"]*')" ]; then echo "The shared text did not become a card in Later (see smoke_share.png)"; FAIL=1; fi
+adb shell input tap $VIEWPOS; sleep 2 # back to Doing
 
 # Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Typical time to finish) is on the screen.
 MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))" # the menu icon, last in the header
