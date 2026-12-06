@@ -26,8 +26,10 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .p2,.p3{background:color-mix(in srgb,var(--card) 94%,var(--accent))}
 .rank{color:var(--muted);font-size:12px;margin-right:6px}
 .grip{position:absolute;right:0;top:0;bottom:0;width:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;letter-spacing:-5px;touch-action:none}
-.card.sw-l{background:color-mix(in srgb,var(--card) 72%,var(--red));border-left-color:var(--red)}
-.card.sw-r{background:color-mix(in srgb,var(--card) 72%,var(--blue));border-left-color:var(--blue)}
+.swlab{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;font-size:15px;color:var(--muted);pointer-events:none;opacity:0}
+.swlab.fw{color:var(--blue)}.swlab.armed{font-weight:700}
+.card.fly,.dcard.fly{transition:transform .12s ease-in,opacity .12s ease-in}
+.dcard.back{transition:transform .15s}
 .card.ranking{box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:2}
 .card.back{transition:transform .15s}
 .ph{border:2px dashed var(--accent);border-radius:10px;margin:0 0 8px;background:color-mix(in srgb,var(--card) 60%,transparent)}
@@ -84,7 +86,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #doing{height:calc(100% - 52px);overflow-y:auto;padding:4px 16px 24px;max-width:560px;margin:0 auto}
 #doing .today{color:var(--muted);font-size:14px;margin:0 0 14px}
 #doing h2{font-size:20px;margin:6px 0 12px}
-.dcard{background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dcard{position:relative;background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1);touch-action:pan-y;-webkit-user-select:none;user-select:none;will-change:transform}
 .dcard.d1{background:color-mix(in srgb,var(--card) 90%,var(--accent));padding:20px 16px}
 .dmain{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0 0 10px}
 .dmain .rk{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
@@ -222,7 +224,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
   <p><b>Doing</b> is home: up to three cards, the first one large. Tap <b>Start</b>, name a first small step if you like, pick a time. Stopping early still counts as work.</p>
-  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. On the full board (the icon at the top), swipe a card sideways to move it, or hold and drag it. The card's buttons do the same: Previous and Next column, Up, Down, Move to&hellip;</p>
+  <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p>Too big? <b>Split into steps</b>. Every change can be undone for four seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <p class="where" id="hVer"></p>
@@ -357,7 +359,7 @@ function showFamily(fid){
 }
 function runningCard(k){var o=TS.open;return !!o&&String(o.card)===String(k.id)}
 function doingCard(k,i){
-  var d=el('div','dcard'+(i===0?' d1':''));
+  var d=el('div','dcard'+(i===0?' d1':''));d.dataset.id=k.id;d.dataset.ci=B.columns.indexOf(colRole('active'));
   var m=el('button','dmain');m.setAttribute('aria-label',cardLabel(k,'Doing',i+1)+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
   var fb=famBadge(d,k);if(fb)d.appendChild(fb);
   m.appendChild(el('span','rk','#'+(i+1)));
@@ -513,23 +515,63 @@ function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(h
 $('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel()};
 
 // ---- gestures: the state machine is in gesture.js; this part only reads touches and moves things on the page ----
-var cur=null,lastTouchEnd=-1e6,board=$('board');
-function tint(card,side){card.classList.toggle('sw-l',side==='l');card.classList.toggle('sw-r',side==='r')}
+var cur=null,lastTouchEnd=-1e6,board=$('board'),RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)');
+function calm(){return !!(RM&&RM.matches)}
+// Where a swipe sends a card: by the ROLE of its column (Gesture.swipeTarget), and only where the card sheet offers the same button.
+function swipeTo(id,dir,long){
+  var f=find(id);if(!f||!A.moveCard)return null;
+  var to=Gesture.swipeTarget(f.col.role,dir,long,B.columns,f.ci);
+  if(to&&to.role==='done'&&f.card.nextLeaf)return null; // a parent with open steps is finished through its steps
+  return to;
+}
+function swipeText(id,to){
+  var f=find(id);
+  return to.role==='done'?'Finish ✓':to.role==='backlog'?'Later':to.role==='blocked'?'Wait ⏸':to.role==='active'?(f&&f.col.role==='done'?'Reopen':'Doing'):to.name;
+}
+// the label sits in the gap the card uncovers; it fades in with distance and turns bold when the swipe is armed
+function showLabel(c,r){
+  var to=r.ok?swipeTo(c.id,r.dir,r.long):null;
+  if(!to){dropLabel(c);return}
+  if(!c.lab){c.lab=el('span','swlab');c.lab.setAttribute('aria-hidden','true');c.card.appendChild(c.lab)}
+  var w=Math.abs(r.dx),l=c.lab;
+  l.textContent=swipeText(c.id,to);
+  l.className='swlab'+(r.dir>0?' fw':'')+(r.armed?' armed':'');
+  l.style.width=w+'px';l.style.opacity=Math.min(1,w/(Gesture.CFG.commit*c.w));
+  l.style.right=r.dir>0?'100%':'auto';l.style.left=r.dir>0?'auto':'100%';
+}
+function dropLabel(c){if(c.lab){if(c.lab.parentNode)c.lab.parentNode.removeChild(c.lab);c.lab=null}}
 function reset(c){
   clearTimeout(c.timer);
   if(c.dragging)stopDrag(c);
-  c.card.classList.remove('sw-l','sw-r','ranking');
-  c.card.classList.add('back');c.card.style.transform='';
+  dropLabel(c);
+  c.card.classList.remove('ranking','fly');
+  c.card.classList.add('back');c.card.style.transform='';c.card.style.opacity='';
   setTimeout(function(){c.card.classList.remove('back')},200);
 }
 function finish(c){clearTimeout(c.timer);if(cur===c)cur=null}
+// A swipe does what the card sheet's button does: the same guardMove question, the same mv (so the Waiting note and the finish-the-parent note follow), then Undo.
+function swipeGo(c,to){
+  var id=c.id;
+  guardMove(id,to.role,to.id,function(stop){
+    var run=function(){
+      if(stop)A.stopTimer();
+      if(mv(id,to.id,-1)){hideBar();render();tick();bar(to.role==='done'?'Finished':'Moved to '+to.name)}else reset(c);
+    };
+    if(calm()){run();return}
+    c.card.classList.remove('back');c.card.classList.add('fly');
+    c.card.style.transform='translateX('+(c.dir*c.w)+'px)';c.card.style.opacity='0';
+    setTimeout(run,120);
+  },function(){reset(c)},false);
+}
 function apply(c,r){
   var s=r.state,d=r.decision;
   if(s==='swipe-h'){
-    var ok=c.g.target(r.dx)>=0;
     c.card.classList.remove('back');
-    c.card.style.transform='translateX('+(ok?r.dx:r.dx*0.15)+'px)';
-    tint(c.card,ok?(r.dx<0?'l':'r'):null);
+    c.card.style.transform='translateX('+(r.ok?r.dx:r.dx*0.15)+'px)'; // no destination: the card only gives a little (rubber band)
+    c.dir=r.dir;
+    showLabel(c,r);
+    if((r.armed&&!c.armed)||(r.long&&!c.long)){if(A.haptic)A.haptic()} // one tick each time a threshold is crossed upwards
+    c.armed=r.armed;c.long=r.long;
   }else if(s==='rank'){
     c.card.classList.remove('back');c.card.classList.add('ranking');
     c.card.style.transform='translateY('+r.dy+'px)';
@@ -540,15 +582,17 @@ function apply(c,r){
   if(!d)return;
   var id=c.id;
   if(d.type==='scroll'){finish(c)}
-  else if(d.type==='tap'){finish(c);lastTouchEnd=now();try{c.card.focus({preventScroll:true})}catch(x){}openSheet(id)} // focus the card first, so closing the sheet returns here
+  else if(d.type==='tap'){
+    finish(c);
+    if(c.doing)return; // on Doing the buttons and the card itself take the click
+    lastTouchEnd=now();try{c.card.focus({preventScroll:true})}catch(x){}openSheet(id) // focus the card first, so closing the sheet returns here
+  }
   else if(d.type==='spring'||d.type==='cancel'){reset(c);finish(c)}
   else if(d.type==='move'){
-    var to=B.columns[c.ci+d.dir];finish(c);
-    if(!to||!A.moveCard){reset(c);return}
-    guardMove(id,to.role,to.id,function(stop){
-      if(stop)A.stopTimer();
-      if(mv(id,to.id,-1)){hideBar();render();bar('Moved to '+to.name)}else{reset(c)}
-    },function(){reset(c)},false);
+    finish(c);
+    var to=swipeTo(id,d.dir,d.long);
+    if(!to){reset(c);return}
+    c.dir=d.dir;swipeGo(c,to);
   }else if(d.type==='rank'){
     finish(c);
     if(A.shiftCard&&A.shiftCard(''+id,d.steps)){render();bar(d.steps<0?'Moved up':'Moved down')}else reset(c);
@@ -562,35 +606,41 @@ function apply(c,r){
     },function(){render()},false);
   }
 }
-board.addEventListener('touchstart',function(e){
-  if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
-  if(e.target.closest&&e.target.closest('.fb'))return; // the family badge is a button of its own
-  var card=e.target.closest&&e.target.closest('.card');
-  if(!card||!window.Gesture)return;
-  if(cur){clearTimeout(cur.timer);cur=null}
-  var r=card.getBoundingClientRect(),t=e.touches[0];
-  var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,dragging:false,target:null};
-  c.g=Gesture.create({width:r.width,grip:t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length});
-  c.g.down(now(),t.clientX,t.clientY);
-  c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},Gesture.CFG.hold+20);
-  cur=c;
-},{passive:true});
-board.addEventListener('touchmove',function(e){
-  var c=cur;if(!c)return;
-  var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
-  var r=c.g.move(now(),t.clientX,t.clientY);
-  if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault();
-  apply(c,r);
-},{passive:false});
-board.addEventListener('touchend',function(e){
-  var c=cur;if(!c)return;
-  var t=e.changedTouches[0];
-  var r=c.g.up(now(),t.clientX,t.clientY);
-  if(r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
-  apply(c,r);
-},{passive:false});
-board.addEventListener('touchcancel',function(){var c=cur;if(c)apply(c,c.g.cancel())});
-board.addEventListener('contextmenu',function(e){e.preventDefault()});
+// The same handlers serve the board (.card: grip, long-press drag) and the Doing screen (.dcard: swipe only).
+function bindSwipe(root,cls,doing){
+  root.addEventListener('touchstart',function(e){
+    if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
+    if(e.target.closest&&e.target.closest('.fb'))return; // the family badge is a button of its own
+    var card=e.target.closest&&e.target.closest(cls);
+    if(!card||!window.Gesture)return;
+    if(cur){clearTimeout(cur.timer);cur=null}
+    var r=card.getBoundingClientRect(),t=e.touches[0],cf=doing?Gesture.DOING:Gesture.CFG;
+    var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,w:r.width,dir:1,armed:false,long:false,lab:null,doing:doing,dragging:false,target:null};
+    c.g=Gesture.create({width:r.width,grip:!doing&&t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length,cfg:doing?Gesture.DOING:null,
+      offer:function(dir,long){return swipeTo(c.id,dir,long)}});
+    c.g.down(now(),t.clientX,t.clientY);
+    if(isFinite(cf.hold))c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},cf.hold+20);
+    cur=c;
+  },{passive:true});
+  root.addEventListener('touchmove',function(e){
+    var c=cur;if(!c||c.doing!==doing)return;
+    var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
+    var r=c.g.move(now(),t.clientX,t.clientY);
+    if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault(); // never on a tap: the buttons in a card still work
+    apply(c,r);
+  },{passive:false});
+  root.addEventListener('touchend',function(e){
+    var c=cur;if(!c||c.doing!==doing)return;
+    var t=e.changedTouches[0];
+    var r=c.g.up(now(),t.clientX,t.clientY);
+    if(!doing&&r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
+    apply(c,r);
+  },{passive:false});
+  root.addEventListener('touchcancel',function(){var c=cur;if(c&&c.doing===doing)apply(c,c.g.cancel())});
+  root.addEventListener('contextmenu',function(e){if(!doing)e.preventDefault()});
+}
+bindSwipe(board,'.card',false);
+bindSwipe($('doing'),'.dcard',true);
 
 // ---- long-press drag across columns: a floating copy, a dashed placeholder at the drop spot, auto-scroll at the edges ----
 function startDrag(c){

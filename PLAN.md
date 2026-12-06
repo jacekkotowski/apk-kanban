@@ -187,6 +187,8 @@ Orchestrator: the main session (Opus 5.5) — design, review of each diff and CI
 
 Brief: Jacek tried 0.2.0-beta1 on his phone: "swiping works but is a bit unfriendly". He asked for three things: (1) better swipe, (2) quick capture, a distraction note and "Plan it" in the calendar, (3) a weekly review and free time from the calendar. Plan only; Sonnet builds, Opus designs and reviews. Answers from the Q&A of 2026-12-06 are marked **(Jacek)**.
 
+**Status of phase A (alpha1, 0.3.0-alpha1):** built. `gesture.js` has `CFG` ratio 1.2, `long` 0.6, `fling` 0.6 px/ms over `flingWin` 80 ms with `flingMin` 40 px, `Gesture.DOING` (hold Infinity, grip 0), `Gesture.swipeTarget(role, dir, long, columns, idx)` and the state fields `ok`, `armed`, `long`, `dir`; the page asks for destinations through `info.offer`. 109 node checks (was 57). `index.html`: the same handlers serve the board and the Doing screen (`bindSwipe`), the label sits in the gap behind the card, `A.haptic()` ticks once per upward crossing, fly-out 120 ms (none under reduced motion), the move goes through `guardMove` and `mv` like the buttons. `tests/swipe_feel.js` passes 29 of 29 cases on the new page (21 of 29 failed on 0.2, table in 10.4); it skips itself when Playwright is missing, so `tests/run.sh` still runs in CI. Choices where this section was open: `swipeTarget` gives a long swipe only to a Doing card (for every other role long = short; with no Waiting column a long swipe on a Doing card still goes to Later); a custom column needs the card's own column index (`idx`) to find its neighbour; the swipe and the Finish button differ in one place: the card sheet's Finish button is not disabled for a parent with open steps in the 0.2 code (only Start is hidden), but the swipe offers no Finish there, as 10.2 and case (h) say. Headless Chromium sends a touch event only about every 30 ms when each one is awaited, so the harness sends moves without waiting; the 80 ms flick (a) is close to the fling limit and may rarely fail on a loaded machine. Not tested on a phone: the feel of every threshold, the haptic tick, a real thumb against column scroll.
+
 ### 10.1 Why the swipe feels unfriendly (read from the 0.2 code)
 
 1. **Wrong destination.** A swipe moves one column (`gesture.js` `target()`). The columns are Later · Doing · Waiting · Finished, so a swipe right on a Doing card sends it to **Waiting**, not Finished. Finishing is the most common action.
@@ -300,6 +302,42 @@ The person sets the real time in their calendar app and saves there. If there is
    - The review sheet's four pages open (screenshots).
    - "Plan it" needs a calendar app; the emulator image may have none, so only check that the bar says something sensible.
 5. **Only on the phone (Jacek), written in the release notes:** does the swipe feel right (thresholds)? Is the haptic tick noticeable but not annoying? Does share work from the browser and from Gmail? Does "Plan it" open Google Calendar filled in? Is "Free until" correct with a real calendar (declined, all-day and overlapping events)?
+
+**0.2 baseline** (run on the 0.2.0-beta1 page, before any change in phase A; `ASSETS=<copy of app/assets> node tests/swipe_feel.js`; the "expected" column is the NEW behaviour, so the failures are the point):
+
+```
+case                                                                        expected                                what happened            result
+[board] (a) fast flick right 60 px in 80 ms, Doing card                     moves to Finished (21>4)                none                     FAIL
+[board] (b) slow drag right 60 px over 600 ms                               no move                                 none                     ok
+[board] (c) thumb arc 140 px right, rising 70 px                            moves to Finished (21>4)                none                     FAIL
+[board] (d) vertical scroll 200 px, 15 px drift                             no move                                 none                     ok
+[board] (e) long swipe left, released at 65 %                               moves to Waiting (21>3)                 21>1                     FAIL
+[board] (e) label at 45 % and at 65 %                                       "Later" op 1, then "Wait ⏸" bold        no label / no label      FAIL
+[board] (e) haptic ticks on the way to 65 %                                 2 (armed, then long)                    0                        FAIL
+[board] (e) same swipe left released at 45 %                                moves to Later (21>1), 1 tick           21>1, 0 tick(s)          FAIL
+[board] (k) label going right at 15 % and 40 %                              faint "Finish ✓", then bold "Finish ✓"  no label / no label      FAIL
+[board] (k) ticks: armed, back, armed again, back; then release at 10 %     2 ticks, no move                        0 tick(s), none          FAIL
+[board] (h) right swipe on a parent with open steps                         no move, no label                       22>3, no label           FAIL
+[doing] (a) fast flick right 60 px in 80 ms, Doing card                     moves to Finished (21>4)                none                     FAIL
+[doing] (b) slow drag right 60 px over 600 ms                               no move                                 none                     ok
+[doing] (c) thumb arc 140 px right, rising 70 px                            moves to Finished (21>4)                none                     FAIL
+[doing] (d) vertical scroll 200 px, 15 px drift                             no move                                 none                     ok
+[doing] (e) long swipe left, released at 65 %                               moves to Waiting (21>3)                 none                     FAIL
+[doing] (e) label at 45 % and at 65 %                                       "Later" op 1, then "Wait ⏸" bold        no label / no label      FAIL
+[doing] (e) haptic ticks on the way to 65 %                                 2 (armed, then long)                    0                        FAIL
+[doing] (e) same swipe left released at 45 %                                moves to Later (21>1), 1 tick           none, 0 tick(s)          FAIL
+[doing] (k) label going right at 15 % and 40 %                              faint "Finish ✓", then bold "Finish ✓"  no label / no label      FAIL
+[doing] (k) ticks: armed, back, armed again, back; then release at 10 %     2 ticks, no move                        0 tick(s), none          FAIL
+[doing] (h) right swipe on a parent with open steps                         no move, no label                       none, no label           ok
+[board] (f) swipe left on a Later card                                      no move, no label                       none, no label           ok
+[board] Later card swiped right 45 %                                        moves to Doing (11>2)                   11>2                     ok
+[board] Finished card swiped left 45 %                                      reopens in Doing (41>2)                 41>3                     FAIL
+[board] Waiting card swiped right 45 %                                      moves to Doing (31>2)                   31>4                     FAIL
+[doing] (g) tap on the Start button of a Doing card                         time choices open, no move              choices open, none       ok
+[doing] (i) reduced motion: move within 40 ms of the lift                   moved already (21>4)                    none                     FAIL
+[doing] (i2) normal motion: not moved at the lift, moved after the fly-out  none, then 21>4, bar "Finished"         none, then none, bar ""  FAIL
+29 cases, 21 not as expected
+```
 
 ### 10.5 Phases and model routing
 

@@ -69,6 +69,23 @@ else
   echo "The Doing card has no Start button"; FAIL=1
 fi
 
+# Swipe: a fast swipe right (120 ms) on the Doing card finishes it (the foot line says "Finished today 1"); Undo brings it back.
+# Done before the split, while Doing holds only this card. The bar's Undo is looked for by name, else tapped by its place (it lasts only 4 s).
+C=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
+CY=${C#* }
+adb shell input swipe $((W * 15 / 100)) $CY $((W * 85 / 100)) $CY 120; sleep 1
+UN=$(find_once 'Undo the last change'); [ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+adb exec-out screencap -p > smoke_swiped.png
+adb shell input tap $UN; sleep 2
+if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "After a fast swipe right and Undo the card is not back in Doing (see smoke_swiped.png)"; FAIL=1; fi
+adb shell input swipe $((W * 15 / 100)) $CY $((W * 85 / 100)) $CY 120; sleep 3
+if [ -n "$(find_once '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "A fast swipe right on the Doing card did not finish it"; FAIL=1; fi
+if [ -z "$(find_text '[^"]*Finished today: 1[^"]*')" ]; then echo "After the swipe the Finished today count is not 1"; FAIL=1; fi
+UN=$(find_once 'Undo the last change'); [ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+adb shell input tap $UN; sleep 2
+if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Undo after the swipe did not bring the card back"; FAIL=1; fi
+adb exec-out screencap -p > smoke_undone.png
+
 # Split the card into two steps: tap the card, More, Split into steps, type two steps (Enter moves to the next row, Enter in the last row closes the keyboard), Accept.
 # Each step is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card')

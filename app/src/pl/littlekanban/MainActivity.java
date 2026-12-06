@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -17,7 +18,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.2.0-beta1";
+    static final String VERSION = "0.3.0-alpha1";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -134,6 +135,8 @@ public class MainActivity extends Activity {
     /** What the page may ask of Java. Every call returns at once; writes happen in one transaction. */
     final class Bridge {
         @JavascriptInterface public String version() { return VERSION; }
+        // a short tick when a swipe becomes armed; it follows the phone's own vibration setting and needs no permission
+        @JavascriptInterface public void haptic() { runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)); }
         @JavascriptInterface public boolean dark() { return MainActivity.this.dark(); }
         @JavascriptInterface public String board() {
             try { return db.boardJson(); } catch (Exception e) { return "{}"; }
