@@ -49,7 +49,7 @@ Version 0.3.0 has been used on one phone by its author; it has not been tried wi
 - Weekly review: do the counts match your week, and is ten minutes pleasant or too long?
 - Does the "Focus finished" notification come when the phone is locked? Do backup and restore work?
 
-**Notes in Markdown** and the **home-screen widget** are in a pre-release for testing: **[LittleKanban.apk, v0.5.0-beta1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.0-beta1/LittleKanban.apk)**. Share or paste a long Markdown note into a card, fold and unfold its sections, and edit it with the keyboard open; try a large font and TalkBack. Notes have been tested in an emulator and a desktop browser, not on a phone yet.
+**Notes in Markdown** and the **home-screen widget** are in a pre-release for testing: **[LittleKanban.apk, v0.5.0-beta2](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.0-beta2/LittleKanban.apk)**. Share or paste a long Markdown note into a card, fold and unfold its sections, and edit it with the keyboard open; try a large font and TalkBack. Notes have been tested in an emulator and a desktop browser, not on a phone yet.
 
 For the widget: add it (press and hold the home screen, Widgets, Little Kanban), Start a focus from it, lock the phone, look at the clock, Stop from the widget and answer "What did you do?" in the app. Try dark mode and a large font too. Placing the widget and tapping its buttons has not been tested automatically or on a phone yet.
 
