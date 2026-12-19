@@ -250,24 +250,33 @@ if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after le
 # An empty field is not in the screen dump, so the note is reached from the keyboard: the panel takes the focus when it opens,
 # and Tab goes to the title, the first step, then the note (the panel's order).
 PARENT='#[0-9]*, Smoke test card, in [^"]*Open the card'
+# Closing with the keyboard open: its Close button is then behind the keyboard and a tap at the top can land in the tall panel,
+# so Escape closes it (the page's own key for the top sheet; the panel saves on close); Close or the top tap only if it is still open.
+close_card() {
+  adb shell input keyevent 111; sleep 2
+  if [ -n "$(find_once 'Close the card')" ]; then
+    CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+  fi
+}
 NC=$(find_text "$PARENT")
 if [ -n "$NC" ]; then
   adb shell input tap $NC; sleep 2
   adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; sleep 1
   adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
-  CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+  close_card
+  if [ -n "$(find_once 'Close the card')" ]; then echo "The card panel did not close after typing the note"; FAIL=1; show_ui "card panel after typing the note"; fi
   NC=$(find_text "$PARENT"); [ -n "$NC" ] && adb shell input tap $NC; sleep 2
   adb exec-out screencap -p > smoke_note.png
   NS=$(find_text '[^"]*Smoke notes[^"]*')
   if [ -z "$NS" ]; then echo "The note's heading is not shown after reopening the card (see smoke_note.png)"; FAIL=1; show_ui "card panel with the note"
   else
     if [ -n "$(find_once '[^"]*folded line[^"]*')" ]; then echo "The line under the note's heading shows although its section should start folded (see smoke_note.png)"; FAIL=1; fi
-    if [ -z "$(find_once 'Edit note')" ]; then echo "The formatted note has no Edit note button"; FAIL=1; fi
+    if [ -z "$(find_once 'Edit note')" ]; then echo "The formatted note has no Edit note button"; FAIL=1; show_ui "card panel with the note"; fi
     adb shell input tap $NS; sleep 2
     adb exec-out screencap -p > smoke_note_open.png
     if [ -z "$(find_text '[^"]*folded line[^"]*')" ]; then echo "A tap on the note's heading did not unfold its section (see smoke_note_open.png)"; FAIL=1; fi
   fi
-  CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+  close_card
 else echo "Smoke test card is not on the Doing screen for the note step"; FAIL=1; show_ui "Doing before the note step"; fi
 
 adb logcat -d > logcat.txt
