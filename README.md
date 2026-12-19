@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.3.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.3.0/LittleKanban.apk)**, or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.5.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.0/LittleKanban.apk)**, or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
@@ -31,13 +31,13 @@ Later versions install over this one and keep your board (same signing key). All
 - **Quick capture:** Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
 - **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
 - **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
-- **Home-screen widget (0.4.0-beta1):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
+- **Home-screen widget (0.5.0):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
 - **Notes in Markdown (0.5):** paste or type a note; a longer note folds with its triangle, lines starting with # are sections that fold, - and 1. make lists; **Edit** changes it. A long text pasted into an add field gives a title (its beginning) and a note (the whole text).
 - Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
 
 ## Help test it
 
-Version 0.3.0 has been used on one phone by its author; it has not been tried widely. Especially useful to hear:
+Version 0.3.0 has been used on one phone by its author; 0.5.0 was released before a phone test. Neither has been tried widely. Especially useful to hear:
 - Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
 - Is the small haptic tick noticeable but not annoying?
 - Does one-tap Start feel right? Is the question "What did you do?" after a focus welcome or a nuisance?
@@ -49,7 +49,7 @@ Version 0.3.0 has been used on one phone by its author; it has not been tried wi
 - Weekly review: do the counts match your week, and is ten minutes pleasant or too long?
 - Does the "Focus finished" notification come when the phone is locked? Do backup and restore work?
 
-**Notes in Markdown** and the **home-screen widget** are in a pre-release for testing: **[LittleKanban.apk, v0.5.0-beta2](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.0-beta2/LittleKanban.apk)**. Share or paste a long Markdown note into a card, fold and unfold its sections, and edit it with the keyboard open; try a large font and TalkBack. Notes have been tested in an emulator and a desktop browser, not on a phone yet.
+New in 0.5.0 and not yet tried on a phone: **notes in Markdown** and the **home-screen widget**. Share or paste a long text into a card, fold and unfold the note, and edit it with the keyboard open; try a large font and TalkBack.
 
 For the widget: add it (press and hold the home screen, Widgets, Little Kanban), Start a focus from it, lock the phone, look at the clock, Stop from the widget and answer "What did you do?" in the app. Try dark mode and a large font too. Placing the widget and tapping its buttons has not been tested automatically or on a phone yet.
 
