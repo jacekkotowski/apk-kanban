@@ -43,6 +43,17 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .sheet h2{font-size:16px;margin:0 0 8px}
 .sheet input,.sheet textarea,.sheet select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;margin-bottom:8px}
 .sheet textarea{resize:none}
+#sNote{max-height:60vh;overflow-y:auto}
+/* the card note drawn from Markdown (md.js): headings fold, a tap on the text edits it */
+.mdv{border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:var(--card);margin-bottom:4px;overflow-wrap:anywhere;font-size:16px}
+.mdv p{margin:8px 0;white-space:pre-wrap}
+.mdv ul,.mdv ol{margin:8px 0;padding-left:22px}
+.mdv li{margin:2px 0}
+.mdv pre{margin:8px 0;padding:8px;background:var(--col);border-radius:8px;white-space:pre-wrap;font:14px ui-monospace,monospace}
+.mdv code{font:.9em ui-monospace,monospace;background:var(--col);border-radius:4px;padding:0 3px}
+.mdv summary{min-height:48px;box-sizing:border-box;padding:12px 0;font-weight:600;cursor:pointer}
+.mdv .h1>summary{font-size:18px}.mdv .h3>summary{font-size:15px}
+.mdv details>div{padding-left:14px}
 .where{color:var(--muted);font-size:14px;margin:0 0 8px}
 .row{display:flex;gap:8px;margin-bottom:8px}
 .sb{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;padding:0 8px}
@@ -202,6 +213,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
   <input id="sTitle" aria-label="Card title" maxlength="200">
   <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
+  <div class="mdv" id="sNoteView" hidden></div>
+  <div class="row" id="sNoteRow" hidden><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit note</button><button class="sb quiet" id="sNoteAll" hidden></button></div>
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="where" id="sNextHint" hidden></div>
@@ -254,6 +267,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Notes:</b> paste or type plain text or Markdown. A line starting with <b>#</b> is a section that folds; lines starting with - or 1. are lists. Tap the note to edit it.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
   <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
@@ -293,6 +307,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div id="live" aria-live="polite" aria-atomic="true" role="status"></div>
 <div id="swbar" class="off" role="status" aria-live="polite" aria-atomic="true"><span id="swtext"></span><button class="btn" id="swundo" aria-label="Undo the last change">Undo</button></div>
 <script src="gesture.js"></script>
+<script src="md.js"></script>
 <script>
 var A=window.Android||{};
 function $(id){return document.getElementById(id)}
@@ -560,7 +575,7 @@ function renderBoard(){
       var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
       if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
       var sx=sessText(k);if(sx){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');tx.appendChild(se)} // not at the compact density (CSS); the card's label says it
-      var sub=Gesture.Dens.sub(k.note,0,k.logLine);if(sub)tx.appendChild(el('span','sub',sub)); // the first line of the note, else the newest log line; shown only at large density (CSS)
+      var sub=Gesture.Dens.sub(Md.first(k.note),0,k.logLine);if(sub)tx.appendChild(el('span','sub',sub)); // the first line of the note without its Markdown marks, else the newest log line; shown only at large density (CSS)
       d.appendChild(tx);
       var g=el('div','grip','⋮⋮');g.setAttribute('aria-hidden','true');d.appendChild(g); // a touch handle: the card's buttons (Up, Down, Move to…) do the same
       d.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openSheet(k.id)}};
@@ -792,9 +807,9 @@ var S=null; // {id, title, note, next (undefined = never asked), skipped}
 function setMore(on){$('sMoreBox').hidden=!on;$('sMore').setAttribute('aria-expanded',on?'true':'false')}
 function openSheet(id){
   var f=find(id);if(!f)return;
-  S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf};
+  S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf,saved:false};
   $('sNextHint').hidden=!f.card.nextLeaf;$('sNextHint').textContent=f.card.nextLeaf?'Next step: '+f.card.nextLeaf.title+'. Start the step, not this card.':'';
-  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';
+  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteAll=false;noteView();
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
@@ -814,11 +829,49 @@ function saveText(){
   var nx=x===(S.next||'')?null:x;
   if(nx===null&&S.skipped&&S.next===undefined)nx='';
   if(t.trim()===S.title&&n.trim()===S.note&&nx===null)return false;
-  return !!(A.editCard&&A.editCard(''+S.id,t,n,nx));
+  if(!(A.editCard&&A.editCard(''+S.id,t,n,nx)))return false;
+  S.title=t.trim();S.note=n.trim();if(nx!==null)S.next=nx;S.saved=true; // saved while the panel stays open (the note's blur): closing it saves nothing twice
+  return true;
 }
+// ---- the card note: drawn from its Markdown (md.js, PLAN.md 13) with textContent only; a tap on the text or Edit note edits it ----
+var noteAll=false; // "Show all" pressed for this opening of the panel (a view only, never stored)
+function mdInline(parent,parts){parts.forEach(function(x){parent.appendChild(x.t==='text'?document.createTextNode(x.s):el(x.t,null,x.s))})}
+function mdBlocks(parent,blocks){
+  blocks.forEach(function(b){
+    if(b.type==='p'){var p=el('p');b.lines.forEach(function(l,i){if(i)p.appendChild(el('br'));mdInline(p,l)});parent.appendChild(p)}
+    else if(b.type==='list'){var ls=el(b.ordered?'ol':'ul');if(b.ordered&&b.start!==1)ls.start=b.start;b.items.forEach(function(it){var li=el('li');mdInline(li,it);ls.appendChild(li)});parent.appendChild(ls)}
+    else if(b.type==='code')parent.appendChild(el('pre',null,b.text));
+    else{var d=el('details','h'+b.level),sm=el('summary'),bd=el('div');mdInline(sm,b.title);d.appendChild(sm);mdBlocks(bd,b.body);d.appendChild(bd);parent.appendChild(d)} // sections start folded
+  });
+}
+function noteView(){ // the note formatted; an empty note shows only the field, as before
+  var t=$('sNote').value,v=$('sNoteView'),has=!!t.trim();
+  v.textContent='';v.hidden=!has;$('sNoteRow').hidden=!has;$('sNote').hidden=has;
+  if(!has){growNote();return}
+  var r=Md.parse(t),cut=!r.heads&&r.lines>Md.FOLD&&!noteAll;
+  mdBlocks(v,cut?Md.parse(Md.head(t,Md.FOLD)).blocks:r.blocks);
+  $('sNoteAll').hidden=!cut;$('sNoteAll').textContent='Show all ('+r.lines+' lines)';
+}
+function noteEdit(){$('sNoteView').hidden=true;$('sNoteRow').hidden=true;var a=$('sNote');a.hidden=false;growNote();try{a.focus()}catch(e){}}
+function growNote(){var a=$('sNote');if(a.hidden)return;a.style.height='auto';a.style.height=Math.max(48,a.scrollHeight+2)+'px'}
+$('sNote').addEventListener('input',growNote);
+// Leaving the field saves and shows the note formatted again. The switch waits a moment, so the tap that took the focus away
+// (Start, Finish, More...) still lands on its button before the panel's layout changes.
+$('sNote').addEventListener('blur',function(){
+  if(!S||$('sheet').hidden)return;
+  saveText();
+  setTimeout(function(){if(S&&!$('sheet').hidden&&document.activeElement!==$('sNote'))noteView()},200);
+});
+$('sNoteEdit').onclick=noteEdit;
+$('sNoteAll').onclick=function(){noteAll=true;noteView()};
+$('sNoteView').onclick=function(e){
+  if(e.target.closest('summary'))return; // folding a section is not editing
+  if(window.getSelection&&String(window.getSelection()))return; // selecting text to copy is not editing either
+  noteEdit();
+};
 function closeSheet(){
   if(!S){$('sheet').hidden=true;return}
-  var saved=saveText();
+  var saved=saveText()||S.saved;
   S=null;$('sheet').hidden=true;$('scrim').hidden=$('msheet').hidden;
   if(saved){render();bar('Saved')}else if(memoDirty)render();
   memoDirty=false;
@@ -1658,7 +1711,7 @@ if(window.MutationObserver){
   SHEETS.forEach(function(id){mo.observe($(id),{attributes:true,attributeFilter:['hidden']})});
 }
 function focusables(box){
-  return Array.prototype.filter.call(box.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])'),function(x){
+  return Array.prototype.filter.call(box.querySelectorAll('button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])'),function(x){
     return !x.disabled&&!x.hidden&&x.getClientRects().length>0&&!x.closest('[hidden]');
   });
 }

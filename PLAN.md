@@ -588,3 +588,12 @@ Brief: Jacek, 2026-12-19: "I need to be able to paste text or md notes and it sh
 | phase | what | who | release |
 |---|---|---|---|
 | H | `md.js` + `tests/md.js`, the read/edit note in the card panel, the growing textarea, "Show all", the plain board line, smoke step, version 0.5.0-beta1, release notes, How it works | Sonnet builds; **Opus** reviews that no note text reaches `innerHTML`, the focus and tap alternative of Edit note, and that the diff adds nothing beyond 13.1 | 0.5.0-beta1 (pre-release) via the manual release run |
+
+### 13.5 Status of phase H (Opus, 2026-12-19)
+
+Built by the main session (not a Sonnet sub-session: Jacek asked for it directly). `app/assets/md.js` (`parse`, `inline`, `head`, `plain`, `first`, `FOLD` = 5; no DOM), `tests/md.js` (43 checks, picked up by `tests/run.sh`), the card panel's note view (`#sNoteView`, `#sNoteRow` with Edit note and Show all; the page builds nodes with `textContent` and `createTextNode` only), the growing `#sNote` (at most 60 % of the screen high, then it scrolls), the board line through `Md.first`, `summary` added to the focus trap's list, one paragraph in How it works, the smoke step (a note typed with a heading: folded after reopening, open after a tap), version 0.5.0-beta1 (versionCode 16), release notes, README line. Upgrade test still from v0.3.0 (no schema change).
+
+Choices where 13.1 was open: a bare `#` or `#tag` (no space) is text, and a closing `##` is dropped only after a space (`# Learn C#` keeps its `#`); an unclosed fence runs to the end of the note; the blur saves through `saveText`, which now updates `S` so that closing the panel does not save twice; the switch back to the formatted note waits 200 ms, so the tap that took the focus away (Start, Finish, More) still lands on its button; a tap on a section name folds and never edits, and a tap while text is selected does not edit either.
+
+Checked: 623 core, 132 gesture, 43 md checks; the page in desktop Chromium at 390 px, light and dark (32 checks in a cloud-session script, not in the repo: formatted view, folded sections, tap and Enter unfold, 48 px targets, HTML as text, edit, one save, empty note, Show all, plain board line, no page error). Not tested on a phone: the note with the soft keyboard open, TalkBack on a section, a long pasted note via Share.
+

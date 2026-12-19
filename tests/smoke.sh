@@ -9,7 +9,8 @@
 # smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
-# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode).
+# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
+# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -242,6 +243,31 @@ adb shell cmd uimode night no; sleep 4
 adb exec-out screencap -p > smoke_light_again.png
 L=$(python3 tests/dark.py smoke_light_again.png light)
 if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after leaving night mode (light background share: ${L:-0} %)"; FAIL=1; fi
+
+# The card note in Markdown (PLAN.md 13): type a heading and a line into the note of Smoke test card, close the panel, open it again.
+# The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
+NC=$(find_text '[^"]*Smoke test card[^"]*Open the card')
+if [ -n "$NC" ]; then
+  adb shell input tap $NC; sleep 2
+  NF=$(find_text '(Note|Card note)')
+  if [ -n "$NF" ]; then
+    adb shell input tap $NF; sleep 1
+    adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
+    CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+    NC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$NC" ] && adb shell input tap $NC; sleep 2
+    adb exec-out screencap -p > smoke_note.png
+    NS=$(find_text '[^"]*Smoke notes[^"]*')
+    if [ -z "$NS" ]; then echo "The note's heading is not shown after reopening the card (see smoke_note.png)"; FAIL=1; show_ui "card panel with the note"
+    else
+      if [ -n "$(find_once '[^"]*folded line[^"]*')" ]; then echo "The line under the note's heading shows although its section should start folded (see smoke_note.png)"; FAIL=1; fi
+      if [ -z "$(find_once 'Edit note')" ]; then echo "The formatted note has no Edit note button"; FAIL=1; fi
+      adb shell input tap $NS; sleep 2
+      adb exec-out screencap -p > smoke_note_open.png
+      if [ -z "$(find_text '[^"]*folded line[^"]*')" ]; then echo "A tap on the note's heading did not unfold its section (see smoke_note_open.png)"; FAIL=1; fi
+    fi
+    CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+  else echo "The card panel has no note field"; FAIL=1; show_ui "card panel"; fi
+else echo "Smoke test card is not on the Doing screen for the note step"; FAIL=1; fi
 
 adb logcat -d > logcat.txt
 # the page's own errors: the WebView writes console messages to logcat as CONSOLE; an uncaught error or an error message there is a fault
