@@ -2,6 +2,8 @@
 
 Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, javac, d8, zipalign, apksigner (`build.sh`). WebView UI in `app/assets/index.html` (vanilla JS/CSS), a small `@JavascriptInterface` bridge in `MainActivity`, SQLite in `Db.java`. Package `pl.littlekanban`. Interface text is English. Built on the pattern of `jacekkotowski/apk-news-reader` (Stash Reader); leave that repo untouched.
 
+**Lean above all (Jacek, 2026-12-19).** A Kanban board and a focus timer for one person, almost finished. It must organize his life without growing. An addition is made only when it closes a gap found in use on the phone, and it should replace or simplify something where it can. No new screens, settings, permissions or columns in the database unless there is no other way; no streaks, scores, reminders, tags, due dates, sync or accounts. When in doubt, leave it out and say so in one line.
+
 - Plan, decisions, research, phases: `PLAN.md`. One phase at a time; each ends with green CI for the exact commit and a GitHub pre-release.
 - No third-party libraries, no network permission, no account, no analytics, no AI API in the APK.
 - Core classes (listed in `tests/core.txt`) have no Android imports so `bash tests/run.sh` tests them on a PC. Test names are sentences. JS logic that matters (gesture state machine) is tested by `node tests/*.js`.

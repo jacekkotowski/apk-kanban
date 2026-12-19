@@ -546,3 +546,45 @@ Built, awaiting Opus review and a phone: `WidgetModel` (core, `tests/T9.java`, e
 - Resources are read with `getIdentifier` because `build.sh` does not generate an `R` class.
 - Not checked: the Java for the widget was not compiled locally (no Android SDK on the build machine); only CI compiles it. The button's label can be a little out of date when the calendar's free time changes, since the widget is not redrawn on a timer; the start itself uses the length of that moment.
 - Placing the widget and tapping it was not tested on a phone.
+
+## 13. v0.5: notes you can paste into and fold (Opus, 2026-12-19)
+
+Brief: Jacek, 2026-12-19: "I need to be able to paste text or md notes and it should be foldable." Also: "this must be lean as possible" (now the first rule in CLAUDE.md). Plan only: approved as written here, nothing built yet. **Order:** first the phone test of 0.4.0-beta1 (release notes, 5 checks) and 0.4.0; then this phase.
+
+**What the code does now (read 2026-12-19):** the note is a plain `<textarea id="sNote" rows="2">` in the card panel, without a length limit; nothing in it is formatted. Pasting already works: Share from another app puts the text into a new card's note in Later (`Capture`), and the keyboard pastes into the box. The board card at large density shows the note's first line (`Gesture.Dens.sub`). The Markdown export already writes the note under the card as "   - Note: ..." with every following line indented 5 spaces (`Export.java`).
+
+### 13.1 Decisions
+
+- **The note shows formatted; a tap on it edits.** In the card panel the note is drawn read-only. A tap on it, or the 48 px button "Edit note" (the tap alternative and the accessible name), shows the textarea in its place, focused; the textarea grows with its text (no fixed rows). Leaving the field (blur, Done, closing the panel) saves through the existing panel save and shows the formatted note again. An empty note shows only the textarea, as now.
+- **A small Markdown subset, nothing else:**
+  - `#`, `##`, `###` at the start of a line: a section that folds, drawn as a native `<details><summary>` (keyboard, TalkBack and the expanded state come with it). Sections start folded. A section runs to the next heading of the same or a higher level. Text before the first heading is always open.
+  - Lines starting with `- `, `* ` or `1. ` (any number): a list; one level only, deeper indents shown as plain indented text.
+  - `**bold**`, `` `code` ``, and fenced blocks (```) in a monospace block that keeps its line breaks.
+  - A blank line ends a paragraph; a single line break is kept as a line break (people paste lines, not prose).
+  - Everything else stays exactly as typed, `*` and `_` included. The note is never treated as HTML: the renderer builds DOM nodes with `textContent` only, never `innerHTML` of the note.
+- **A long note without headings** shows its first 5 lines and a button "Show all (N lines)"; it is a view only, nothing is stored.
+- **The board card's line** (large density) is the note's first non-empty line with its Markdown marks removed (`# Ideas` shows "Ideas").
+- **Where it lives:** one new file `app/assets/md.js` (pure functions, no DOM in the parser: `parse(text)` returns blocks, `plain(line)` removes the marks; the page turns blocks into nodes), loaded by `index.html`, exported for node like `gesture.js`.
+- **No change** to the database (the note is already TEXT), to Java, to permissions, to backup, CSV or the copy prompt. The Markdown export stays as it is: the note is indented under its card, so a pasted heading stays inside that card's list item.
+- Version 0.5.0-beta1 (versionCode 16), `MainActivity.VERSION`, release notes, one sentence in How it works.
+
+### 13.2 Decided against
+
+- Remembering which sections were open: one more stored state for little gain; sections start folded every time.
+- Checkboxes in notes: they would compete with first steps and Split, which already hold what is to be done.
+- Tappable links: the app has no network permission; a link is shown as text and can be copied.
+- A Paste button: the keyboard already has one, and Share covers pasting from another app.
+- Tables, images, nested lists, a preview toggle, a Markdown toolbar.
+
+### 13.3 Tests
+
+1. **Node, `tests/md.js`** (names are sentences): a heading starts a folded section that ends at the next heading of the same or a higher level; text before the first heading is open; `-`, `*` and `1.` lines make one list; `**bold**` and `` `code` `` are found, a lone `*` is plain text; a fenced block keeps its lines and its marks; `<b>` and `<script>` come out as text; a note without headings over 5 lines reports its line count; `plain("# Ideas")` is "Ideas"; an empty note gives no blocks.
+2. **Page, desktop Chromium at 390 px, light and dark:** a pasted Markdown note folds and unfolds by tap and by keyboard; Edit note → type → close the panel → the formatted note shows the change; the board card at large density shows the plain first line.
+3. **Emulator smoke (CI):** set a note with a heading through the panel, reopen the card, the summary is there and no console error.
+4. **Phone (Jacek):** paste a long Markdown note from another app via Share; fold and unfold; edit it with the keyboard open; large font; TalkBack reads a section as collapsed or expanded.
+
+### 13.4 Phase and model routing
+
+| phase | what | who | release |
+|---|---|---|---|
+| H | `md.js` + `tests/md.js`, the read/edit note in the card panel, the growing textarea, "Show all", the plain board line, smoke step, version 0.5.0-beta1, release notes, How it works | Sonnet builds; **Opus** reviews that no note text reaches `innerHTML`, the focus and tap alternative of Edit note, and that the diff adds nothing beyond 13.1 | 0.5.0-beta1 (pre-release) via the manual release run |
