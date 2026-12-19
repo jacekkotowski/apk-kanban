@@ -632,3 +632,8 @@ Measured on the page (desktop Chromium, 390 px, 2026-12-19): the Doing screen sh
 ### 14.4 Status (Opus, 2026-12-19)
 
 Built as 14.1 says, plus one change found while looking at the screen: #2 and #3 put their small Start at the right of their text, so a slim card is one block (the Doing screen with three cards measured 450 px high instead of 690). Checked: 628 core, 132 gesture, 47 md checks; 34 page checks in desktop Chromium at 390 px, light and dark (cloud-session script, not in the repo). Not tested on a phone: paste from the phone keyboard's clipboard into the add fields, the small Start under a thumb, TalkBack on the whole-note fold.
+
+### 14.5 0.5.0 (Opus, 2026-12-19)
+
+Jacek: "Raise it now", before his phone test of beta2. 0.5.0 (versionCode 18) is beta2's code with the version raised and new release notes that say plainly what is untested on a phone (the widget included). Upgrade test still from v0.3.0, the previous final release.
+
