@@ -53,7 +53,11 @@ eq('windows line ends are read as line ends', 2, M.parse('a\r\nb').blocks[0].lin
 
 var long = 'l1\nl2\nl3\nl4\nl5\nl6\nl7\n\n';
 eq('a note without headings reports its line count, trailing blank lines not counted', [false, 7], [M.parse(long).heads, M.parse(long).lines]);
-eq('head gives the first lines', 'l1\nl2\nl3\nl4\nl5', M.head(long, M.FOLD));
+eq('split gives the first line without marks and the rest', {first: 'Shopping', rest: '- eggs\nmilk'}, M.split('\n## Shopping\n- eggs\nmilk'));
+eq('a note of one line has no rest', {first: 'Buy stamps', rest: ''}, M.split('Buy stamps\n\n'));
+eq('a blank line after the first line is not kept at the start of the rest', {first: 'Title', rest: 'body'}, M.split('Title\n\nbody'));
+eq('a note whose first line opens a fence keeps the fence in the rest', {first: 'x = 1', rest: '```\nx = 1\n```'}, M.split('```\nx = 1\n```'));
+eq('an empty note splits into nothing', {first: '', rest: ''}, M.split(''));
 eq('an empty note gives no blocks', {blocks: [], heads: false, lines: 0}, M.parse(''));
 eq('a note of blank lines gives no blocks', 0, M.parse('\n  \n').blocks.length);
 

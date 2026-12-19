@@ -24,7 +24,6 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .p1 .t{font-size:20px;font-weight:700}.p2 .t,.p3 .t{font-size:17px;font-weight:600}
 .p1{background:color-mix(in srgb,var(--card) 88%,var(--accent))}
 .p2,.p3{background:color-mix(in srgb,var(--card) 94%,var(--accent))}
-.rank{color:var(--muted);font-size:12px;margin-right:6px}
 .grip{position:absolute;right:0;top:0;bottom:0;width:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;letter-spacing:-5px;touch-action:none}
 .swlab{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;font-size:15px;color:var(--muted);pointer-events:none;opacity:0}
 .swlab.fw{color:var(--blue)}.swlab.armed{font-weight:700}
@@ -45,7 +44,9 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .sheet textarea{resize:none}
 #sNote{max-height:60vh;overflow-y:auto}
 /* the card note drawn from Markdown (md.js): headings fold, a tap on the text edits it */
-.mdv{border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:var(--card);margin-bottom:4px;overflow-wrap:anywhere;font-size:16px}
+.notebox{display:flex;align-items:flex-start;gap:2px;margin-bottom:8px}
+.mdv{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);overflow-wrap:anywhere;font-size:16px}
+.mdv .whole>summary{font-weight:400}.mdv .whole>div{padding-left:0}
 .mdv p{margin:8px 0;white-space:pre-wrap}
 .mdv ul,.mdv ol{margin:8px 0;padding-left:22px}
 .mdv li{margin:2px 0}
@@ -88,7 +89,9 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #dlg .sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
 .sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
 .sb.big{min-height:60px;font-size:17px;font-weight:600}
-.sb.go{width:100%;min-height:64px;font-size:20px}
+.sb.go{width:100%;min-height:48px;font-size:17px}
+.sb.lite{flex:none;min-width:104px;background:none;border-color:var(--accent);color:var(--accent);font-weight:600}
+.dcard.slim{display:flex;align-items:center;gap:10px}.dcard.slim .dmain{flex:1;min-width:0;padding:0}.dcard.slim .row{flex:none;margin:0}
 .sb.golow{min-height:48px;padding:0 22px}
 .choices{flex-wrap:wrap}.choices .sb{flex:1 1 68px;padding:0 6px}
 .sb.someday{width:100%;margin:2px 0 8px;color:var(--muted);border-style:dashed;background:none}
@@ -97,12 +100,11 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 #doing{height:calc(100% - 52px);overflow-y:auto;padding:4px 16px 24px;max-width:560px;margin:0 auto}
 #doing .today{color:var(--muted);font-size:14px;margin:0 0 14px}
 #doing h2{font-size:20px;margin:6px 0 12px}
-.dcard{position:relative;background:var(--card);border-radius:16px;padding:16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.1);touch-action:pan-y;-webkit-user-select:none;user-select:none;will-change:transform}
-.dcard.d1{background:color-mix(in srgb,var(--card) 90%,var(--accent));padding:20px 16px}
-.dmain{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0 0 10px}
-.dmain .rk{display:block;color:var(--muted);font-size:13px;margin-bottom:2px}
+.dcard{position:relative;background:var(--card);border-radius:16px;padding:12px;margin:0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.1);touch-action:pan-y;-webkit-user-select:none;user-select:none;will-change:transform}
+.dcard.d1{background:color-mix(in srgb,var(--card) 90%,var(--accent));padding:14px}
+.dmain{display:block;width:100%;min-height:48px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0 0 8px}
 .dmain .t{display:block;font-size:17px;font-weight:600;overflow-wrap:anywhere}
-.d1 .dmain .t{font-size:24px;font-weight:700;line-height:1.25}
+.d1 .dmain .t{font-size:21px;font-weight:700;line-height:1.25}
 .dmain .nx{display:block;color:var(--muted);font-size:15px;margin-top:6px;overflow-wrap:anywhere}
 .d1 .dmain .nx{font-size:17px}
 .dtime{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 0 8px}
@@ -119,6 +121,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .foot button{min-height:48px;min-width:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 8px;text-decoration:underline}
 .foot span{opacity:.6}
 .big3{margin-top:4px}
+.big3 .sb.big{min-height:48px;font-size:16px}
+#sStart{flex:1.6 1 0;white-space:nowrap}
 /* families: a thick stripe in the family colour AND an initial badge (meaning is never by colour alone); progress "2/5" on a parent */
 .card.fam{display:flex;align-items:center;gap:4px;border-left-width:8px;padding-left:4px}
 .dcard.fam{border-left:8px solid var(--fc);position:relative;padding-right:56px}
@@ -174,7 +178,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .card .ses{display:block;color:var(--muted);font-size:13px;margin-top:2px}
 .dens-s .card .ses{display:none}
 .card .sub{display:none;color:var(--muted);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dens-s .card .rank,.dens-s .card .pg,.dens-s .card .wt,.dens-s .card .fb{display:none}
+.dens-s .card .pg,.dens-s .card .wt,.dens-s .card .fb{display:none}
 .dens-s .card.fam{padding-left:10px}
 .dens-s .card{min-height:48px;padding-top:9px;padding-bottom:9px}
 .dens-l .card .sub{display:block}
@@ -213,8 +217,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
   <input id="sTitle" aria-label="Card title" maxlength="200">
   <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
-  <div class="mdv" id="sNoteView" hidden></div>
-  <div class="row" id="sNoteRow" hidden><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit note</button><button class="sb quiet" id="sNoteAll" hidden></button></div>
+  <div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="where" id="sNextHint" hidden></div>
@@ -225,7 +228,6 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div id="sSess"></div>
   <div id="sMoreBox" hidden>
     <div class="where" id="sWhere"></div>
-    <div class="row"><button class="sb" id="sPrev" aria-label="Move to previous column">&larr; Previous column</button><button class="sb" id="sNext" aria-label="Move to next column">Next column &rarr;</button></div>
     <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
     <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
     <div class="row"><button class="sb" id="sPlan" aria-label="Plan in calendar">Plan in calendar</button></div>
@@ -267,7 +269,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
-  <p><b>Notes:</b> paste or type plain text or Markdown. A line starting with <b>#</b> is a section that folds; lines starting with - or 1. are lists. Tap the note to edit it.</p>
+  <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste a long text into an add field: its beginning becomes the title, the rest the note.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
   <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
@@ -352,8 +354,27 @@ $('view').onclick=function(){pick=null;V=V==='doing'?'board':'doing';render()};
 
 // ---- Doing: the home screen. Up to three cards, the first one large; no scores, no streaks, no red ----
 function addTo(col,input){
-  var v=input.value;
-  if(A.addCard&&A.addCard(''+col.id,v)!=='0'){input.value='';hideBar();render()}
+  if(addWith(col.id,input)){input.value='';hideBar();render()}
+}
+// A long text pasted into an empty add field: its beginning is the title, the rest the note (PLAN.md 14.1). Java splits it as it splits
+// a Share (Capture), so both give the same card; the field shows the title and keeps the note until the card is added.
+var PASTE_TITLE=80; // = Capture.MAX_TITLE
+function pasteSplit(inp){
+  inp.addEventListener('paste',function(e){
+    var t=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(!t||inp.value.trim()||!A.capture)return;
+    t=t.replace(/\r\n?/g,'\n').trim();if(t.indexOf('\n')<0&&t.length<=PASTE_TITLE)return;
+    var r=A.capture(t);if(!r)return;
+    e.preventDefault();var i=r.indexOf('\n');
+    inp.value=i<0?r:r.slice(0,i);inp._note=i<0?'':r.slice(i+1);
+    if(inp._note){note('The rest goes into the note');say('The rest goes into the note')}
+  });
+  inp.addEventListener('input',function(){if(!inp.value.trim())inp._note=''});
+}
+function addWith(colId,inp){
+  var n=inp._note||'',r=n&&A.addCardNote?A.addCardNote(''+colId,inp.value,n):(A.addCard?A.addCard(''+colId,inp.value):'0');
+  if(r&&r!=='0'){inp._note='';return true}
+  return false;
 }
 // ---- families: a colour stripe and an initial badge on every card of a family; "2/5" on a parent; tap the badge for the family's cards ----
 function famOf(k){
@@ -421,7 +442,6 @@ function doingCard(k,i){
   var d=el('div','dcard'+(i===0?' d1':''));d.dataset.id=k.id;d.dataset.ci=B.columns.indexOf(colRole('active'));
   var m=el('button','dmain');m.setAttribute('aria-label',cardLabel(k,'Doing',i+1)+(k.nextLeaf?'. Next step: '+k.nextLeaf.title:(k.next?'. First step: '+k.next:''))+'. Open the card');
   var fb=famBadge(d,k);if(fb)d.appendChild(fb);
-  m.appendChild(el('span','rk','#'+(i+1)));
   var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
   if(k.nextLeaf)m.appendChild(el('span','nx','Next step: '+k.nextLeaf.title));
   else if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
@@ -453,13 +473,14 @@ function doingCard(k,i){
   }else{
     // one tap starts with the length used last; "Other length" opens the choice
     var sp=startSpec(),who=k.nextLeaf?'the next step: '+k.nextLeaf.title:k.title;
-    var sr=el('div','row'),g=el('button','sb primary '+(i===0?'go':'golow'),sp.label);
+    var sr=el('div','row'),g=el('button',i===0?'sb primary go':'sb lite',i===0?sp.label:'Start'); // one blue button on the screen: #1's
     g.setAttribute('aria-label','Start focus '+(sp.min?sp.min+' min':'stopwatch')+' on '+who+(sp.adj?' (shortened to your free time)':''));
     var ol=el('button','sb quiet','Other length');ol.setAttribute('aria-label','Other length for '+who);
     if(TS.open){g.disabled=true;ol.disabled=true;g.setAttribute('aria-label','Start focus: a focus already runs on another card')}
+    // #2 and #3 have no Other length of their own: it is in their card panel
     g.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,sp.mode,sp.min,k);else startOn(k.id,sp.mode,sp.min)};
     ol.onclick=function(){pick=k.id;render()};
-    sr.appendChild(g);sr.appendChild(ol);d.appendChild(sr);
+    sr.appendChild(g);if(i===0)sr.appendChild(ol);else d.classList.add('slim');d.appendChild(sr); // #2, #3: the small Start sits right of the text
   }
   return d;
 }
@@ -509,7 +530,7 @@ function renderDoing(){
       b.onclick=function(){if(mv(k.id,act.id,-1)){render();bar('Moved to Doing')}};
       d.appendChild(b);
     });
-    var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.maxLength=200;inp.setAttribute('aria-label','Add something to Doing');
+    var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.maxLength=200;inp.setAttribute('aria-label','Add something to Doing');pasteSplit(inp);
     var ab=el('button','sb primary','Add');ab.type='submit';ab.style.flex='0 0 84px';ab.setAttribute('aria-label','Add it to Doing');
     f.appendChild(inp);f.appendChild(ab);f.onsubmit=function(e){e.preventDefault();inp.blur();addTo(act,inp)};
     d.appendChild(f);
@@ -571,7 +592,6 @@ function renderBoard(){
       d.setAttribute('aria-label',cardLabel(k,c.name,lv)+'. Open the card');
       var fb=famBadge(d,k);if(fb)d.appendChild(fb);
       var tx=el('div','tx');
-      if(lv)tx.appendChild(el('span','rank','#'+lv));
       var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
       if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
       var sx=sessText(k);if(sx){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');tx.appendChild(se)} // not at the compact density (CSS); the card's label says it
@@ -593,8 +613,8 @@ function renderBoard(){
       if(openSomeday[c.id])some.forEach(function(x){draw(x[0],x[1])});
     }
     col.appendChild(list);
-    var f=el('form','add'),inp=el('input');inp.placeholder='Add a card';inp.setAttribute('aria-label','Add a card to '+c.name);
-    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();if(A.addCard&&A.addCard(''+c.id,inp.value)!=='0'){hideBar();render()}};
+    var f=el('form','add'),inp=el('input');inp.placeholder='Add a card';inp.setAttribute('aria-label','Add a card to '+c.name);pasteSplit(inp);
+    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();if(addWith(c.id,inp)){hideBar();render()}};
     col.appendChild(f);m.appendChild(col);
   });
   m.scrollLeft=left;
@@ -809,9 +829,8 @@ function openSheet(id){
   var f=find(id);if(!f)return;
   S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf,saved:false};
   $('sNextHint').hidden=!f.card.nextLeaf;$('sNextHint').textContent=f.card.nextLeaf?'Next step: '+f.card.nextLeaf.title+'. Start the step, not this card.':'';
-  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteAll=false;noteView();
+  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
-  $('sPrev').disabled=f.ci===0;$('sNext').disabled=f.ci===B.columns.length-1;
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
   var fin=colRole('done'),lat=colRole('backlog'),wai=colRole('blocked');
   $('sFinish').disabled=!fin||f.col.role==='done';
@@ -834,7 +853,6 @@ function saveText(){
   return true;
 }
 // ---- the card note: drawn from its Markdown (md.js, PLAN.md 13) with textContent only; a tap on the text or Edit note edits it ----
-var noteAll=false; // "Show all" pressed for this opening of the panel (a view only, never stored)
 function mdInline(parent,parts){parts.forEach(function(x){parent.appendChild(x.t==='text'?document.createTextNode(x.s):el(x.t,null,x.s))})}
 function mdBlocks(parent,blocks){
   blocks.forEach(function(b){
@@ -844,15 +862,15 @@ function mdBlocks(parent,blocks){
     else{var d=el('details','h'+b.level),sm=el('summary'),bd=el('div');mdInline(sm,b.title);d.appendChild(sm);mdBlocks(bd,b.body);d.appendChild(bd);parent.appendChild(d)} // sections start folded
   });
 }
-function noteView(){ // the note formatted; an empty note shows only the field, as before
+function noteView(){ // one line shows as it is; a longer note is one fold named by its first line, folded (PLAN.md 14.1); empty: only the field
   var t=$('sNote').value,v=$('sNoteView'),has=!!t.trim();
-  v.textContent='';v.hidden=!has;$('sNoteRow').hidden=!has;$('sNote').hidden=has;
+  v.textContent='';$('sNoteBox').hidden=!has;$('sNote').hidden=has;
   if(!has){growNote();return}
-  var r=Md.parse(t),cut=!r.heads&&r.lines>Md.FOLD&&!noteAll;
-  mdBlocks(v,cut?Md.parse(Md.head(t,Md.FOLD)).blocks:r.blocks);
-  $('sNoteAll').hidden=!cut;$('sNoteAll').textContent='Show all ('+r.lines+' lines)';
+  var sp=Md.split(t);
+  if(!sp.rest.trim()){v.appendChild(el('p',null,sp.first));return}
+  var d=el('details','whole'),bd=el('div');d.appendChild(el('summary',null,sp.first));mdBlocks(bd,Md.parse(sp.rest).blocks);d.appendChild(bd);v.appendChild(d);
 }
-function noteEdit(){$('sNoteView').hidden=true;$('sNoteRow').hidden=true;var a=$('sNote');a.hidden=false;growNote();try{a.focus()}catch(e){}}
+function noteEdit(){$('sNoteBox').hidden=true;var a=$('sNote');a.hidden=false;growNote();try{a.focus()}catch(e){}}
 function growNote(){var a=$('sNote');if(a.hidden)return;a.style.height='auto';a.style.height=Math.max(48,a.scrollHeight+2)+'px'}
 $('sNote').addEventListener('input',growNote);
 // Leaving the field saves and shows the note formatted again. The switch waits a moment, so the tap that took the focus away
@@ -863,7 +881,6 @@ $('sNote').addEventListener('blur',function(){
   setTimeout(function(){if(S&&!$('sheet').hidden&&document.activeElement!==$('sNote'))noteView()},200);
 });
 $('sNoteEdit').onclick=noteEdit;
-$('sNoteAll').onclick=function(){noteAll=true;noteView()};
 $('sNoteView').onclick=function(e){
   if(e.target.closest('summary'))return; // folding a section is not editing
   if(window.getSelection&&String(window.getSelection()))return; // selecting text to copy is not editing either
@@ -888,8 +905,6 @@ function act(fn,msg,role,destCol,archive){
     var ok=fn(id);render();tick();if(ok)bar(msg);
   },null,archive);
 }
-$('sPrev').onclick=function(){var f=find(S.id),to=B.columns[f.ci-1];act(function(id){return mv(id,to.id,-1)},'Moved to '+to.name,to.role,to.id)};
-$('sNext').onclick=function(){var f=find(S.id),to=B.columns[f.ci+1];act(function(id){return mv(id,to.id,-1)},'Moved to '+to.name,to.role,to.id)};
 $('sUp').onclick=function(){act(function(id){return A.shiftCard(''+id,-1)},'Moved up')};
 $('sDown').onclick=function(){act(function(id){return A.shiftCard(''+id,1)},'Moved down')};
 // A card with steps never leaves orphans: archive the steps too, or keep them (they lose their parent but keep their family).
@@ -1497,11 +1512,12 @@ function oneField(o){
   dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:[
     {label:'Save',primary:true,fn:function(v){
       var t=v.t.trim();if(!t)return 'Write something first';
-      if(!A.addToLater||A.addToLater(t,o.note||'')==='0')return 'Could not add the card';
+      var nt=inp._note||'';if(o.note)nt=nt?nt+'\n\n'+o.note:o.note; // the pasted rest first, then where it was noted
+      if(!A.addToLater||A.addToLater(t,nt)==='0')return 'Could not add the card';
       render();say('Saved to Later');bar('Saved to Later');
     }},{label:'Close'}]});
   var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
-  inp.maxLength=200;inp.enterKeyHint='done';
+  inp.maxLength=200;inp.enterKeyHint='done';pasteSplit(inp);
   inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
 }
 function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}

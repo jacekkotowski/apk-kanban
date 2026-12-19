@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.5.0-beta1";
+    static final String VERSION = "0.5.0-beta2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -277,6 +277,15 @@ public class MainActivity extends Activity {
         /** A card at the top of Later (the capture sheet); same path as sharing. Returns the id, "0" when nothing was added. */
         @JavascriptInterface public String addToLater(String title, String note) {
             try { return "" + db.addToLater(title, note); } catch (Exception e) { return "0"; }
+        }
+        /** A card with a note in this column (a long text pasted into an add field, PLAN.md 14.1); its id, "0" on failure. */
+        @JavascriptInterface public String addCardNote(String columnId, String title, String note) {
+            try { return "" + db.addCard(Long.parseLong(columnId), title, note == null ? "" : note); } catch (Exception e) { return "0"; }
+        }
+        /** A pasted text split as Share splits it (Capture): the title, a line break, then the note; "" when there is nothing. */
+        @JavascriptInterface public String capture(String text) {
+            Capture c = Capture.from(null, text);
+            return c == null ? "" : c.title + "\n" + c.note;
         }
         @JavascriptInterface public boolean calendarOn() { return calOn(); }
         /** "on", "off", or "asking" (the permission dialog is open; the page hears the answer in calendarChanged). */

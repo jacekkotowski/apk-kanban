@@ -39,11 +39,22 @@ final class T6 {
         eq("Windows line ends are understood", "two\nthree", c.note);
         StringBuilder sb = new StringBuilder(); for (int i = 0; i < 250; i++) sb.append('x');
         c = Capture.from(null, sb.toString());
-        eq("a long first line is cut to 200 characters", 200, c.title.length());
-        eq("the cut part is kept in the note", 50, c.note.length());
-        StringBuilder em = new StringBuilder(); for (int i = 0; i < 199; i++) em.append('a'); em.append("😀z");
+        eq("a long first line without a space is cut at 80 characters and gets an ellipsis", sb.substring(0, 80) + "\u2026", c.title);
+        eq("the note keeps the whole long first line", sb.toString(), c.note);
+        String para = "Write the grant report for the foundation, with the budget table and the two letters of support, before Friday";
+        c = Capture.from(null, para + "\nsecond line");
+        eq("a long first line is cut at its last space before 80 characters", "Write the grant report for the foundation, with the budget table and the two\u2026", c.title);
+        eq("the note starts with the whole first line, then the rest", para + "\nsecond line", c.note);
+        String sp = "a " + sb.substring(0, 100);
+        c = Capture.from(null, sp);
+        eq("a space only in the first half of the line is not used for the cut", sp.substring(0, 80) + "\u2026", c.title);
+        StringBuilder exact = new StringBuilder(); for (int i = 0; i < 80; i++) exact.append('y');
+        c = Capture.from(null, exact.toString());
+        eq("a first line of exactly 80 characters is the title as it is", exact.toString(), c.title);
+        eq("and leaves the note empty", "", c.note);
+        StringBuilder em = new StringBuilder(); for (int i = 0; i < 79; i++) em.append('a'); em.append("\uD83D\uDE00z");
         c = Capture.from(null, em.toString());
-        eq("a cut never splits an emoji", 199, c.title.length());
+        eq("a cut never splits an emoji", em.substring(0, 79) + "\u2026", c.title);
         eq("nothing shared makes no card", null, Capture.from(null, null));
         eq("only blanks make no card", null, Capture.from("  ", "\n \r\n"));
     }

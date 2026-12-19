@@ -1,11 +1,12 @@
 package pl.littlekanban;
 
 /**
- * Splits what another app shares (a subject and a text) into a card title and a note (PLAN.md section 10.2, quick capture).
+ * Splits what another app shares (a subject and a text), or a long text pasted into an add field, into a card title and a note
+ * (PLAN.md section 10.2 quick capture, 14.1 paste).
  * No Android imports, so tests/run.sh tests it on a PC.
  */
 final class Capture {
-    static final int MAX_TITLE = 200;
+    static final int MAX_TITLE = 80; // PLAN.md 14.1: a pasted or shared text longer than this gives a title of its beginning
     final String title, note;
 
     private Capture(String title, String note) { this.title = title; this.note = note; }
@@ -18,11 +19,11 @@ final class Capture {
         if (first.isEmpty()) return null;
         StringBuilder note = new StringBuilder();
         String rest = src.substring(src.indexOf(first) + first.length()).trim();
-        if (first.length() > MAX_TITLE) { // the cut part is not lost: it starts the note
-            int cut = MAX_TITLE;
-            if (Character.isHighSurrogate(first.charAt(cut - 1))) cut--;
-            rest = (first.substring(cut).trim() + "\n" + rest).trim();
-            first = first.substring(0, cut).trim();
+        if (first.length() > MAX_TITLE) { // the title is the beginning, cut at a space; the note keeps the whole line, so it reads whole
+            int cut = first.lastIndexOf(' ', MAX_TITLE);
+            if (cut < MAX_TITLE / 2) { cut = MAX_TITLE; if (Character.isHighSurrogate(first.charAt(cut - 1))) cut--; }
+            rest = (first + "\n" + rest).trim();
+            first = first.substring(0, cut).trim() + "\u2026";
         }
         add(note, rest);
         if (!other.equals(src) && !other.equals(first)) add(note, other);

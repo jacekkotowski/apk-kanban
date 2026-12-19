@@ -597,3 +597,38 @@ Choices where 13.1 was open: a bare `#` or `#tag` (no space) is text, and a clos
 
 Checked: 623 core, 132 gesture, 43 md checks; the page in desktop Chromium at 390 px, light and dark (32 checks in a cloud-session script, not in the repo: formatted view, folded sections, tap and Enter unfold, 48 px targets, HTML as text, edit, one save, empty note, Show all, plain board line, no page error). Not tested on a phone: the note with the soft keyboard open, TalkBack on a section, a long pasted note via Share.
 
+
+## 14. v0.5 beta2: friendlier and less cluttered (Opus, 2026-12-19)
+
+Brief: Jacek, testing 0.5.0-beta1 on his phone: "maybe the note shall be folding up and down when I press small triangle"; "if the text is longer and I paste new task why not place the beginning in the title and rest in the note"; "please declutter; reduce the size of buttons for starting 20 min, vertical padding; make interface friendlier". Under the lean rule: nothing new to learn, things removed or made smaller.
+
+Measured on the page (desktop Chromium, 390 px, 2026-12-19): the Doing screen showed three blue Start buttons (#1 64 px high, 20 px text; #2 and #3 48 px) and three "Other length" links; the card panel's Start, Finish and More were 60 px high and "Start 20 min" broke over two lines; More... held 9 buttons in 6 rows.
+
+### 14.1 Decisions
+
+- **The whole note folds with its triangle.** A note of one line shows as that line. A longer note is one fold: its triangle and first line (without marks) show; a tap on the triangle or the line opens or closes the rest, drawn as before (its own sections fold inside). It starts folded. A small **Edit** (accessible name "Edit note", 48 px) sits at the right of the note in place of the "Edit note" row; a tap on the opened text still edits. "Show all (N lines)" is gone (the fold does its job), and with it `Md.head` and `Md.FOLD`.
+- **A long paste into an add field becomes title and note.** In "Add something" (Doing), "Add a card" (board) and the one-field sheets (Add to Later, Note a thought): when the field is empty and the pasted text has more than one line or more than 80 characters, the field gets the beginning as the title and the rest is kept as the note; a quiet bar says "The rest goes into the note". The rule is `Capture.from` (the same as Share, through a new bridge call `capture`), changed for both: the title is the first line; a first line longer than 80 characters (was 200) is cut at its last space (when that is in its second half), and gets "…"; the note then starts with the WHOLE first line, so it reads whole, followed by the rest. A new bridge call `addCardNote(column, title, note)` adds with a note (one transaction, one `create` event, as `addToLater`).
+- **Doing, calmer:**
+  - One blue button on the screen: #1's **Start 20 min**, 48 px high and 17 px text (was 64 px, 20 px).
+  - #2 and #3: a small outlined **Start** at the right of the card text (48 px target, aria-label unchanged: "Start focus 20 min on ..."), and no "Other length" (it is in their card panel).
+  - The visible "#1 #2 #3" go (the order shows it; screen readers still hear "#1, ..."). Also on board cards.
+  - Less vertical padding: card padding 14 px (#1) and 12 px (others), was 20 and 16; gap 10 px, was 12; #1's title 21 px, was 24.
+- **Card panel:** Start, Finish and More 48 px high, 16 px text, Start wider so "Start 20 min" stays on one line. More... loses "Previous column" and "Next column" (Move to... does the same; Finish, Later and Wait are the swipes' tap alternatives).
+- Version 0.5.0-beta2 (versionCode 17), release notes, README, How it works.
+
+### 14.2 Decided against
+
+- Remembering whether a note was open: it starts folded every time.
+- Cutting the title at a sentence end: a first line is usually one thought; 80 characters at a space is predictable.
+- Hiding Start on #2 and #3 completely: beta2 asked for one-tap Start on every Doing card.
+
+### 14.3 Tests
+
+1. Core (`T6`): a long first line is cut at a space before 80 characters with "…"; the note starts with the whole first line; a first line without a space in its second half is cut at 80; an emoji is never split; the old checks for short texts unchanged.
+2. Node (`tests/md.js`): `Md.split` gives the first line without marks and the rest; a note of one line has no rest; a note whose first line opens a fence keeps the fence in the rest.
+3. Page (desktop Chromium, 390 px, light and dark, cloud session): one blue button on Doing; #1's Start 48 px; no visible rank; the note folds and opens by its triangle; Edit edits; a paste of three lines into Add something gives the first line as the title and the bridge receives the rest as the note.
+4. Emulator smoke: the note step holds as it is: "# Smoke notes" then "folded line" is now one fold named "Smoke notes" whose rest is "folded line", folded until the name is tapped.
+
+### 14.4 Status (Opus, 2026-12-19)
+
+Built as 14.1 says, plus one change found while looking at the screen: #2 and #3 put their small Start at the right of their text, so a slim card is one block (the Doing screen with three cards measured 450 px high instead of 690). Checked: 628 core, 132 gesture, 47 md checks; 34 page checks in desktop Chromium at 390 px, light and dark (cloud-session script, not in the repo). Not tested on a phone: paste from the phone keyboard's clipboard into the add fields, the small Start under a thumb, TalkBack on the whole-note fold.

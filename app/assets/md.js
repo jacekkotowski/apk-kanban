@@ -55,8 +55,15 @@
     return {blocks: top, heads: heads, lines: ls.length};
   }
 
-  // The first n lines of the note (for a long note without headings, shown folded with "Show all").
-  function head(text, n) { return lines(text).slice(0, n).join('\n'); }
+  // The whole note as one fold (PLAN.md 14.1): {first: its first line without marks (the fold's name), rest: the text after it}.
+  // When the first line opens a code fence the fence stays whole in the rest, so the name is the first code line and nothing is lost.
+  function split(text) {
+    var ls = lines(text), i = 0;
+    while (i < ls.length && !ls[i].trim()) i++;
+    if (i === ls.length) return {first: '', rest: ''};
+    if (FENCE.test(ls[i])) return {first: first(text), rest: ls.slice(i).join('\n')};
+    return {first: plain(ls[i]), rest: ls.slice(i + 1).join('\n').replace(/^\s*\n/, '')};
+  }
 
   // One line without its marks: "# Ideas" -> "Ideas", "- **eggs**" -> "eggs".
   function plain(line) {
@@ -72,7 +79,7 @@
     return '';
   }
 
-  var api = {parse: parse, inline: inline, head: head, plain: plain, first: first, FOLD: 5};
+  var api = {parse: parse, inline: inline, split: split, plain: plain, first: first};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Md = api;
 })(typeof window !== 'undefined' ? window : this);
