@@ -246,28 +246,29 @@ if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after le
 
 # The card note in Markdown (PLAN.md 13): type a heading and a line into the note of Smoke test card, close the panel, open it again.
 # The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
-NC=$(find_text '[^"]*Smoke test card[^"]*Open the card')
+# The parent is matched by its own label ("#2, Smoke test card, in Doing"): its steps carry the family name "Smoke test card" too.
+# An empty field is not in the screen dump, so the note is reached from the keyboard: the panel takes the focus when it opens,
+# and Tab goes to the title, the first step, then the note (the panel's order).
+PARENT='#[0-9]*, Smoke test card, in [^"]*Open the card'
+NC=$(find_text "$PARENT")
 if [ -n "$NC" ]; then
   adb shell input tap $NC; sleep 2
-  NF=$(find_text '(Note|Card note)')
-  if [ -n "$NF" ]; then
-    adb shell input tap $NF; sleep 1
-    adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
-    CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
-    NC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$NC" ] && adb shell input tap $NC; sleep 2
-    adb exec-out screencap -p > smoke_note.png
-    NS=$(find_text '[^"]*Smoke notes[^"]*')
-    if [ -z "$NS" ]; then echo "The note's heading is not shown after reopening the card (see smoke_note.png)"; FAIL=1; show_ui "card panel with the note"
-    else
-      if [ -n "$(find_once '[^"]*folded line[^"]*')" ]; then echo "The line under the note's heading shows although its section should start folded (see smoke_note.png)"; FAIL=1; fi
-      if [ -z "$(find_once 'Edit note')" ]; then echo "The formatted note has no Edit note button"; FAIL=1; fi
-      adb shell input tap $NS; sleep 2
-      adb exec-out screencap -p > smoke_note_open.png
-      if [ -z "$(find_text '[^"]*folded line[^"]*')" ]; then echo "A tap on the note's heading did not unfold its section (see smoke_note_open.png)"; FAIL=1; fi
-    fi
-    CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
-  else echo "The card panel has no note field"; FAIL=1; show_ui "card panel"; fi
-else echo "Smoke test card is not on the Doing screen for the note step"; FAIL=1; fi
+  adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; sleep 1
+  adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
+  CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+  NC=$(find_text "$PARENT"); [ -n "$NC" ] && adb shell input tap $NC; sleep 2
+  adb exec-out screencap -p > smoke_note.png
+  NS=$(find_text '[^"]*Smoke notes[^"]*')
+  if [ -z "$NS" ]; then echo "The note's heading is not shown after reopening the card (see smoke_note.png)"; FAIL=1; show_ui "card panel with the note"
+  else
+    if [ -n "$(find_once '[^"]*folded line[^"]*')" ]; then echo "The line under the note's heading shows although its section should start folded (see smoke_note.png)"; FAIL=1; fi
+    if [ -z "$(find_once 'Edit note')" ]; then echo "The formatted note has no Edit note button"; FAIL=1; fi
+    adb shell input tap $NS; sleep 2
+    adb exec-out screencap -p > smoke_note_open.png
+    if [ -z "$(find_text '[^"]*folded line[^"]*')" ]; then echo "A tap on the note's heading did not unfold its section (see smoke_note_open.png)"; FAIL=1; fi
+  fi
+  CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
+else echo "Smoke test card is not on the Doing screen for the note step"; FAIL=1; show_ui "Doing before the note step"; fi
 
 adb logcat -d > logcat.txt
 # the page's own errors: the WebView writes console messages to logcat as CONSOLE; an uncaught error or an error message there is a fault
