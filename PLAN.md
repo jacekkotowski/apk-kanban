@@ -641,3 +641,5 @@ Jacek: "Raise it now", before his phone test of beta2. 0.5.0 (versionCode 18) is
 
 Jacek asked whether he can dictate. Yes, with the keyboard's microphone in any field (no permission in the app). He then asked for the title and note rule for dictated text. Decisions: when a card is added from Add something, Add a card or Add to Later and the field holds more than 80 characters (and no pasted note), `longSplit` sends it through `Capture` (bridge `capture`) as a paste is, so the title is the beginning cut at a space with "…" and the note the whole text; the bar says "the rest is in the note". The 200-character limit goes from Add something and Add to Later (it would cut dictation; the title is never longer than 81 characters after the split). The card panel's own title field keeps its 200. Checked: 8 page checks in desktop Chromium (cloud-session script), core and md suites unchanged. Not tested on a phone: dictation itself.
 
+0.5.1 (versionCode 20): Jacek, "raise it to 0.5.1", before CI on 0.5.1-beta1 had finished; the beta was never released. Same code, version and release notes only.
+
