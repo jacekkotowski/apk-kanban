@@ -32,7 +32,7 @@ Later versions install over this one and keep your board (same signing key). All
 - **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
 - **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
 - **Home-screen widget (0.5.0):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
-- **Notes in Markdown (0.5):** paste or type a note; a longer note folds with its triangle, lines starting with # are sections that fold, - and 1. make lists; **Edit** changes it. A long text pasted into an add field gives a title (its beginning) and a note (the whole text).
+- **Notes in Markdown (0.5):** paste or type a note; a longer note folds with its triangle, lines starting with # are sections that fold, - and 1. make lists; **Edit** changes it. A long text pasted, typed or dictated into an add field gives a title (its beginning) and a note (the whole text).
 - Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
 
 ## Help test it

@@ -269,7 +269,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
   <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
-  <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste a long text into an add field: its beginning becomes the title, the rest the note.</p>
+  <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste or dictate a long text into an add field: its beginning becomes the title and the text goes into the note.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
   <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
@@ -354,7 +354,7 @@ $('view').onclick=function(){pick=null;V=V==='doing'?'board':'doing';render()};
 
 // ---- Doing: the home screen. Up to three cards, the first one large; no scores, no streaks, no red ----
 function addTo(col,input){
-  if(addWith(col.id,input)){input.value='';hideBar();render()}
+  var r=addWith(col.id,input);if(r){input.value='';hideBar();render();if(r===2)note('Added: the rest is in the note')}
 }
 // A long text pasted into an empty add field: its beginning is the title, the rest the note (PLAN.md 14.1). Java splits it as it splits
 // a Share (Capture), so both give the same card; the field shows the title and keeps the note until the card is added.
@@ -371,10 +371,17 @@ function pasteSplit(inp){
   });
   inp.addEventListener('input',function(){if(!inp.value.trim())inp._note=''});
 }
+// Typed or dictated: a title over 80 characters is split by the same rule when the card is added (PLAN.md 14.6). True when it split.
+function longSplit(inp){
+  var v=inp.value.trim();if(inp._note||v.length<=PASTE_TITLE||!A.capture)return false;
+  var r=A.capture(v),i=r?r.indexOf('\n'):-1;if(i<0)return false;
+  inp.value=r.slice(0,i);inp._note=r.slice(i+1);return true;
+}
+// Adds the field's card with its note, if any. 0: not added, 1: added, 2: added and a long title was split into title and note.
 function addWith(colId,inp){
-  var n=inp._note||'',r=n&&A.addCardNote?A.addCardNote(''+colId,inp.value,n):(A.addCard?A.addCard(''+colId,inp.value):'0');
-  if(r&&r!=='0'){inp._note='';return true}
-  return false;
+  var sp=longSplit(inp),n=inp._note||'',r=n&&A.addCardNote?A.addCardNote(''+colId,inp.value,n):(A.addCard?A.addCard(''+colId,inp.value):'0');
+  if(r&&r!=='0'){inp._note='';return sp?2:1}
+  return 0;
 }
 // ---- families: a colour stripe and an initial badge on every card of a family; "2/5" on a parent; tap the badge for the family's cards ----
 function famOf(k){
@@ -530,7 +537,7 @@ function renderDoing(){
       b.onclick=function(){if(mv(k.id,act.id,-1)){render();bar('Moved to Doing')}};
       d.appendChild(b);
     });
-    var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.maxLength=200;inp.setAttribute('aria-label','Add something to Doing');pasteSplit(inp);
+    var f=el('form','addrow'),inp=el('input');inp.placeholder='Add something';inp.setAttribute('aria-label','Add something to Doing');pasteSplit(inp);
     var ab=el('button','sb primary','Add');ab.type='submit';ab.style.flex='0 0 84px';ab.setAttribute('aria-label','Add it to Doing');
     f.appendChild(inp);f.appendChild(ab);f.onsubmit=function(e){e.preventDefault();inp.blur();addTo(act,inp)};
     d.appendChild(f);
@@ -614,7 +621,7 @@ function renderBoard(){
     }
     col.appendChild(list);
     var f=el('form','add'),inp=el('input');inp.placeholder='Add a card';inp.setAttribute('aria-label','Add a card to '+c.name);pasteSplit(inp);
-    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();if(addWith(c.id,inp)){hideBar();render()}};
+    f.appendChild(inp);f.onsubmit=function(e){e.preventDefault();inp.blur();var r=addWith(c.id,inp);if(r){hideBar();render();if(r===2)note('Added: the rest is in the note')}};
     col.appendChild(f);m.appendChild(col);
   });
   m.scrollLeft=left;
@@ -1511,13 +1518,13 @@ function backToPlace(){
 function oneField(o){
   dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:[
     {label:'Save',primary:true,fn:function(v){
-      var t=v.t.trim();if(!t)return 'Write something first';
+      var sp=longSplit(inp),t=inp.value.trim();if(!t)return 'Write something first';
       var nt=inp._note||'';if(o.note)nt=nt?nt+'\n\n'+o.note:o.note; // the pasted rest first, then where it was noted
       if(!A.addToLater||A.addToLater(t,nt)==='0')return 'Could not add the card';
-      render();say('Saved to Later');bar('Saved to Later');
+      render();say('Saved to Later');bar(sp?'Saved to Later; the rest is in the note':'Saved to Later');
     }},{label:'Close'}]});
   var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
-  inp.maxLength=200;inp.enterKeyHint='done';pasteSplit(inp);
+  inp.enterKeyHint='done';pasteSplit(inp); // no length limit: a long dictated title is split on Save, never cut
   inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
 }
 function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}

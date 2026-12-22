@@ -1,22 +1,14 @@
-Little Kanban 0.5.0: notes that fold, a calmer Doing screen, and the home-screen widget. Install over 0.3.0 or any beta and your board is kept.
+Little Kanban 0.5.1-beta1 (pre-release): dictate a long thought and it becomes a title and a note. Everything from 0.5.0 is unchanged; install over it and your board is kept.
 
-**Since 0.3.0**
+**New: the title and note rule also for typing and dictating**
+- Dictate (the microphone on your keyboard) or type a long sentence into **Add something**, **Add a card** or **Add to Later**, then press Add (or Save): when it is longer than 80 characters, its beginning, cut at a space, becomes the title ("…" at the end) and the whole text goes into the note. A short bar says "the rest is in the note".
+- These fields no longer cut what you say at 200 characters.
+- The rule is the same as for pasting and for Share since 0.5.0.
 
-**Notes in Markdown**
-- Paste or type plain text or Markdown into a card's note. A note longer than one line folds as a whole: you see a small triangle and its first line; tap to open or close it.
-- Inside, a line starting with `#`, `##` or `###` is a section that folds too; lines starting with `- `, `* ` or `1. ` are lists; `**bold**` and `` `code` `` show as such. Everything else stays exactly as typed.
-- **Edit**, at the right of the note, changes it; leaving the field saves.
+**Please try on the phone**
+1. Tap Add something, tap the keyboard's microphone, say two long sentences, press Add. Open the card: is the title the right beginning and the whole text in the note?
+2. The same with Add to Later (press and hold the app icon).
 
-**Paste a long text, get a title and a note**
-- Paste a long text into an empty **Add something**, **Add a card** or **Add to Later** field: the beginning becomes the title, the whole text goes into the note. A first line longer than 80 characters is cut at a space and ends with "…". Sharing text from another app follows the same rule.
-
-**A calmer Doing screen**
-- One blue button: the first card's **Start 20 min** (smaller than before). The second and third cards have a small **Start** at the right of their text. No "#1 #2 #3" labels; less padding.
-- The card panel's buttons are smaller; More... no longer has "Previous column" and "Next column" (Move to..., Later and Wait do the same).
-
-**The home-screen widget** (from 0.4.0-beta1)
-- Your first card in Doing with **Start**; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
-
-**Not tested on a phone.** This version was released before a phone test, at the author's request. Tested automatically: the rules on a PC (628 core, 132 gesture and 47 note checks), the screens in a desktop browser at phone width in light and dark, and the app in an Android emulator (install over 0.3.0, a focus, a note that folds and opens, the widget's update broadcast). Not tested at all: placing the widget and tapping its buttons, pasting from a phone keyboard, TalkBack, and the end-of-focus notification after a reboot.
+**Not tested on a phone.** Dictation itself is the keyboard's and was not tried. Tested automatically: the rule on a PC, the three fields in a desktop browser at phone width (8 checks), and the app in an Android emulator. Everything listed as untested in 0.5.0 still is (the widget on a phone, TalkBack).
 
 Please report problems in Issues on GitHub, with phone model and Android version.

@@ -637,3 +637,7 @@ Built as 14.1 says, plus one change found while looking at the screen: #2 and #3
 
 Jacek: "Raise it now", before his phone test of beta2. 0.5.0 (versionCode 18) is beta2's code with the version raised and new release notes that say plainly what is untested on a phone (the widget included). Upgrade test still from v0.3.0, the previous final release.
 
+### 14.6 Dictation: the rule on Add too (Opus, 2026-12-22; 0.5.1-beta1)
+
+Jacek asked whether he can dictate. Yes, with the keyboard's microphone in any field (no permission in the app). He then asked for the title and note rule for dictated text. Decisions: when a card is added from Add something, Add a card or Add to Later and the field holds more than 80 characters (and no pasted note), `longSplit` sends it through `Capture` (bridge `capture`) as a paste is, so the title is the beginning cut at a space with "…" and the note the whole text; the bar says "the rest is in the note". The 200-character limit goes from Add something and Add to Later (it would cut dictation; the title is never longer than 81 characters after the split). The card panel's own title field keeps its 200. Checked: 8 page checks in desktop Chromium (cloud-session script), core and md suites unchanged. Not tested on a phone: dictation itself.
+
