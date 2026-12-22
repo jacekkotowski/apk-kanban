@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.5.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.0/LittleKanban.apk)**, or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.5.1](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.5.1/LittleKanban.apk)**, or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
 
@@ -49,7 +49,7 @@ Version 0.3.0 has been used on one phone by its author; 0.5.0 was released befor
 - Weekly review: do the counts match your week, and is ten minutes pleasant or too long?
 - Does the "Focus finished" notification come when the phone is locked? Do backup and restore work?
 
-New in 0.5.0 and not yet tried on a phone: **notes in Markdown** and the **home-screen widget**. Share or paste a long text into a card, fold and unfold the note, and edit it with the keyboard open; try a large font and TalkBack.
+New in 0.5 and not yet tried on a phone: **notes in Markdown** and the **home-screen widget**. Share or paste a long text into a card, fold and unfold the note, and edit it with the keyboard open; try a large font and TalkBack.
 
 For the widget: add it (press and hold the home screen, Widgets, Little Kanban), Start a focus from it, lock the phone, look at the clock, Stop from the widget and answer "What did you do?" in the app. Try dark mode and a large font too. Placing the widget and tapping its buttons has not been tested automatically or on a phone yet.
 
