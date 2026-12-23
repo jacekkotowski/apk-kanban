@@ -1559,14 +1559,14 @@ function vLen(ms){var s=Math.max(1,Math.round(ms/1000));return Math.floor(s/60)+
 function vSpoken(ms){var s=Math.max(1,Math.round(ms/1000));return s<60?s+' seconds':Math.floor(s/60)+' min '+(s%60)+' s'}
 function paintVoice(){
   var box=$('sVoice');box.textContent='';
-  var list=[];try{list=S&&A.voiceNotes?JSON.parse(A.voiceNotes(S.id)):[]}catch(x){}
+  var list=[];try{list=S&&A.voiceNotes?JSON.parse(A.voiceNotes(+S.id)):[]}catch(x){} // +: the id may come as text (data-id), and the bridge reads text as 0
   box.hidden=!list.length;
   list.forEach(function(v){
     var r=el('div','vrow'),on=playing===v.id,p=el('button','sb play'+(on?' primary':''),(on?'■ Stop':'▶ '+vLen(v.ms))+' · '+vWhen(v.created));
     p.setAttribute('aria-label',on?'Stop the voice note':'Play voice note, '+vSpoken(v.ms)+', '+vWhen(v.created));
-    p.onclick=function(){if(playing===v.id){A.voicePlayStop();playing=0}else{playing=v.id;A.voicePlay(v.id)}paintVoice()};
+    p.onclick=function(){if(playing===v.id){A.voicePlayStop();playing=0}else{playing=v.id;A.voicePlay(+v.id)}paintVoice()};
     var d=el('button','sb quiet','Delete');d.setAttribute('aria-label','Delete the voice note of '+vWhen(v.created));
-    d.onclick=function(){dlg({text:'Delete this voice note? The words in the card stay.',buttons:[{label:'Delete',primary:true,fn:function(){if(playing===v.id){A.voicePlayStop();playing=0}A.voiceDelete(v.id);paintVoice();say('Voice note deleted')}},{label:'Keep'}]})};
+    d.onclick=function(){dlg({text:'Delete this voice note? The words in the card stay.',buttons:[{label:'Delete',primary:true,fn:function(){if(playing===v.id){A.voicePlayStop();playing=0}A.voiceDelete(+v.id);paintVoice();say('Voice note deleted')}},{label:'Keep'}]})};
     r.appendChild(p);r.appendChild(d);box.appendChild(r);
   });
 }
