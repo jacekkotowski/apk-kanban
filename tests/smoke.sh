@@ -196,8 +196,10 @@ if [ -n "$AP" ]; then
   adb shell input tap $AP; sleep 2
   MB=$(find_text 'Record a voice note')
   if [ -n "$MB" ]; then
-    adb shell input tap $MB; sleep 3
-    SB2=$(find_text 'Stop and save the voice note'); if [ -n "$SB2" ]; then adb shell input tap $SB2; else echo "No Stop while recording a voice note"; FAIL=1; show_ui "recording"; fi
+    adb shell input tap $MB; sleep 2
+    # Stop if it is still recording; the emulator runs with -noaudio and its silent microphone may already have ended the note by the
+    # "nothing said in 8 s" rule (its reads need not keep real time), which saves it too. Either way the card must be in Later.
+    SB2=$(find_once 'Stop and save the voice note'); if [ -n "$SB2" ]; then adb shell input tap $SB2; else echo "Note: the voice note had stopped by itself before Stop"; fi
     sleep 6
     adb shell input tap $VIEWPOS; sleep 2 # the board view
     VN=$(find_text '[^"]*Voice note [0-9][0-9]:[0-9][0-9][^"]*Open the card')
