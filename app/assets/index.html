@@ -11,6 +11,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.
 header{display:flex;align-items:center;gap:8px;padding:8px 12px;height:52px}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn{min-width:48px;min-height:48px;border:0;background:none;color:var(--fg);font-size:22px;border-radius:12px}
+.btn.plus{font-size:30px;font-weight:300;line-height:1}
 .btn:active{background:var(--col)}
 main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 10px 10px;height:calc(100% - 52px)}
 .col{flex:0 0 86%;max-width:420px;scroll-snap-align:start;scroll-snap-stop:always;background:var(--col);border-radius:14px;display:flex;flex-direction:column;min-height:0}
@@ -210,7 +211,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
+<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn plus" id="add" aria-label="Add to Later">+</button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
 <div id="doing" aria-label="Doing"></div>
 <main id="board" aria-label="Board" hidden></main>
 <div id="scrim" hidden></div>
@@ -268,7 +269,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
-  <p><b>Capture fast:</b> in any app, Share, then Little Kanban, puts the text at the top of Later. Press and hold the app icon for <b>Add to Later</b>. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste or dictate a long text into an add field: its beginning becomes the title and the text goes into the note.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
@@ -341,7 +342,7 @@ function render(){
   vb.innerHTML=V==='doing'?ICON_BOARD:ICON_DOING;
   vb.setAttribute('aria-label',V==='doing'?'Show the full board':'Show Doing');
   $('title').textContent=V==='doing'?'Doing':(B.name||'Little Kanban');
-  $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';
+  $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';$('add').hidden=V!=='doing'; // the board has a field in every column
   if(V==='doing')renderDoing();else renderBoard();
   paintChip();afterMove();
 }
@@ -1528,6 +1529,7 @@ function oneField(o){
   inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
 }
 function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}
+$('add').onclick=openAdd; // the to-do with no fuss: one field, the top of Later (PLAN.md 15)
 function addFromNative(){if(A.takeAdd&&A.takeAdd())openAdd()}
 // a thought during a focus: the timer is not touched
 function noteThought(k){oneField({text:'Note a thought. It goes to Later; the focus keeps running.',label:'Thought',note:'Noted during a focus on '+k.title})}

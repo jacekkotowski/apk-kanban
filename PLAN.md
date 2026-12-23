@@ -643,3 +643,26 @@ Jacek asked whether he can dictate. Yes, with the keyboard's microphone in any f
 
 0.5.1 (versionCode 20): Jacek, "raise it to 0.5.1", before CI on 0.5.1-beta1 had finished; the beta was never released. Same code, version and release notes only.
 
+
+## 15. v0.6: a to-do with no fuss, and short voice notes (Opus, 2026-12-23)
+
+Brief: Jacek, using 0.5.1: "On first screen and widget I need to add a to do note with no fuss. Recording short notes. Please analyse if we can use a) whisper b) the great sound path we have developed in apk-flatraster sound only recorder." Q&A of 2026-12-23: a quick to-do lands at the top of Later; voice = both the text and the clean audio kept on the card; he speaks Polish and English; the widget gets + and 🎤.
+
+### 15.1 Analysis
+
+- **(a) Whisper on the phone: not used.** It needs the internet permission (model download) and onnxruntime-web (a 10+ MB library), both against this app's rules; the model is 41 MB (tiny int8) or 77 MB (base int8) against a 132 KB APK; QuickFilm's Whisper was never timed on his phone and its prompt is English-only; tiny and base are weak in Polish.
+- **(b) The FlatRaster voice path (`pl.dyktafon`): used for the kept audio.** Pure Java, no library; clean audio (denoise, gate, automatic level, limiter); no text.
+- **(c) Android's own speech recognizer: used for the text.** On the phone (`SpeechRecognizer.createOnDeviceSpeechRecognizer`, Android 12+); since Android 13 it can listen to audio the app supplies (`RecognizerIntent.EXTRA_AUDIO_SOURCE`), so one recording is both kept (through the chain) and turned into text; language detection between allowed languages since Android 14. **None of this is measured on his phone yet: step 0 checks it.**
+
+### 15.2 Phases
+
+| phase | what | release |
+|---|---|---|
+| I | **+** in the Doing header ("Add to Later", opens the existing one-field sheet) and **+** on the widget (opens the app with that sheet, the existing `ACTION_ADD` of the shortcut); smoke step; no permission | 0.6.0-beta1 |
+| step 0 | a temporary Voice test in the menu: on-device recognizer availability and languages, the recognizer fed through a pipe in Polish, English and automatic, time from Stop to text, raw against chain-cleaned audio; `docs/speech.md` | 0.6.0-beta2 (his report decides phase J) |
+| J | voice notes: `AudioRecord` 16 kHz, the FlatRaster chain into `files/voice/<id>.wav`, the recognizer's text through `Capture`; schema +1 `voice_notes`; 🎤 in the Add to Later sheet and on the widget (`VoiceActivity`, saves without opening the app); ▶ lines in the card panel; `RECORD_AUDIO` at the first 🎤; audio files not in the backup (said plainly) | 0.6.0-beta3 |
+
+### 15.3 Status of phase I (Opus, 2026-12-23)
+
+Built: `#add` in the header (Doing only; the board has a field in every column), opening `openAdd()`; `w_add` on the widget (`NextWidget.add`, request code 110, `MainActivity.ACTION_ADD`); How it works, README, smoke step (header + → type → Enter → the card is on the board), version 0.6.0-beta1 (versionCode 21). The view and menu icons keep their places (the smoke test taps them by position). Checked: core 628, gesture 132, md 47; 10 page checks in desktop Chromium, light and dark. Not tested on a phone: the widget's + (needs a launcher).
+

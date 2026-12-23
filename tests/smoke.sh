@@ -10,7 +10,7 @@
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
 # smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
-# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded).
+# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -174,6 +174,18 @@ adb shell input tap $VIEWPOS; sleep 2 # the board view
 adb exec-out screencap -p > smoke_share.png
 if [ -z "$(find_text '[^"]*Buy stamps[^"]*')" ]; then echo "The shared text did not become a card in Later (see smoke_share.png)"; FAIL=1; fi
 adb shell input tap $VIEWPOS; sleep 2 # back to Doing
+
+# The to-do with no fuss (PLAN.md 15): + in the Doing header opens "Add to Later" with its field focused; Enter saves to the top of Later.
+AP=$(find_text 'Add to Later')
+if [ -n "$AP" ]; then
+  adb shell input tap $AP; sleep 2
+  CT=$(find_once 'Card title'); [ -n "$CT" ] && adb shell input tap $CT && sleep 1 # the sheet focuses its field itself; the label is tapped too in case the key events miss it
+  adb shell input text "Pay%sthe%sgas%sbill"; adb shell input keyevent 66; sleep 3
+  adb shell input tap $VIEWPOS; sleep 2 # the board view
+  adb exec-out screencap -p > smoke_quick_add.png
+  if [ -z "$(find_text '[^"]*Pay the gas bill[^"]*')" ]; then echo "The to-do from + in the Doing header is not in Later (see smoke_quick_add.png)"; FAIL=1; show_ui "board after the quick add"; fi
+  adb shell input tap $VIEWPOS; sleep 2 # back to Doing
+else echo "The Doing header has no + (Add to Later)"; FAIL=1; show_ui "Doing header"; fi
 
 # Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Typical time to finish) is on the screen.
 MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))" # the menu icon, last in the header
