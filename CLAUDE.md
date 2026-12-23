@@ -6,7 +6,7 @@ Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, jav
 
 - Plan, decisions, research, phases: `PLAN.md`. One phase at a time; each ends with green CI for the exact commit and a GitHub pre-release.
 - No third-party libraries, no network permission, no account, no analytics, no AI API in the APK. One exception (Jacek, 2026-12-23): Opus 1.6.1 with DRED for voice notes (`third_party/opus-1.6.1`, unchanged; `libdred.so` for arm64-v8a and x86_64, built by `build.sh` with the NDK). Its JNI file and the voice chain are copied from FlatRaster; keep them the same as there (each file says where from).
-- Voice notes (PLAN.md 15): `Voice` records 16 kHz, raw sound through a pipe to Android's recognizer in English (Android 13+), clean sound (FlatRaster chain) to DRED q4; the stream is base64 text in `voice_notes.audio` (schema 5), so the backup carries it. `VoiceActivity` is the widget's 🎤. Facts and traps: `docs/speech.md`. DRED on the PC: `bash tests/dred.sh`.
+- Voice notes (PLAN.md 15): `Voice` records 16 kHz, raw sound through a pipe to Android's recognizer in English (Android 13+), clean sound (FlatRaster chain) to DRED q4; the stream is base64 text in `voice_notes.audio` (schema 5), so the backup carries it. `VoiceActivity` is the widget's 🎤; `voiceStart(card)` adds to a card (🎤 beside its note, `Db.addVoiceToCard`), 0 makes a new one. Facts and traps: `docs/speech.md`. DRED on the PC: `bash tests/dred.sh`.
 - Core classes (listed in `tests/core.txt`) have no Android imports so `bash tests/run.sh` tests them on a PC. Test names are sentences. JS logic that matters (gesture state machine) is tested by `node tests/*.js`.
 - minSdk 26, Java 11 source level: avoid `List.of`, `Map.of`, `String.isBlank`, `strip`, `repeat`.
 - Behaviour and statistics read a column's `role` (backlog/active/blocked/done/custom), never its name.
@@ -16,6 +16,7 @@ Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, jav
 - Raise `versionCode`, `versionName` (manifest) and `MainActivity.VERSION` with every release; rewrite `release-notes.md`.
 - Don't call anything working unless the CI run for that exact commit is green. State plainly what was not tested on a phone.
 - Every gesture has a tap alternative in the card sheet (WCAG 2.5.1 / 2.5.7). Touch targets at least 48 px.
+- Sheets (PLAN.md 16): one ✕ at the top right, each action once, plain rows (`.mlist`) for places to go, boxes only for actions on a card, rare things folded.
 - Plain English in docs and commit messages.
 - The WebView text zoom is the pinch density times the phone's font scale (`Pinch.effective`, 70 to 250 %); the page gets the density (`setDensity`) when the fingers are up. Cards show less at 90 % or less and more at 130 % or more (`Gesture.Dens`).
 - Accessibility rules: every control has an accessible name; board and Doing cards read "#1, title, in Doing, 2 of 5 steps finished"; sheets take focus, trap it (the page behind is `inert`) and give it back; notes and timer changes go to the polite live region `#live`; `prefers-reduced-motion` turns transitions off. CSV text cells that start with = + - @ get a leading apostrophe (`Export.safe`).

@@ -10,7 +10,7 @@
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
 # smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
-# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (a voice note's card panel while it plays).
+# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (a card with two voice notes).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -207,6 +207,15 @@ if [ -n "$AP" ]; then
       adb shell input tap $VN; sleep 2
       PB=$(find_text 'Play voice note[^"]*')
       if [ -n "$PB" ]; then adb shell input tap $PB; sleep 4; else echo "The voice note card has no Play"; FAIL=1; show_ui "voice note card"; fi
+      # a second voice note, on this card (🎤 beside its note, PLAN.md 16): the card then has two recordings
+      MC=$(find_text 'Record a voice note on this card')
+      if [ -n "$MC" ]; then
+        adb shell input tap $MC; sleep 2
+        SB3=$(find_once 'Stop and save the voice note'); [ -n "$SB3" ] && adb shell input tap $SB3
+        sleep 6
+        adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1; NP=$(adb shell cat /sdcard/ui2.xml | grep -oE '"(Play|Stop the) voice note[^"]*"' | wc -l)
+        if [ "$NP" -ge 2 ]; then echo "A second voice note on the card: $NP recordings"; else echo "The voice note on the card was not kept ($NP recordings)"; FAIL=1; show_ui "after a voice note on the card"; fi
+      else echo "The card has no Record a voice note on this card"; FAIL=1; show_ui "voice note card"; fi
       adb exec-out screencap -p > smoke_voice.png
       adb shell input keyevent 111; sleep 2 # closes the card
     else echo "The voice note did not become a card in Later"; FAIL=1; show_ui "board after the voice note"; fi
@@ -290,7 +299,7 @@ if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after le
 # The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
 # The parent is matched by its own label ("#2, Smoke test card, in Doing"): its steps carry the family name "Smoke test card" too.
 # An empty field is not in the screen dump, so the note is reached from the keyboard: the panel takes the focus when it opens,
-# and Tab goes to the title, the first step, then the note (the panel's order).
+# and Tab goes to the title, Close, the first step, then the note (the panel's order).
 PARENT='#[0-9]*, Smoke test card, in [^"]*Open the card'
 # Closing with the keyboard open: its Close button is then behind the keyboard and a tap at the top can land in the tall panel,
 # so Escape closes it (the page's own key for the top sheet; the panel saves on close); Close or the top tap only if it is still open.
@@ -303,7 +312,7 @@ close_card() {
 NC=$(find_text "$PARENT")
 if [ -n "$NC" ]; then
   adb shell input tap $NC; sleep 2
-  adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; sleep 1
+  adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; sleep 1
   adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
   close_card
   if [ -n "$(find_once 'Close the card')" ]; then echo "The card panel did not close after typing the note"; FAIL=1; show_ui "card panel after typing the note"; fi

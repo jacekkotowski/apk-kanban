@@ -689,3 +689,29 @@ His decision (2026-12-23), before his Voice test report: "Use DRED, recordings i
 - **CI:** 92ef60f build green (DRED checks in CI: 5 s = 705 bytes, 1128 bit/s; APK 4,175,105 B with `libdred.so` 2,463,360 B arm64-v8a and 2,528,320 B x86_64), smoke failed: the panel showed no Play, because a card opened from the board passes its id as text and a `@JavascriptInterface` `long` reads text as 0 (fixed 63ae937, `+S.id`). 63ae937: the emulator (`-noaudio`) ended the note by the 8 s rule before the test tapped Stop; saved correctly, the step now accepts it (4756a1c). **4756a1c green** (run 51279567668): + → 🎤 Record → Stop → "Voice note HH:MM" in Later → ▶ Play, no crash; upgrade from 0.3.0 passed.
 - **Not tested:** words from a real recognizer (the emulator has none), the sound on a phone (only synthetic sound on the PC), DRED speed on a phone, the widget's 🎤 (`VoiceActivity`), the microphone permission dialog, restore of a backup with voice notes on a phone.
 
+## 16. Calmer menus, and a voice note on every card (2026-12-23, 0.6.0-beta4)
+
+His words: "I need you to think how to declutter the menus. I want each note to have the possibility to take voice notes".
+
+### 16.1 What was cluttered, and the rule used
+
+Every action was a boxed button of the same weight, some actions were offered twice, and every sheet spent a full row (two sheets: two buttons) on Close. The rule: nothing is removed from the app; one Close per sheet, top right (Back and a tap outside still close); an action is offered once per sheet; boxes only for what is done to a card, plain rows for places to go; rarely used things fold.
+
+| sheet | before | now |
+|---|---|---|
+| Menu | 6 boxed buttons + Close | a plain list, the most regular first (Weekly review, Statistics, Backup & export, Edit columns, Free time from my calendar on/off, How it works), ✕ |
+| Card | title, step, note, Start/Finish/More, Other length, Close (6 rows) | title ✕, step, note 🎤, Start ▾ Finish More (4 rows); ▾ is Other length |
+| Card, More | place line, Up/Down, Later/Wait, Plan, Split, Move to…/Archive, and a second list of columns | place with ↑ ↓ in one row; one button per column (→ Later, → Waiting, his own columns); Split, Plan, Archive |
+| Backup & export | 6 equal buttons, 2 Close | Save a backup, Restore; "Export for other apps" folds Markdown and the three CSV files |
+| Statistics, Edit columns, How it works, Weekly review | Close as a box, Statistics twice | ✕ |
+
+→ Finished is not in More: Finish is in the panel. The ids and accessible names are kept, so TalkBack names did not change.
+
+### 16.2 A voice note on every card
+
+🎤 beside the note of every card (hidden when the phone has no DRED library). A tap saves the text being typed, then records at once with the same rules as in Add to Later; Stop, or Cancel to throw it away. The words go to the end of the card's note as a paragraph of their own (`VoiceNote.addWords`), the recording is listed under the note, in one transaction with a `voice` event (`Db.addVoiceToCard`); no words: only the recording is kept and the message says why. No new table or permission. No Undo for it (Delete removes the recording, Edit the words). `voiceStart(card)`: 0 = a new card in Later.
+
+### 16.3 Left out
+
+The Doing screen keeps its "Other length" link (it is not a menu). No mark on board cards that have a recording.
+

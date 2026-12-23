@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.6.0-beta3";
+    static final String VERSION = "0.6.0-beta4";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private android.content.SharedPreferences prefs;
     private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43, REQ_MIC = 44;
     private Voice voice;              // the voice note being recorded (PLAN.md 15), or null
+    private long voiceCard;           // the card it goes to, or 0: a new card at the top of Later
     private Voice.Player player;      // the voice note being played, or null
     static final String ACTION_ADD = "pl.littlekanban.ADD";  // the app icon shortcut "Add to Later"
     private volatile boolean addPending;                    // the shortcut asked for the "Add to Later" sheet; the page picks it up with takeAdd()
@@ -296,9 +297,11 @@ public class MainActivity extends Activity {
         }
         // ---- voice notes (PLAN.md 15): events come back in onVoice({t: level|saved|failed|played}) ----
         @JavascriptInterface public boolean voiceReady() { return Voice.available(); }
-        @JavascriptInterface public void voiceStart() {
+        /** card: the card the note goes to, 0 for a new card at the top of Later. */
+        @JavascriptInterface public void voiceStart(long card) {
             runOnUiThread(() -> {
                 if (voice != null) return;
+                voiceCard = card;
                 if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) startVoice();
                 else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
             });
@@ -504,18 +507,19 @@ public class MainActivity extends Activity {
     private void onVoice(String json) { web.evaluateJavascript("window.onVoice&&onVoice(" + json + ")", null); }
     private void stopPlaying() { if (player != null) { player.stop(); player = null; } }
 
-    /** Records a voice note from the Add to Later sheet; it is saved to the top of Later as soon as it ends (Voice.save). */
+    /** Records a voice note; as soon as it ends it is saved to its card (voiceCard) or as a new card at the top of Later (Voice.save). */
     private void startVoice() {
         if (voice != null) return;
         stopPlaying();
+        final long card = voiceCard;
         voice = new Voice(this, new Voice.Listener() {
             @Override public void level(float l) { onVoice("{\"t\":\"level\",\"v\":" + Math.round(l * 100) / 100.0 + "}"); }
             @Override public void done(String text, String why, byte[] dred, long ms) {
                 voice = null;
-                String title = Voice.save(MainActivity.this, text, dred, ms);
+                String title = card == 0 ? Voice.save(MainActivity.this, text, dred, ms) : db.addVoiceToCard(card, ms, text, dred) ? "" : null;
                 try {
-                    org.json.JSONObject j = new org.json.JSONObject().put("t", title == null ? "failed" : "saved").put("title", title == null ? "" : title);
-                    if (title == null) j.put("why", "The note could not be saved: the board has no Later column");
+                    org.json.JSONObject j = new org.json.JSONObject().put("t", title == null ? "failed" : "saved").put("title", title == null ? "" : title).put("card", card).put("words", text != null && !text.isEmpty());
+                    if (title == null) j.put("why", card == 0 ? "The note could not be saved: the board has no Later column" : "The note could not be saved: the card is no longer on the board");
                     else if (why != null) j.put("why", why);
                     onVoice(j.toString());
                 } catch (Exception ignored) {}

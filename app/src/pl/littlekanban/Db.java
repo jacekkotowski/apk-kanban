@@ -235,16 +235,44 @@ final class Db extends SQLiteOpenHelper {
         try {
             id = addCardRaw(col, title, note);
             if (id <= 0) return 0;
-            long now = System.currentTimeMillis();
-            ContentValues v = new ContentValues();
-            v.put("card_id", id); v.put("created", now); v.put("ms", ms); v.put("audio", VoiceNote.toText(dred));
-            if (text != null && !text.isEmpty()) v.put("text", text);
-            long vid = db.insertOrThrow("voice_notes", null, v);
-            event(db, id, now, "voice", null, null, null, null, "" + vid);
+            insertVoice(db, id, ms, text, dred);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         changed();
         return id;
+    }
+
+    /** The sound of a voice note and its "voice" event; inside the caller's transaction. */
+    private static void insertVoice(SQLiteDatabase db, long card, long ms, String text, byte[] dred) {
+        long now = System.currentTimeMillis();
+        ContentValues v = new ContentValues();
+        v.put("card_id", card); v.put("created", now); v.put("ms", ms); v.put("audio", VoiceNote.toText(dred));
+        if (text != null && !text.isEmpty()) v.put("text", text);
+        long vid = db.insertOrThrow("voice_notes", null, v);
+        event(db, card, now, "voice", null, null, null, null, "" + vid);
+    }
+
+    /** A voice note on a card that exists (PLAN.md 16): its words go to the end of the card's note, its sound is kept beside it. False when the card is gone. */
+    synchronized boolean addVoiceToCard(long card, long ms, String text, byte[] dred) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            String note;
+            try (Cursor c = db.rawQuery("SELECT note FROM cards WHERE id=? AND archived=0", new String[]{"" + card})) {
+                if (!c.moveToFirst()) return false;
+                note = c.getString(0);
+            }
+            if (text != null && !text.trim().isEmpty()) {
+                ContentValues v = new ContentValues();
+                v.put("note", VoiceNote.addWords(note, text));
+                db.update("cards", v, "id=?", new String[]{"" + card});
+            }
+            insertVoice(db, card, ms, text, dred);
+            db.setTransactionSuccessful();
+            undoSnap = null;
+        } finally { db.endTransaction(); }
+        changed();
+        return true;
     }
 
     /** The voice notes of a card, oldest first: [{"id","ms","created"}]. */
@@ -254,15 +282,6 @@ final class Db extends SQLiteOpenHelper {
             while (c.moveToNext()) a.put(new JSONObject().put("id", c.getLong(0)).put("ms", c.getLong(1)).put("created", c.getLong(2)));
         }
         return a.toString();
-    }
-
-    /** How many voice notes each card has, for the card lines on the board. */
-    synchronized java.util.Map<Long, Integer> voiceCounts() {
-        java.util.Map<Long, Integer> m = new java.util.HashMap<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT card_id, COUNT(*) FROM voice_notes GROUP BY card_id", null)) {
-            while (c.moveToNext()) m.put(c.getLong(0), c.getInt(1));
-        }
-        return m;
     }
 
     /** The DRED stream of one voice note, or null. */

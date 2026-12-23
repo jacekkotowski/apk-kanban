@@ -39,9 +39,18 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .add input{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--fg);font-size:16px}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20}
 .vlevel{height:6px;border-radius:3px;background:var(--line);margin:8px 0 4px;overflow:hidden}.vlevel i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+.sb.x{font-size:18px;text-decoration:none!important;color:var(--fg)}.sh .sb.x{min-width:48px;padding:0}
+#sheet .sh{gap:4px}#sheet .sh input{flex:1;margin:0;font-weight:600}
+.noterow{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}.noterow .notebox,.noterow textarea{flex:1;min-width:0;margin-bottom:0}
+.sb.mic{flex:0 0 52px;padding:0;font-size:20px}.sb.len{flex:0 0 48px;padding:0}
+.place{display:flex;gap:8px;align-items:center;margin-bottom:8px}.place .where{flex:1;margin:0}.place .sb{flex:0 0 84px}
+.row.wrap{flex-wrap:wrap}.row.wrap .sb{flex:1 1 auto;padding:0 6px}
+.mlist button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:17px system-ui,sans-serif;text-align:left;padding:0 4px}
+.mlist button:first-child{border-top:0}.mlist button:active{background:var(--col)}.mlist b{font-weight:600;color:var(--muted)}.mlist [aria-checked=true] b{color:var(--accent)}
+.xmore summary{min-height:48px;line-height:48px;font-size:16px;color:var(--muted)}
 .vnotes{margin:6px 0}.vrow{display:flex;gap:8px;align-items:center;margin:4px 0}.vrow .play{flex:1;text-align:left}.vrow .sb{min-height:48px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px 16px;max-height:92%;overflow-y:auto;box-shadow:0 -4px 20px rgba(0,0,0,.3)}
-.sheet[hidden],#scrim[hidden],#sCols[hidden]{display:none}
+.sheet[hidden],#scrim[hidden],.mlist button[hidden]{display:none}
 .sheet h2{font-size:16px;margin:0 0 8px}
 .sheet input,.sheet textarea,.sheet select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--fg);font:16px system-ui,sans-serif;margin-bottom:8px}
 .sheet textarea{resize:none}
@@ -123,7 +132,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:18px;color:var(--muted);font-size:15px}
 .foot button{min-height:48px;min-width:48px;border:0;background:none;color:var(--muted);font:15px system-ui,sans-serif;padding:0 8px;text-decoration:underline}
 .foot span{opacity:.6}
-.big3{margin-top:4px}
+.big3{margin-top:4px;flex-wrap:wrap}.big3 .sb.big{padding:0 5px;white-space:nowrap}
 .big3 .sb.big{min-height:48px;font-size:16px}
 #sStart{flex:1.6 1 0;white-space:nowrap}
 /* families: a thick stripe in the family colour AND an initial badge (meaning is never by colour alone); progress "2/5" on a parent */
@@ -218,34 +227,27 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <main id="board" aria-label="Board" hidden></main>
 <div id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
-  <input id="sTitle" aria-label="Card title" maxlength="200">
+  <div class="sh"><input id="sTitle" aria-label="Card title" maxlength="200"><button class="sb quiet x" id="sClose" aria-label="Close the card">&#10005;</button></div>
   <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
-  <div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
-  <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
+  <div class="noterow"><div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
+  <textarea id="sNote" aria-label="Card note" rows="1" placeholder="Note"></textarea><button class="sb mic" id="sMic" aria-label="Record a voice note on this card" hidden>&#127908;</button></div>
   <div class="vnotes" id="sVoice" hidden></div>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="where" id="sNextHint" hidden></div>
-  <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus 20 min">Start 20 min</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
-  <div class="row"><button class="sb quiet" id="sOther" aria-label="Other length">Other length</button></div>
+  <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus 20 min">Start 20 min</button><button class="sb big len" id="sOther" aria-label="Other length" aria-expanded="false">&#9662;</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
   <div class="row choices" id="sFocusBox" hidden><button class="sb" id="sF10" aria-label="Start focus 10 min">10 min</button><button class="sb primary" id="sF20" aria-label="Start focus 20 min">20 min</button><button class="sb" id="sF50" aria-label="Start focus 50 min">50 min</button><button class="sb" id="sFSw" aria-label="Start focus stopwatch">Stopwatch</button></div>
   <div class="where" id="sBreakText" hidden></div>
   <div id="sSess"></div>
   <div id="sMoreBox" hidden>
-    <div class="where" id="sWhere"></div>
-    <div class="row"><button class="sb" id="sUp" aria-label="Move up one place">Up</button><button class="sb" id="sDown" aria-label="Move down one place">Down</button></div>
-    <div class="row"><button class="sb" id="sLater" aria-label="Move to Later">Later</button><button class="sb" id="sWait" aria-label="Move to Waiting">Wait</button></div>
-    <div class="row"><button class="sb" id="sPlan" aria-label="Plan in calendar">Plan in calendar</button></div>
-    <div class="row"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button></div>
-    <div class="row"><button class="sb" id="sMoveTo" aria-label="Move to a column of your choice">Move to&hellip;</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
-    <div id="sCols" hidden></div>
+    <div class="place"><div class="where" id="sWhere"></div><button class="sb" id="sUp" aria-label="Move up one place">&uarr; Up</button><button class="sb" id="sDown" aria-label="Move down one place">&darr; Down</button></div>
+    <div class="row wrap" id="sCols"></div>
+    <div class="row wrap"><button class="sb" id="sSplit" aria-label="Split this card into smaller steps">Split into steps</button><button class="sb" id="sPlan" aria-label="Plan in calendar">Plan in calendar</button><button class="sb danger" id="sArchive" aria-label="Archive this card">Archive</button></div>
   </div>
-  <div class="row"><button class="sb" id="sClose" aria-label="Close the card">Close</button></div>
 </div>
 <div class="sheet" id="msheet" role="dialog" aria-modal="true" aria-label="Edit columns" hidden>
-  <h2>Edit columns</h2>
+  <div class="sh"><h2>Edit columns</h2><button class="sb quiet x" id="mClose" aria-label="Close column editor">&#10005;</button></div>
   <div id="mList"></div>
   <div class="row" style="margin-top:8px"><input id="mNew" aria-label="Name of a new column" placeholder="New column name" maxlength="40" style="margin-bottom:0"><button class="sb" id="mAdd" aria-label="Add the column" style="flex:0 0 110px">Add column</button></div>
-  <div class="row" style="margin-top:8px"><button class="sb" id="mClose" aria-label="Close column editor">Close</button></div>
 </div>
 <div class="sheet" id="splitsheet" role="dialog" aria-modal="true" aria-label="Split into steps" hidden>
   <h2 id="spTitle">Split into steps</h2>
@@ -258,23 +260,24 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb" id="spCopy" aria-label="Copy a prompt for Claude to the clipboard">Copy prompt for Claude</button></div>
 </div>
 <div class="sheet" id="menusheet" role="dialog" aria-modal="true" aria-label="Menu" hidden>
-  <h2>Menu</h2>
-  <div class="row"><button class="sb big left" id="mnStats" aria-label="Statistics">Statistics</button></div>
-  <div class="row"><button class="sb big left" id="mnRev" aria-label="Weekly review">Weekly review</button></div>
-  <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
-  <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
-  <div class="row"><button class="sb big left" id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar">Show free time from my calendar: off</button></div>
-  <div class="row"><button class="sb big left" id="mnHelp" aria-label="How it works">How it works</button></div>
-  <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
+  <div class="sh"><h2>Menu</h2><button class="sb quiet x" id="mnClose" aria-label="Close the menu">&#10005;</button></div>
+  <div class="mlist">
+    <button id="mnRev" aria-label="Weekly review">Weekly review</button>
+    <button id="mnStats" aria-label="Statistics">Statistics</button>
+    <button id="mnX" aria-label="Backup and export">Backup &amp; export</button>
+    <button id="mnCols" aria-label="Edit columns">Edit columns</button>
+    <button id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar"><span>Free time from my calendar</span><b id="mnCalOn">off</b></button>
+    <button id="mnHelp" aria-label="How it works">How it works</button>
+  </div>
 </div>
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
-  <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
-  <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
+  <div class="sh"><h2>How it works</h2><button class="sb quiet x" id="hClose" aria-label="Close How it works">&#10005;</button></div>
+  <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> (<b>&#9662;</b> in a card) offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
-  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. <b>🎤 Record</b> there, or 🎤 on the widget, takes a voice note in English: what you say becomes the card, and the recording is kept in the card (Play, Delete) and in the backup. It stops by itself after a pause, or at one minute. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. <b>🎤 Record</b> there, or 🎤 on the widget, takes a voice note in English: what you say becomes the card, and the recording is kept in the card (Play, Delete) and in the backup. <b>🎤</b> beside the note of any card adds to that card: the words at the end of its note, the recording under it. It stops by itself after a pause, or at one minute. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste or dictate a long text into an add field: its beginning becomes the title and the text goes into the note.</p>
-  <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
+  <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
   <p><b>Weekly review:</b> about 10 minutes, once a week: what you finished, what is waiting, what to do next week, what to let go of. It is in the menu; on your review day a quiet line also offers it on Doing.</p>
   <p>Letting go archives a card: it stays in backups and exports. Nothing is scored or compared with other weeks.</p>
@@ -283,29 +286,28 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p class="where" id="hVer"></p>
 </div>
 <div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-label="Weekly review" hidden>
-  <div class="sh"><h2>Weekly review</h2><button class="sb" id="rClose" aria-label="Close the weekly review">Close</button></div>
+  <div class="sh"><h2>Weekly review</h2><button class="sb quiet x" id="rClose" aria-label="Close the weekly review">&#10005;</button></div>
   <div class="rnav"><button class="sb" id="rBack" aria-label="Previous page">Back</button><span class="rc" id="rCount"></span><button class="sb" id="rNext" aria-label="Next page">Next</button></div>
   <div id="rBody"></div>
 </div>
 <div class="sheet" id="stsheet" role="dialog" aria-modal="true" aria-label="Statistics" hidden>
-  <div class="sh"><h2>Statistics</h2><button class="sb" id="stClose" aria-label="Close statistics">Close</button></div>
+  <div class="sh"><h2>Statistics</h2><button class="sb quiet x" id="stClose" aria-label="Close statistics">&#10005;</button></div>
   <div class="row choices" id="stPer" role="group" aria-label="Period"></div>
   <div id="stBody"></div>
-  <div class="row"><button class="sb" id="stClose2" aria-label="Close statistics">Close</button></div>
 </div>
 <div class="sheet" id="xsheet" role="dialog" aria-modal="true" aria-label="Backup and export" hidden>
-  <div class="sh"><h2>Backup &amp; export</h2><button class="sb" id="xClose" aria-label="Close backup and export">Close</button></div>
-  <div class="where">Files are saved where you choose, with Android's own file dialog. Nothing leaves the phone by itself.</div>
-  <h3>Backup</h3>
-  <div class="row"><button class="sb" id="xBackup" aria-label="Save a backup file of everything (JSON)">Save a backup (JSON)</button></div>
-  <div class="row"><button class="sb" id="xRestore" aria-label="Restore the board from a backup file">Restore from a backup</button></div>
-  <h3>Export</h3>
-  <div class="row"><button class="sb" id="xMd" aria-label="Export the board as a Markdown page">Board as Markdown</button></div>
-  <div class="row"><button class="sb" id="xCsvS" aria-label="Export focus sessions as a CSV file">Focus sessions (CSV)</button></div>
-  <div class="row"><button class="sb" id="xCsvI" aria-label="Export work intervals as a CSV file">Work intervals (CSV)</button></div>
-  <div class="row"><button class="sb" id="xCsvE" aria-label="Export card events as a CSV file">Card events (CSV)</button></div>
+  <div class="sh"><h2>Backup &amp; export</h2><button class="sb quiet x" id="xClose" aria-label="Close backup and export">&#10005;</button></div>
+  <div class="row"><button class="sb primary" id="xBackup" aria-label="Save a backup file of everything (JSON)">Save a backup</button><button class="sb" id="xRestore" aria-label="Restore the board from a backup file">Restore</button></div>
+  <div class="where">A backup holds everything, voice notes too. You choose where the file goes.</div>
+  <details class="xmore"><summary>Export for other apps</summary>
+    <div class="mlist">
+      <button id="xMd" aria-label="Export the board as a Markdown page">Board (Markdown)</button>
+      <button id="xCsvS" aria-label="Export focus sessions as a CSV file">Focus sessions (CSV)</button>
+      <button id="xCsvI" aria-label="Export work intervals as a CSV file">Work intervals (CSV)</button>
+      <button id="xCsvE" aria-label="Export card events as a CSV file">Card events (CSV)</button>
+    </div>
+  </details>
   <div class="where" id="xMsg" role="status" aria-live="polite"></div>
-  <div class="row"><button class="sb" id="xClose2" aria-label="Close backup and export">Close</button></div>
 </div>
 <div id="wnote" role="status" aria-live="polite" hidden></div>
 <div id="dscrim" hidden></div>
@@ -844,10 +846,9 @@ function openSheet(id){
   $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();paintVoice();
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
-  var fin=colRole('done'),lat=colRole('backlog'),wai=colRole('blocked');
+  var fin=colRole('done');
   $('sFinish').disabled=!fin||f.col.role==='done';
-  $('sLater').disabled=!lat||f.col.role==='backlog';$('sWait').disabled=!wai||f.col.role==='blocked';
-  $('sCols').hidden=true;$('sCols').textContent='';$('sFocusBox').hidden=true;setMore(false);
+  paintCols(f,fin);$('sMic').hidden=!(A.voiceReady&&A.voiceReady());showLengths(false);setMore(false);
   var sp=startSpec();[10,20,50].forEach(function(m){var b=$('sF'+m);b.classList.toggle('primary',m===sp.min);b.setAttribute('aria-label','Start focus '+m+' min'+(m===sp.min&&sp.adj?' (suggested for your free time)':''))});
   $('sFSw').classList.toggle('primary',sp.min===0);
   $('scrim').hidden=false;$('sheet').hidden=false;
@@ -931,19 +932,17 @@ $('sArchive').onclick=function(){
     {label:'Cancel'}]});
 };
 $('sFinish').onclick=function(){var d=colRole('done');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Finished',d.role,d.id)};
-$('sLater').onclick=function(){var d=colRole('backlog');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Moved to '+d.name,d.role,d.id)};
-$('sWait').onclick=function(){var d=colRole('blocked');if(!d)return;act(function(id){return mv(id,d.id,-1)},'Moved to '+d.name,d.role,d.id)};
 $('sMore').onclick=function(){setMore($('sMoreBox').hidden)};
-$('sMoveTo').onclick=function(){
-  var f=find(S.id),box=$('sCols');box.textContent='';
+// More…: one button for each column the card can go to; Finished has its own button in the panel
+function paintCols(f,fin){
+  var box=$('sCols');box.textContent='';
   B.columns.forEach(function(c){
-    if(c.id===f.col.id)return;
-    var b=el('button','sb',c.name);b.style.cssText='width:100%;margin-bottom:8px';b.setAttribute('aria-label','Move to column '+c.name);
+    if(c.id===f.col.id||(fin&&c.id===fin.id))return;
+    var b=el('button','sb','→ '+c.name);b.setAttribute('aria-label','Move to '+c.name);
     b.onclick=function(){act(function(id){return mv(id,c.id,-1)},'Moved to '+c.name,c.role,c.id)};
     box.appendChild(b);
   });
-  box.hidden=!box.hidden;
-};
+}
 $('sClose').onclick=closeSheet;
 $('scrim').onclick=function(){
   if(!$('sheet').hidden)closeSheet();
@@ -1164,7 +1163,7 @@ function typical(c){return c.median>=0?dur(c.median):'after 3 finished'} // the 
 function tile(k,v,wide){var t=el('div','tile'+(wide?' wide':''));t.appendChild(el('div','k',k));t.appendChild(el('div','v',v));return t}
 function openStats(){$('scrim').hidden=false;$('stsheet').hidden=false;paintStats()}
 function closeStats(){$('stsheet').hidden=true;$('scrim').hidden=true}
-$('stClose').onclick=closeStats;$('stClose2').onclick=closeStats;
+$('stClose').onclick=closeStats;
 function paintStats(){
   var r={};try{r=JSON.parse(A.stats?A.stats(''+per):'{}')}catch(e){}
   var pb=$('stPer');pb.textContent='';
@@ -1237,7 +1236,7 @@ function paintStats(){
 // ---- backup and export: Android's own file dialogs; the outcome is picked up by pollFile() ----
 function openX(){$('xMsg').textContent='';$('scrim').hidden=false;$('xsheet').hidden=false}
 function closeX(){$('xsheet').hidden=true;$('scrim').hidden=true}
-$('xClose').onclick=closeX;$('xClose2').onclick=closeX;
+$('xClose').onclick=closeX;
 function sayX(m){$('xMsg').textContent=m;note(m)}
 function ask(kind){if(!(A.exportFile&&A.exportFile(kind)))sayX('Could not open the file dialog')}
 $('xBackup').onclick=function(){ask('backup')};
@@ -1489,7 +1488,8 @@ function startFocus(mode,min,remember){
 // Start in the card panel: one tap starts with the length used last; "Other length" shows 10 · 20 · 50 · Stopwatch, and choosing one starts and is remembered.
 // The first step stays an optional field in the panel.
 $('sStart').onclick=function(){var sp=startSpec();startFocus(sp.mode,sp.min)};
-$('sOther').onclick=function(){$('sFocusBox').hidden=!$('sFocusBox').hidden};
+function showLengths(on){$('sFocusBox').hidden=!on;$('sOther').setAttribute('aria-expanded',on?'true':'false')}
+$('sOther').onclick=function(){showLengths($('sFocusBox').hidden)};
 $('sF10').onclick=function(){startFocus('countdown',10,true)};
 $('sF20').onclick=function(){startFocus('countdown',20,true)};
 $('sF50').onclick=function(){startFocus('countdown',50,true)};
@@ -1537,21 +1537,34 @@ function oneField(o){
 function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title',voice:true})}
 // ---- voice notes (PLAN.md 15): 🎤 in Add to Later records; the note is saved to the top of Later when it ends (Java: Voice.save) ----
 var voiceRec=false,playing=0;
-function micButton(inp,sv){
+function micButton(inp,sv,card){
   var box=$('dlg'),mic=el('button','sb','🎤 Record'),lv=el('div','vlevel');lv.appendChild(el('i'));lv.hidden=true;
   mic.id='dlgMic';mic.setAttribute('aria-label','Record a voice note');
   box.insertBefore(mic,sv);box.insertBefore(lv,mic);
   mic.onclick=function(){
-    if(!voiceRec){voiceRec=true;A.voiceStart();mic.textContent='■ Stop';mic.setAttribute('aria-label','Stop and save the voice note');mic.classList.add('primary');sv.hidden=true;inp.disabled=true;lv.hidden=false;
-      box.querySelector('p').textContent='Listening… say your to-do. It stops by itself after a pause.';say('Listening')}
+    if(!voiceRec){voiceRec=true;A.voiceStart(card||0);mic.textContent='■ Stop';mic.setAttribute('aria-label','Stop and save the voice note');mic.classList.add('primary');lv.hidden=false;if(inp){inp.disabled=true;sv.hidden=true}
+      box.querySelector('p').textContent='Listening… say your '+(inp?'to-do':'note')+'. It stops by itself after a pause.';say('Listening')}
     else{A.voiceStop();mic.disabled=true;mic.textContent='Saving…'}
   };
+}
+// 🎤 beside a card's note (PLAN.md 16): records at once; the words go to the end of the note, the sound under it
+$('sMic').onclick=function(){
+  if(!S||dlgOpen)return;
+  saveText(); // the words are added to the saved note
+  if(playing){A.voicePlayStop();playing=0;paintVoice()}
+  dlg({text:'Voice note',buttons:[{label:'Cancel'}]});
+  micButton(null,$('dlg').querySelector('button'),+S.id);$('dlgMic').click();
+};
+function voiceOnCard(e){
+  var f=S&&find(S.id),m=e.words?'Added to the note':'Recording kept in the card'+(e.why?' (no words: '+e.why+')':'');
+  if(f&&+S.id===e.card){S.note=f.card.note||'';$('sNote').value=S.note;noteView();paintVoice()}
+  say(m);info(m,e.why?8000:4000);
 }
 function closeVoice(){if(voiceRec){voiceRec=false;if(A.voiceCancel)A.voiceCancel()}}
 function onVoice(e){
   if(e.t==='level'){var i=document.querySelector('#dlg .vlevel i');if(i)i.style.width=Math.round(Math.min(1,e.v)*100)+'%';return}
   if(e.t==='played'){if(playing===e.id){playing=0;paintVoice()}return}
-  if(e.t==='saved'){voiceRec=false;closeDlg();render();var m='Added to Later: '+e.title+(e.why?' (no words: '+e.why+')':'');say(m);info(m,e.why?8000:4000);return}
+  if(e.t==='saved'){voiceRec=false;closeDlg();render();if(e.card){voiceOnCard(e);return}var m='Added to Later: '+e.title+(e.why?' (no words: '+e.why+')':'');say(m);info(m,e.why?8000:4000);return}
   if(e.t==='failed'){voiceRec=false;if(dlgOpen&&$('dlgMic'))closeDlg();say(e.why);info(e.why,8000)}
 }
 function vWhen(ms){var d=new Date(ms),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return d.getDate()+' '+M[d.getMonth()]+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
@@ -1579,7 +1592,7 @@ function refreshNow(){if(!topSheet())render()}
 // the menu switch for free time from the calendar; the permission is asked when it is switched on
 function paintCal(){
   var on=!!(A.calendarOn&&A.calendarOn()),b=$('mnCal');
-  b.setAttribute('aria-checked',on?'true':'false');b.textContent='Show free time from my calendar: '+(on?'on':'off');
+  b.setAttribute('aria-checked',on?'true':'false');$('mnCalOn').textContent=on?'on':'off';
 }
 function calendarChanged(ok){paintCal();render();say(ok?'Calendar free time is on':'Calendar not allowed, free time stays off')}
 $('mnCal').onclick=function(){
@@ -1589,7 +1602,6 @@ $('mnCal').onclick=function(){
   if(r==='on')say('Calendar free time is on');else if(r==='off')say('Calendar free time is off');
 };
 $('mnCal').hidden=!A.setCalendar;
-$('mnCal').parentNode.hidden=!A.setCalendar;
 // Plan it: the calendar app's own new-event screen, filled in; nothing is stored here
 $('sPlan').onclick=function(){
   var f=S&&find(S.id);if(!f)return;

@@ -1,19 +1,20 @@
-Little Kanban 0.6.0-beta3 (pre-release): voice notes. Everything from 0.6.0-beta1 is kept; the Voice test of beta2 is gone. Install over it and your board is kept.
+Little Kanban 0.6.0-beta4 (pre-release): calmer menus, and a voice note on every card. Install over it and your board is kept.
 
-**New: say a to-do**
-- **In the app:** tap **+** at the top of Doing, then **🎤 Record**, and say your to-do in English. It stops by itself after a short pause (or tap **■ Stop**; at most one minute). It goes straight to the top of Later.
-- **On the widget:** tap **🎤**. A small window listens and saves to Later without opening the app. **Cancel** throws it away.
-- **Your words become the card:** the beginning is the title, a long note keeps the whole text (as with paste). If the phone gave no words, the card is called "Voice note 14:05" and the message says why.
-- **The recording is kept** in the card: open it, **▶ 0:18 · 23 Dec 14:05** plays it, **Delete** removes it (the words stay). It is cleaned with FlatRaster's voice path (noise removed, level evened) and squeezed with DRED: about 10 KB a minute.
-- **In the backup:** voice notes are in the backup file and come back with a restore.
+**New: 🎤 on every card**
+- Open any card and tap **🎤** beside its note. It records at once and stops after a short pause (or **■ Stop**; **Cancel** throws it away).
+- The words are added to the end of that card's note. The recording is listed under it with ▶ and Delete, as many as you like. If the phone gave no words, the recording is still kept and the message says why.
+- **+** then **🎤 Record**, and the widget's 🎤, still make a new card in Later.
 
-**Words, honestly:** the words come from Android's own speech recognizer, in English for now. On Android 13 or newer the app gives it the recording as you speak. If the phone has an on-device recognizer, nothing leaves the phone; if English is not downloaded yet, the app asks the phone to download it and the next notes get words. Without an on-device recognizer the phone's speech service is used, which may use the internet. The app itself still has no internet permission.
+**Calmer menus. Nothing was removed, some things moved:**
+- **Every sheet** closes with one **✕** at the top right (Back and a tap outside work too).
+- **Menu:** a plain list instead of six boxes.
+- **Card:** **▾** beside Start is Other length.
+- **Card, More…:** one button for each column the card can go to (→ Later, → Waiting, your own), instead of Later, Wait and Move to…; Up and Down beside the card's place.
+- **Backup & export:** Save a backup and Restore first; the Markdown and CSV exports are under **Export for other apps**.
 
 **Please try on the phone**
-1. + then 🎤 Record, say "Pay the gas bill by Friday", wait. Is the card at the top of Later with those words?
-2. Say something longer (two sentences). Is the beginning the title and the whole text in the note?
-3. Open the card and play it. Is the voice clear?
-4. The widget's 🎤 (the widget may need a change on your board to show the new button).
-5. If a card says "no words": what did the message say?
+1. Open a card that has a note, tap 🎤, say a sentence. Are the words at the end of the note, and does ▶ play it?
+2. Is ▾ clear as "other length"? Is ✕ easy to reach?
+3. Is anything you use now harder to find?
 
-**Not tested on a phone.** Tested automatically: the voice chain and DRED on a PC (coding and playing back a voice-like sound: 5 s = 703 bytes), the note's format, the stop rule and the backup (18 checks), the page in a desktop browser (light and dark), and in an Android emulator: a 3-second note from the emulator's silent microphone becomes "Voice note HH:MM" in Later and plays back. The emulator has no speech recognizer, so the words were not tested, nor the widget's 🎤. The APK grows from 150 KB to a few MB (DRED for 64-bit phones). 32-bit phones get no 🎤.
+**Not tested on a phone.** Tested automatically: 655 core checks, the pages in a desktop browser (280, 320 and 390 px wide, light and dark), DRED on a PC, and in an Android emulator a new voice note and a second one recorded on the same card. The emulator has no speech recognizer, so real words were not tested, nor the widget's 🎤. Words are English; they come from the phone's own speech recognizer (Android 13 or newer), which may use the internet if the phone has no on-device one. The app itself has no internet permission.

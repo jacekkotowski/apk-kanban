@@ -7,7 +7,7 @@ final class T10 {
     static void eq(String n, Object w, Object g) { T.eq(n, w, g); }
     static void ok(String n, boolean c) { T.eq(n, true, c); }
 
-    static void run() { wav(); chain(); stream(); stopper(); words(); try { backup(); } catch (Exception e) { eq("the voice backup checks ran", "", "" + e); } }
+    static void run() { wav(); chain(); stream(); stopper(); words(); addWords(); try { backup(); } catch (Exception e) { eq("the voice backup checks ran", "", "" + e); } }
 
     static void wav() {
         byte[] p = VoiceClip.pcm(new short[]{0, 256, 0}, 1, 2);
@@ -80,6 +80,12 @@ final class T10 {
         eq("18.4 s is written 0:18", "0:18", VoiceNote.length(18_400));
         eq("65 s is written 1:05", "1:05", VoiceNote.length(65_000));
         eq("a very short note is at least 0:01", "0:01", VoiceNote.length(200));
+    }
+
+    static void addWords() {
+        eq("spoken words are added to the end of a note as a new paragraph", "Buy eggs\n\nand two lemons", VoiceNote.addWords("Buy eggs\n", " and two lemons "));
+        eq("the first spoken words are the whole note", "two lemons", VoiceNote.addWords("", "two lemons"));
+        eq("a voice note with no words leaves the note as it was", "Buy eggs", VoiceNote.addWords("Buy eggs", null));
     }
 
     static void backup() throws Exception {

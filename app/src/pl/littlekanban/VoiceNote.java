@@ -81,4 +81,10 @@ final class VoiceNote {
 
     /** A length as m:ss, rounded to the nearest second, at least 0:01. */
     static String length(long ms) { long s = Math.max(1, Math.round(ms / 1000.0)); return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+
+    /** A card's note with the words of a voice note added at its end, as a paragraph of their own (PLAN.md 16). */
+    static String addWords(String note, String words) {
+        String n = note == null ? "" : note.trim(), w = words == null ? "" : words.trim();
+        return n.isEmpty() ? w : w.isEmpty() ? n : n + "\n\n" + w;
+    }
 }
