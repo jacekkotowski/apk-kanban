@@ -715,3 +715,6 @@ Every action was a boxed button of the same weight, some actions were offered tw
 
 The Doing screen keeps its "Other length" link (it is not a menu). No mark on board cards that have a recording.
 
+### 16.4 Status
+
+61676b6: CI green (run 51437617072; the smoke test recorded a second voice note on a card: 2 recordings kept), released as v0.6.0-beta4 (run 51439663263, APK 4,175,105 B, sha256 87bc5fd0...). Not tested on a phone: all of it, with real recognizer words the most important. Known test noise: `swipe_feel.js` "(a) fast flick right 60 px in 80 ms" fails now and then in the cloud session (4 of 5 runs on the beta3 page, 1 of 5 on this one; `gesture.js` unchanged), not in CI.
