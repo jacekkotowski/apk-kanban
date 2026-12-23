@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's voice note (VoiceActivity): what it hears, and Stop (saves) or Cancel (throws it away). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minWidth="280dp"
+    android:orientation="vertical"
+    android:padding="20dp">
+  <TextView
+      android:id="@+id/v_text"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:text="Listening… say your to-do"
+      android:textSize="18sp"
+      android:accessibilityLiveRegion="polite"/>
+  <ProgressBar
+      android:id="@+id/v_level"
+      style="@android:style/Widget.Material.ProgressBar.Horizontal"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:max="100"
+      android:importantForAccessibility="no"/>
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:orientation="horizontal"
+      android:gravity="end">
+    <Button
+        android:id="@+id/v_cancel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:minWidth="96dp"
+        android:text="Cancel"
+        android:contentDescription="Cancel the voice note"
+        android:textAllCaps="false"
+        style="@android:style/Widget.Material.Button.Borderless.Colored"/>
+    <Button
+        android:id="@+id/v_stop"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:minWidth="96dp"
+        android:text="Stop"
+        android:contentDescription="Stop and save to Later"
+        android:textAllCaps="false"
+        style="@android:style/Widget.Material.Button.Colored"/>
+  </LinearLayout>
+</LinearLayout>

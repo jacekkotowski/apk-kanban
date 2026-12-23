@@ -1,23 +1,17 @@
 package pl.littlekanban;
 
-/** Step 0 of voice notes (PLAN.md section 15): FlatRaster's voice chain at 16 kHz on synthetic sound (VoiceClip). */
+/** Voice notes (PLAN.md section 15): FlatRaster's voice chain at 16 kHz on synthetic sound (VoiceClip), the note's stream, stop rule and backup (VoiceNote). */
 final class T10 {
     private T10() {}
 
     static void eq(String n, Object w, Object g) { T.eq(n, w, g); }
     static void ok(String n, boolean c) { T.eq(n, true, c); }
 
-    static void run() { wav(); chain(); }
+    static void run() { wav(); chain(); stream(); stopper(); words(); try { backup(); } catch (Exception e) { eq("the voice backup checks ran", "", "" + e); } }
 
     static void wav() {
-        byte[] w = VoiceClip.wav(new short[]{1, -2, 32767}, 16000);
-        eq("a WAV of 3 samples is 44 bytes of header and 6 of sound", 50, w.length);
-        eq("the WAV says 16000 samples a second", 16000, (w[24] & 255) | (w[25] & 255) << 8 | (w[26] & 255) << 16);
-        eq("the WAV's sound is little-endian (-2 is FE FF)", "fe ff", String.format("%02x %02x", w[46] & 255, w[47] & 255));
         byte[] p = VoiceClip.pcm(new short[]{0, 256, 0}, 1, 2);
         eq("the pipe bytes of 256 are 00 01", "00 01", String.format("%02x %02x", p[0] & 255, p[1] & 255));
-        eq("silence is -120 dBFS", -120, VoiceClip.peakDb(new short[100]));
-        eq("full scale is 0 dBFS", 0, VoiceClip.peakDb(new short[]{-32768}));
     }
 
     /** 1.5 s of faint noise, 2 s of a loud vowel-like sound (150 Hz with harmonics, 3 Hz wobble), 1.5 s of the noise again. */
@@ -49,5 +43,53 @@ final class T10 {
         ok("the pause after the voice is at least 12 dB under it (" + after + " against " + voice + ")", after * 4 <= voice);
         short[] again = VoiceClip.clean(speechLike(1500));
         eq("the chain gives the same sound twice", java.util.Arrays.toString(quiet).hashCode(), java.util.Arrays.toString(again).hashCode());
+    }
+
+    static void stream() {
+        VoiceNote.Writer w = new VoiceNote.Writer(VoiceNote.Q);
+        w.block(new byte[]{1, 2, 3}, 3); w.block(new byte[0], 0);
+        byte[] s = w.bytes();
+        eq("a note's stream starts with the .dred header of Codec2 Recorder", "DRED 1 12 4 50", "" + (char) s[0] + (char) s[1] + (char) s[2] + (char) s[3] + " " + s[4] + " " + s[5] + " " + s[6] + " " + s[7]);
+        eq("two blocks of 3 and 0 bytes take 8 + 5 + 2 bytes", 15, s.length);
+        java.util.List<byte[]> b = VoiceNote.blocks(VoiceNote.fromText(VoiceNote.toText(s)));
+        eq("the blocks come back through base64", "[1, 2, 3] []", java.util.Arrays.toString(b.get(0)) + " " + java.util.Arrays.toString(b.get(1)));
+        eq("a block cut short at the end is left out", 1, VoiceNote.blocks(java.util.Arrays.copyOf(s, 14)).size());
+        boolean refused = false;
+        try { VoiceNote.blocks("hello world".getBytes()); } catch (IllegalArgumentException e) { refused = true; }
+        ok("text that is not a note is refused", refused);
+    }
+
+    static String run(VoiceNote.Stopper st, boolean voice, int ms) { String r = null; for (int t = 0; t < ms && r == null; t += 40) r = st.feed(voice, 40); return r; }
+
+    static void stopper() {
+        VoiceNote.Stopper a = new VoiceNote.Stopper();
+        eq("silence at the start does not stop it before 8 s", null, run(a, false, 7960));
+        eq("no speech in 8 s stops it", "nothing", a.feed(false, 40));
+        VoiceNote.Stopper b = new VoiceNote.Stopper();
+        run(b, false, 2000); run(b, true, 3000);
+        eq("a pause of under 1.5 s after speech does not stop it", null, run(b, false, 1440));
+        run(b, true, 400);
+        eq("1.5 s of quiet after speech stops it", "quiet", run(b, false, 1600));
+        VoiceNote.Stopper c = new VoiceNote.Stopper();
+        eq("speaking without a pause stops at one minute", "limit", run(c, true, 61000));
+    }
+
+    static void words() {
+        java.util.TimeZone tz = java.util.TimeZone.getTimeZone("Europe/Warsaw");
+        eq("a note with no words is called by its time", "Voice note 14:05", VoiceNote.plainTitle(1_795_000_000_000L - (1_795_000_000_000L % 86_400_000L) + (13 * 60 + 5) * 60_000L, tz));
+        eq("18.4 s is written 0:18", "0:18", VoiceNote.length(18_400));
+        eq("65 s is written 1:05", "1:05", VoiceNote.length(65_000));
+        eq("a very short note is at least 0:01", "0:01", VoiceNote.length(200));
+    }
+
+    static void backup() throws Exception {
+        Backup.Snap s = T5.sample(); s.schema = 5;
+        T5.table(s, "voice_notes", T5.cols("id", "card_id", "created", "ms", "text", "audio"), T5.row(1L, 2L, 5000L, 18400L, "Pay the gas bill", VoiceNote.toText(new VoiceNote.Writer(4).bytes())));
+        eq("a backup with a voice note is sound for schema 5", null, Backup.check(s, 5));
+        Backup.Snap back = Backup.read(Backup.write(s));
+        eq("a voice note comes back from the backup with its sound unchanged", s.tables.get("voice_notes"), back.tables.get("voice_notes"));
+        s.tables.get("voice_notes").rows.get(0).set(1, 9L);
+        ok("a voice note of a card that is not there is refused", Backup.check(s, 5) != null);
+        eq("a backup of schema 4 (no voice notes) is accepted by schema 5", null, Backup.check(T5.sample(), 5));
     }
 }

@@ -10,7 +10,7 @@
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
 # smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
-# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (the voice test report after 5 s from the emulator's microphone).
+# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (a voice note's card panel while it plays).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -187,6 +187,34 @@ if [ -n "$AP" ]; then
   adb shell input tap $VIEWPOS; sleep 2 # back to Doing
 else echo "The Doing header has no + (Add to Later)"; FAIL=1; show_ui "Doing header"; fi
 
+# A voice note (PLAN.md 15): + then 🎤 Record, 3 s from the emulator's microphone (silence), Stop. The emulator has no speech
+# recognizer, so the card is "Voice note HH:MM" in Later; its panel plays the DRED sound back. Checks: no crash, the card, Play (smoke_voice.png).
+adb shell pm grant pl.littlekanban android.permission.RECORD_AUDIO
+adb logcat -c
+AP=$(find_text 'Add to Later')
+if [ -n "$AP" ]; then
+  adb shell input tap $AP; sleep 2
+  MB=$(find_text 'Record a voice note')
+  if [ -n "$MB" ]; then
+    adb shell input tap $MB; sleep 3
+    SB2=$(find_text 'Stop and save the voice note'); if [ -n "$SB2" ]; then adb shell input tap $SB2; else echo "No Stop while recording a voice note"; FAIL=1; show_ui "recording"; fi
+    sleep 6
+    adb shell input tap $VIEWPOS; sleep 2 # the board view
+    VN=$(find_text '[^"]*Voice note [0-9][0-9]:[0-9][0-9][^"]*Open the card')
+    if [ -n "$VN" ]; then
+      adb shell input tap $VN; sleep 2
+      PB=$(find_text 'Play voice note[^"]*')
+      if [ -n "$PB" ]; then adb shell input tap $PB; sleep 4; else echo "The voice note card has no Play"; FAIL=1; show_ui "voice note card"; fi
+      adb exec-out screencap -p > smoke_voice.png
+      adb shell input keyevent 111; sleep 2 # closes the card
+    else echo "The voice note did not become a card in Later"; FAIL=1; show_ui "board after the voice note"; fi
+    adb shell input tap $VIEWPOS; sleep 2 # back to Doing
+  else echo "Add to Later has no Record a voice note (is libdred.so in the APK for x86_64?)"; FAIL=1; show_ui "Add to Later"; adb shell input keyevent 111; fi
+else echo "The Doing header has no + for the voice note"; FAIL=1; fi
+adb logcat -d > logcat_voice.txt
+if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then echo "The voice note crashed the app (see logcat_voice.txt)"; FAIL=1; grep -A12 "FATAL EXCEPTION" logcat_voice.txt | head -30; fi
+grep -E "kanban.*voice|libdred|UnsatisfiedLink" logcat_voice.txt | head -10
+
 # Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Typical time to finish) is on the screen.
 MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))" # the menu icon, last in the header
 adb shell input tap $MENUPOS; sleep 2
@@ -221,24 +249,6 @@ if [ -n "$HB" ]; then
   if [ -z "$(find_once '[^"]*Nothing leaves the phone[^"]*')" ]; then echo "Note: the How it works text was not found in the accessibility tree (look at smoke_help.png)"; fi
   CH2=$(find_once 'Close How it works'); if [ -n "$CH2" ]; then adb shell input tap $CH2; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 else echo "The menu has no How it works entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
-
-# Menu, Voice test (step 0 of voice notes, PLAN.md 15; temporary): with the microphone granted, 5 s are recorded from the emulator's
-# microphone and handed to whatever recognizer it has. Only checks that nothing crashes and the report is written (smoke_voice.png, logcat_voice.txt).
-adb shell pm grant pl.littlekanban android.permission.RECORD_AUDIO
-adb logcat -c
-adb shell input tap $MENUPOS; sleep 2
-VB=$(find_text 'Voice test')
-if [ -n "$VB" ]; then
-  adb shell input tap $VB; sleep 3
-  RB=$(find_text 'Record 5 s')
-  if [ -n "$RB" ]; then adb shell input tap $RB; sleep 45; else echo "The voice test has no Record 5 s"; FAIL=1; show_ui "voice test"; fi
-  adb exec-out screencap -p > smoke_voice.png
-  adb logcat -d > logcat_voice.txt
-  grep "kanban-voice" logcat_voice.txt | sed 's/.*kanban-voice: /voice test: /' | head -30
-  if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then echo "The voice test crashed the app (see logcat_voice.txt)"; FAIL=1; fi
-  if [ -z "$(find_once '[^"]*Recorded: raw peak[^"]*')" ] && [ -z "$(find_once '[^"]*Recording failed[^"]*')" ]; then echo "Note: the voice report was not found in the accessibility tree (look at smoke_voice.png)"; show_ui "voice test after recording"; fi
-  CV=$(find_once 'Close the voice test'); if [ -n "$CV" ]; then adb shell input tap $CV; else adb shell input keyevent 111; fi; sleep 2
-else echo "The menu has no Voice test entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
 
 # Menu, Weekly review: the four pages (smoke_review1.png to smoke_review4.png), closed again. Look at them: nothing cut off, readable.
 adb shell input tap $MENUPOS; sleep 2

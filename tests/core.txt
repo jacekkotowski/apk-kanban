@@ -19,3 +19,4 @@ Vad.java
 Limiter.java
 Compressor.java
 VoiceClip.java
+VoiceNote.java

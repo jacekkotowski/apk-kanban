@@ -38,8 +38,8 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .add{display:flex;gap:6px;padding:0 8px 10px}
 .add input{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--fg);font-size:16px}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20}
-.vhint{font-size:14px;margin:4px 0 10px}.vbtns{display:flex;flex-wrap:wrap;gap:8px}.vbtns .sb{flex:1 1 40%}
-.vrep{white-space:pre-wrap;font-size:13px;line-height:1.35;background:var(--card);border-radius:10px;padding:10px;margin-top:10px;max-height:40vh;overflow:auto}
+.vlevel{height:6px;border-radius:3px;background:var(--line);margin:8px 0 4px;overflow:hidden}.vlevel i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+.vnotes{margin:6px 0}.vrow{display:flex;gap:8px;align-items:center;margin:4px 0}.vrow .play{flex:1;text-align:left}.vrow .sb{min-height:48px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px 16px;max-height:92%;overflow-y:auto;box-shadow:0 -4px 20px rgba(0,0,0,.3)}
 .sheet[hidden],#scrim[hidden],#sCols[hidden]{display:none}
 .sheet h2{font-size:16px;margin:0 0 8px}
@@ -222,6 +222,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
   <div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
   <textarea id="sNote" aria-label="Card note" rows="2" placeholder="Note"></textarea>
+  <div class="vnotes" id="sVoice" hidden></div>
   <div class="timer" id="sTimer" hidden><div class="big" id="sTimerText" role="timer"></div><div class="row"><button class="sb" id="sPause" aria-label="Pause focus">Pause</button><button class="sb" id="sStop" aria-label="Stop focus and log the time">Stop</button></div></div>
   <div class="where" id="sNextHint" hidden></div>
   <div class="row big3"><button class="sb big primary" id="sStart" aria-label="Start focus 20 min">Start 20 min</button><button class="sb big" id="sFinish" aria-label="Finish this card">Finish &#10003;</button><button class="sb big" id="sMore" aria-label="More actions" aria-expanded="false">More&hellip;</button></div>
@@ -263,23 +264,15 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <div class="row"><button class="sb big left" id="mnX" aria-label="Backup and export">Backup &amp; export</button></div>
   <div class="row"><button class="sb big left" id="mnCols" aria-label="Edit columns">Edit columns</button></div>
   <div class="row"><button class="sb big left" id="mnCal" role="switch" aria-checked="false" aria-label="Show free time from my calendar">Show free time from my calendar: off</button></div>
-  <div class="row"><button class="sb big left" id="mnVoice" aria-label="Voice test" hidden>Voice test</button></div>
   <div class="row"><button class="sb big left" id="mnHelp" aria-label="How it works">How it works</button></div>
   <div class="row"><button class="sb" id="mnClose" aria-label="Close the menu">Close</button></div>
-</div>
-<div class="sheet" id="vsheet" role="dialog" aria-modal="true" aria-label="Voice test" hidden>
-  <div class="sh"><h2>Voice test</h2><button class="sb" id="vClose" aria-label="Close the voice test">Close</button></div>
-  <p class="vhint">A short test before voice notes are built. Tap <b>Record 5 s</b> and say one sentence in Polish; then again in English. The phone tries to write down what you said, in several ways. Then tap <b>Copy report</b> and send it. The app sends nothing anywhere; lines marked <b>default</b> use the phone's own speech service, which may use the internet.</p>
-  <div class="vbtns"><button class="sb primary" id="vRec">Record 5 s</button><button class="sb" id="vRaw">Play raw</button><button class="sb" id="vClean">Play cleaned</button>
-  <button class="sb" id="vSysPl">System screen: Polish</button><button class="sb" id="vSysEn">System screen: English</button><button class="sb" id="vDl">Get Polish and English offline</button><button class="sb" id="vCopy">Copy report</button></div>
-  <pre class="vrep" id="vRep" role="log" aria-live="polite" aria-label="Voice test report"></pre>
 </div>
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
   <div class="sh"><h2>How it works</h2><button class="sb" id="hClose" aria-label="Close How it works">Close</button></div>
   <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
-  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. <b>🎤 Record</b> there, or 🎤 on the widget, takes a voice note in English: what you say becomes the card, and the recording is kept in the card (Play, Delete) and in the backup. It stops by itself after a pause, or at one minute. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
   <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste or dictate a long text into an add field: its beginning becomes the title and the text goes into the note.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Show free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
@@ -644,6 +637,7 @@ var barTimer=0;
 function swBar(text,undo){var b=$('swbar');$('swtext').textContent=text;$('swundo').style.display=undo?'':'none';b.classList.toggle('off',!text);b.inert=!text}
 function hideBar(){clearTimeout(barTimer);swBar('',false)}
 function bar(text){swBar(text,true);clearTimeout(barTimer);barTimer=setTimeout(hideBar,4000)}
+function info(text,ms){swBar(text,false);clearTimeout(barTimer);barTimer=setTimeout(hideBar,ms||4000)} // the same bar with nothing to undo
 $('swundo').onclick=function(){hideBar();if(A.undo&&A.undo())render();if(!$('msheet').hidden)buildPanel();if(!$('rsheet').hidden){rLoad();rPaint()}};
 
 // ---- gestures: the state machine is in gesture.js; this part only reads touches and moves things on the page ----
@@ -847,7 +841,7 @@ function openSheet(id){
   var f=find(id);if(!f)return;
   S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf,saved:false};
   $('sNextHint').hidden=!f.card.nextLeaf;$('sNextHint').textContent=f.card.nextLeaf?'Next step: '+f.card.nextLeaf.title+'. Start the step, not this card.':'';
-  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();
+  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();paintVoice();
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
   var fin=colRole('done'),lat=colRole('backlog'),wai=colRole('blocked');
@@ -905,6 +899,7 @@ $('sNoteView').onclick=function(e){
   noteEdit();
 };
 function closeSheet(){
+  if(playing&&A.voicePlayStop)A.voicePlayStop();playing=0;
   if(!S){$('sheet').hidden=true;return}
   var saved=saveText()||S.saved;
   S=null;$('sheet').hidden=true;$('scrim').hidden=$('msheet').hidden;
@@ -957,7 +952,6 @@ $('scrim').onclick=function(){
   else if(!$('stsheet').hidden)closeStats();
   else if(!$('xsheet').hidden)closeX();
   else if(!$('hsheet').hidden)closeHelp();
-  else if(!$('vsheet').hidden)$('vClose').click();
   else if(!$('menusheet').hidden)closeMain();
 };
 
@@ -1152,18 +1146,6 @@ $('mnCols').onclick=function(){$('menusheet').hidden=true;openMenu()};
 $('mnHelp').onclick=function(){$('hVer').textContent='Little Kanban '+(A.version?A.version():'');$('menusheet').hidden=true;$('hsheet').hidden=false;$('scrim').hidden=false};
 function closeHelp(){$('hsheet').hidden=true;$('scrim').hidden=true}
 $('hClose').onclick=closeHelp;
-// ---- voice test: step 0 of voice notes (PLAN.md 15), temporary; Java writes the report through voiceReport ----
-if(A.voiceTest)$('mnVoice').hidden=false;
-$('mnVoice').onclick=function(){$('menusheet').hidden=true;$('vRep').textContent='';$('vsheet').hidden=false;$('scrim').hidden=false;A.voiceTest()};
-$('vClose').onclick=function(){if(A.voiceClose)A.voiceClose();$('vsheet').hidden=true;$('scrim').hidden=true};
-$('vRec').onclick=function(){A.voiceRecord()};
-$('vRaw').onclick=function(){A.voicePlay(false)};
-$('vClean').onclick=function(){A.voicePlay(true)};
-$('vSysPl').onclick=function(){A.voiceSystem('pl-PL')};
-$('vSysEn').onclick=function(){A.voiceSystem('en-US')};
-$('vDl').onclick=function(){A.voiceDownload()};
-$('vCopy').onclick=function(){var t=$('vRep').textContent;if(t&&A.copyText&&A.copyText(t))note('Report copied')};
-function voiceReport(text,busy){var r=$('vRep');r.textContent=text;$('vRec').disabled=!!busy;$('vRec').textContent=busy?'Listening…':'Record 5 s';r.scrollTop=r.scrollHeight}
 
 // ---- statistics: every number comes from Stats.java; this part only shows them. No scores, no streaks, no comparisons. ----
 var PERIODS=[['Today',0],['Week',1],['Month',2],['All',3]],per=1,moreOpen=false;
@@ -1459,7 +1441,7 @@ function dlg(o){
   });
   $('dscrim').hidden=false;box.hidden=false;
 }
-function closeDlg(){$('dlg').hidden=true;$('dscrim').hidden=true;dlgOpen=false}
+function closeDlg(){closeVoice();$('dlg').hidden=true;$('dscrim').hidden=true;dlgOpen=false}
 // Moving or archiving a card whose focus is running asks first when it goes to a blocked or done column (or leaves the board).
 function guardMove(id,role,destCol,go,cancel,archive){
   var o=A.timerState?getTS().open:null,f=find(id);
@@ -1550,8 +1532,44 @@ function oneField(o){
   var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
   inp.enterKeyHint='done';pasteSplit(inp); // no length limit: a long dictated title is split on Save, never cut
   inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
+  if(o.voice&&A.voiceReady&&A.voiceReady())micButton(inp,sv);
 }
-function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title'})}
+function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title',voice:true})}
+// ---- voice notes (PLAN.md 15): 🎤 in Add to Later records; the note is saved to the top of Later when it ends (Java: Voice.save) ----
+var voiceRec=false,playing=0;
+function micButton(inp,sv){
+  var box=$('dlg'),mic=el('button','sb','🎤 Record'),lv=el('div','vlevel');lv.appendChild(el('i'));lv.hidden=true;
+  mic.id='dlgMic';mic.setAttribute('aria-label','Record a voice note');
+  box.insertBefore(mic,sv);box.insertBefore(lv,mic);
+  mic.onclick=function(){
+    if(!voiceRec){voiceRec=true;A.voiceStart();mic.textContent='■ Stop';mic.setAttribute('aria-label','Stop and save the voice note');mic.classList.add('primary');sv.hidden=true;inp.disabled=true;lv.hidden=false;
+      box.querySelector('p').textContent='Listening… say your to-do. It stops by itself after a pause.';say('Listening')}
+    else{A.voiceStop();mic.disabled=true;mic.textContent='Saving…'}
+  };
+}
+function closeVoice(){if(voiceRec){voiceRec=false;if(A.voiceCancel)A.voiceCancel()}}
+function onVoice(e){
+  if(e.t==='level'){var i=document.querySelector('#dlg .vlevel i');if(i)i.style.width=Math.round(Math.min(1,e.v)*100)+'%';return}
+  if(e.t==='played'){if(playing===e.id){playing=0;paintVoice()}return}
+  if(e.t==='saved'){voiceRec=false;closeDlg();render();var m='Added to Later: '+e.title+(e.why?' (no words: '+e.why+')':'');say(m);info(m,e.why?8000:4000);return}
+  if(e.t==='failed'){voiceRec=false;if(dlgOpen&&$('dlgMic'))closeDlg();say(e.why);info(e.why,8000)}
+}
+function vWhen(ms){var d=new Date(ms),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return d.getDate()+' '+M[d.getMonth()]+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function vLen(ms){var s=Math.max(1,Math.round(ms/1000));return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function vSpoken(ms){var s=Math.max(1,Math.round(ms/1000));return s<60?s+' seconds':Math.floor(s/60)+' min '+(s%60)+' s'}
+function paintVoice(){
+  var box=$('sVoice');box.textContent='';
+  var list=[];try{list=S&&A.voiceNotes?JSON.parse(A.voiceNotes(S.id)):[]}catch(x){}
+  box.hidden=!list.length;
+  list.forEach(function(v){
+    var r=el('div','vrow'),on=playing===v.id,p=el('button','sb play'+(on?' primary':''),(on?'■ Stop':'▶ '+vLen(v.ms))+' · '+vWhen(v.created));
+    p.setAttribute('aria-label',on?'Stop the voice note':'Play voice note, '+vSpoken(v.ms)+', '+vWhen(v.created));
+    p.onclick=function(){if(playing===v.id){A.voicePlayStop();playing=0}else{playing=v.id;A.voicePlay(v.id)}paintVoice()};
+    var d=el('button','sb quiet','Delete');d.setAttribute('aria-label','Delete the voice note of '+vWhen(v.created));
+    d.onclick=function(){dlg({text:'Delete this voice note? The words in the card stay.',buttons:[{label:'Delete',primary:true,fn:function(){if(playing===v.id){A.voicePlayStop();playing=0}A.voiceDelete(v.id);paintVoice();say('Voice note deleted')}},{label:'Keep'}]})};
+    r.appendChild(p);r.appendChild(d);box.appendChild(r);
+  });
+}
 $('add').onclick=openAdd; // the to-do with no fuss: one field, the top of Later (PLAN.md 15)
 function addFromNative(){if(A.takeAdd&&A.takeAdd())openAdd()}
 // a thought during a focus: the timer is not touched
@@ -1722,8 +1740,8 @@ function rPickState(boxes){
   var c=$('rPickN');if(c)c.textContent=R.picks.length+' of 3 picked'+(full?'. That is the most.':'');
 }
 // ---- sheets and questions: focus goes into one when it opens, stays inside it (Tab wraps, the page behind is inert) and returns to what opened it ----
-var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','vsheet','rsheet','stsheet','xsheet','dlg'];
-var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',vsheet:'vClose',rsheet:'rClose',stsheet:'stClose',xsheet:'xClose'};
+var SHEETS=['sheet','msheet','splitsheet','menusheet','hsheet','rsheet','stsheet','xsheet','dlg'];
+var CLOSER={sheet:'sClose',msheet:'mClose',splitsheet:'spCancel',menusheet:'mnClose',hsheet:'hClose',rsheet:'rClose',stsheet:'stClose',xsheet:'xClose'};
 var openers=[]; // one entry per open sheet, the last is the one on top: {id, el, key}
 function opKey(e){
   if(!e||e===document.body)return null;

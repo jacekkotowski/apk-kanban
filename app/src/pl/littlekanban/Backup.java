@@ -14,7 +14,7 @@ import java.util.Set;
  * Writing, reading and checking a backup are pure functions of plain values (no Android imports, no org.json), so tests/run.sh proves
  * that what is written is read back identical, and that a damaged or newer file is refused before anything is replaced.
  *
- * Shape: {"format":"little-kanban-backup","schema":4,"app":"...","exported":"ISO time","exported_ms":N,
+ * Shape: {"format":"little-kanban-backup","schema":5,"app":"...","exported":"ISO time","exported_ms":N,
  *         "tables":{"cards":{"columns":["id",...],"rows":[[1,...],...]}, ...}}
  * A value is null, a whole number, a decimal number or text (the database holds nothing else).
  */
@@ -23,7 +23,7 @@ final class Backup {
 
     static final String FORMAT = "little-kanban-backup";
     /** Insert order (parents before children); a restore deletes in the reverse order. */
-    static final String[] TABLES = {"boards", "families", "columns", "cards", "card_events", "work_sessions", "work_intervals", "session_corrections", "prefs"};
+    static final String[] TABLES = {"boards", "families", "columns", "cards", "voice_notes", "card_events", "work_sessions", "work_intervals", "session_corrections", "prefs"};
 
     private static final Map<String, List<String>> KNOWN = new HashMap<>();
     static {
@@ -36,6 +36,7 @@ final class Backup {
         KNOWN.put("work_intervals", Arrays.asList("id", "session_id", "start_wall", "end_wall", "secs"));
         KNOWN.put("session_corrections", Arrays.asList("id", "session_id", "at", "old_active_s", "new_active_s", "reason"));
         KNOWN.put("prefs", Arrays.asList("k", "v"));
+        KNOWN.put("voice_notes", Arrays.asList("id", "card_id", "created", "ms", "text", "audio")); // v5: the sound as base64 DRED (VoiceNote)
     }
 
     static final class Table {
@@ -172,6 +173,7 @@ final class Backup {
         if ((bad = refs(s, ids, "cards", "parent_id", "cards", true)) != null) return bad;
         if ((bad = refs(s, ids, "cards", "family_id", "families", true)) != null) return bad;
         if ((bad = refs(s, ids, "card_events", "card_id", "cards", false)) != null) return bad;
+        if ((bad = refs(s, ids, "voice_notes", "card_id", "cards", false)) != null) return bad;
         if ((bad = refs(s, ids, "work_sessions", "card_id", "cards", false)) != null) return bad;
         if ((bad = refs(s, ids, "work_intervals", "session_id", "work_sessions", false)) != null) return bad;
         if ((bad = refs(s, ids, "session_corrections", "session_id", "work_sessions", false)) != null) return bad;

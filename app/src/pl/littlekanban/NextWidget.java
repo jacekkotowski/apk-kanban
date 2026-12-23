@@ -11,7 +11,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 
 /**
- * The home-screen widget: the next thing (#1 in Doing) and its Start (PLAN.md section 12), and + for a to-do (section 15). It only paints what WidgetModel decides. Nothing ticks from
+ * The home-screen widget: the next thing (#1 in Doing) and its Start (PLAN.md section 12), and + and 🎤 for a to-do (section 15). It only paints what WidgetModel decides. Nothing ticks from
  * here: the clock is a Chronometer that Android draws itself, and updatePeriodMillis is 0. refresh() is called after every change (see Db.changed).
  * Exported only so the launcher can send APPWIDGET_UPDATE; the button taps go to WidgetAction, which is not exported.
  */
@@ -45,6 +45,10 @@ public class NextWidget extends AppWidgetProvider {
         r.setOnClickPendingIntent(area, open(c, 0)); // the title area and the whole widget open the app
         r.setOnClickPendingIntent(id(c, "w_root", "id"), open(c, 0));
         r.setOnClickPendingIntent(id(c, "w_add", "id"), add(c)); // + in every state: the to-do with no fuss (PLAN.md 15)
+        int mic = id(c, "w_mic", "id");
+        r.setViewVisibility(mic, Voice.available() ? View.VISIBLE : View.GONE); // the DRED library runs only on 64-bit phones
+        r.setOnClickPendingIntent(mic, PendingIntent.getActivity(c, 111, new Intent(c, VoiceActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         r.setViewVisibility(clock, v.clock ? View.VISIBLE : View.GONE);
         if (v.clock) { // the countdown flag first: a still clock is drawn when its base is set
             r.setChronometerCountDown(clock, v.countdown);

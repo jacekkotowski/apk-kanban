@@ -27,8 +27,8 @@ Later versions install over this one and keep your board (same signing key). All
 - **Waiting** asks quietly what the card waits on, and offers **Split into steps** to split off a step you can do now. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
 - **Honest focus time:** only real time is logged; stopping early is fine.
 - **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
-- **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose. Nothing leaves the phone otherwise.
-- **Quick capture:** **+** at the top of Doing or on the widget adds a to-do to the top of Later; Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
+- **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose; the backup includes voice notes. The app has no internet permission; for the words of a voice note it asks the phone's own speech recognizer, which works on the phone when it can (on-device), else it is the phone's speech service.
+- **Quick capture:** **+** at the top of Doing or on the widget adds a to-do to the top of Later; **🎤 voice notes (0.6):** **🎤 Record** in Add to Later, or 🎤 on the widget, records a short note in English: your words become the card (on the phone, Android 13 or newer), the recording is kept in the card and in the backup (DRED, about 10 KB a minute; 64-bit phones); Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
 - **Calendar, optional:** **Plan in calendar** (card, More) opens your calendar app with the card filled in. A menu switch, off by default, shows how long you are free (event times only, never titles). Still no internet.
 - **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
 - **Home-screen widget (0.5.0):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
@@ -57,4 +57,8 @@ Report anything at **[Issues](https://github.com/jacekkotowski/apk-kanban/issues
 
 ## Build
 
-Needs the Android SDK (platform 36, build-tools 36.0.0) and a `signing.env` next to `build.sh` (`KS_FILE=…`, `KS_PASS=…`). Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`. GitHub Actions tests, builds, runs an emulator test with an upgrade from the previous release, and publishes a release for every `v*` tag, or from a manual run on main with "release" ticked (it then tags the version in the manifest). Plan, decisions and known limits: `PLAN.md`.
+Needs the Android SDK (platform 36, build-tools 36.0.0), the Android NDK (`ANDROID_NDK_ROOT`, for DRED) and a `signing.env` next to `build.sh` (`KS_FILE=…`, `KS_PASS=…`). Then `ANDROID_SDK_ROOT=/path/to/sdk bash build.sh`. Tests: `bash tests/run.sh`; DRED on the PC: `bash tests/dred.sh` (gcc, JDK). GitHub Actions tests, builds, runs an emulator test with an upgrade from the previous release, and publishes a release for every `v*` tag, or from a manual run on main with "release" ticked (it then tags the version in the manifest). Plan, decisions and known limits: `PLAN.md`.
+
+## Third-party code
+
+One library, for voice notes: **Opus 1.6.1** with DRED (`third_party/opus-1.6.1`, unchanged; BSD licence in `COPYING-opus`), built into `libdred.so` with the flags in `opusflags.sh`, as in FlatRaster and Codec2 Recorder. The JNI file `jni/dredjni.c` and the voice chain (`Denoiser`, `VoiceChain`, `Vad`, `Limiter`, `Compressor`, `DredLib`) are copied from FlatRaster (`apk-codec2flatraster`).

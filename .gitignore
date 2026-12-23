@@ -20,3 +20,5 @@ smoke_topics.png
 smoke_stash.png
 smoke_kept.png
 graphify-out/
+tests/dred_obj/
+out_dred/

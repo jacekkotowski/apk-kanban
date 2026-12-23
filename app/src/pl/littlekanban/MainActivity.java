@@ -26,14 +26,15 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.6.0-beta2";
+    static final String VERSION = "0.6.0-beta3";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
     private Db db;
     private android.content.SharedPreferences prefs;
-    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43, REQ_MIC = 44, REQ_SPEECH_PL = 45, REQ_SPEECH_EN = 46;
-    private VoiceTest voice; // step 0 of voice notes (PLAN.md 15), temporary
+    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43, REQ_MIC = 44;
+    private Voice voice;              // the voice note being recorded (PLAN.md 15), or null
+    private Voice.Player player;      // the voice note being played, or null
     static final String ACTION_ADD = "pl.littlekanban.ADD";  // the app icon shortcut "Add to Later"
     private volatile boolean addPending;                    // the shortcut asked for the "Add to Later" sheet; the page picks it up with takeAdd()
     private String calCache; private long calAt;           // the free-time answer, kept for 60 seconds
@@ -95,8 +96,9 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == REQ_MIC && voice != null) {
-            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) voice.record(); else voiceSay("Microphone refused: nothing recorded");
+        if (code == REQ_MIC) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) startVoice();
+            else onVoice("{\"t\":\"failed\",\"why\":\"The microphone is not allowed. To record voice notes, allow it in the phone's settings for Little Kanban.\"}");
             return;
         }
         if (code != REQ_CAL) return;
@@ -292,26 +294,30 @@ public class MainActivity extends Activity {
             Capture c = Capture.from(null, text);
             return c == null ? "" : c.title + "\n" + c.note;
         }
-        // ---- voice test, step 0 of voice notes (PLAN.md 15), temporary; the report comes back in voiceReport(text, busy) ----
-        @JavascriptInterface public void voiceTest() { runOnUiThread(() -> { if (voice == null) voice = new VoiceTest(MainActivity.this, MainActivity.this::voiceReport); voice.info(); }); }
-        @JavascriptInterface public void voiceRecord() {
+        // ---- voice notes (PLAN.md 15): events come back in onVoice({t: level|saved|failed|played}) ----
+        @JavascriptInterface public boolean voiceReady() { return Voice.available(); }
+        @JavascriptInterface public void voiceStart() {
             runOnUiThread(() -> {
-                if (voice == null) return;
-                if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) voice.record();
+                if (voice != null) return;
+                if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) startVoice();
                 else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
             });
         }
-        @JavascriptInterface public void voicePlay(boolean clean) { runOnUiThread(() -> { if (voice != null) voice.play(clean); }); }
-        @JavascriptInterface public void voiceDownload() { runOnUiThread(() -> { if (voice != null) voice.download(); }); }
-        @JavascriptInterface public void voiceSystem(String lang) {
+        @JavascriptInterface public void voiceStop() { runOnUiThread(() -> { if (voice != null) voice.stop(); }); }
+        @JavascriptInterface public void voiceCancel() { runOnUiThread(() -> { if (voice != null) { voice.cancel(); voice = null; } }); }
+        @JavascriptInterface public String voiceNotes(long card) { try { return db.voiceNotesJson(card); } catch (Exception e) { return "[]"; } }
+        @JavascriptInterface public void voicePlay(long id) {
             runOnUiThread(() -> {
-                if (voice == null) return;
-                boolean pl = "pl-PL".equals(lang);
-                try { startActivityForResult(voice.systemScreen(pl ? "pl-PL" : "en-US"), pl ? REQ_SPEECH_PL : REQ_SPEECH_EN); }
-                catch (Exception e) { voiceSay("System voice screen: this phone has none (" + e.getClass().getSimpleName() + ")"); }
+                stopPlaying();
+                byte[] a = db.voiceAudio(id);
+                if (a == null) return;
+                final Voice.Player[] me = new Voice.Player[1];
+                me[0] = new Voice.Player(() -> { if (player == me[0]) player = null; onVoice("{\"t\":\"played\",\"id\":" + id + "}"); });
+                player = me[0]; player.play(a);
             });
         }
-        @JavascriptInterface public void voiceClose() { runOnUiThread(() -> { if (voice != null) voice.close(); }); }
+        @JavascriptInterface public void voicePlayStop() { runOnUiThread(MainActivity.this::stopPlaying); }
+        @JavascriptInterface public boolean voiceDelete(long id) { return db.deleteVoiceNote(id); }
         @JavascriptInterface public boolean calendarOn() { return calOn(); }
         /** "on", "off", or "asking" (the permission dialog is open; the page hears the answer in calendarChanged). */
         @JavascriptInterface public String setCalendar(boolean on) {
@@ -495,15 +501,33 @@ public class MainActivity extends Activity {
         for (int i = 0; i < fs.length - 3; i++) fs[i].delete();
     }
 
-    private void voiceReport(String text, boolean busy) {
-        web.evaluateJavascript("window.voiceReport&&voiceReport(" + org.json.JSONObject.quote(text) + "," + busy + ")", null);
+    private void onVoice(String json) { web.evaluateJavascript("window.onVoice&&onVoice(" + json + ")", null); }
+    private void stopPlaying() { if (player != null) { player.stop(); player = null; } }
+
+    /** Records a voice note from the Add to Later sheet; it is saved to the top of Later as soon as it ends (Voice.save). */
+    private void startVoice() {
+        if (voice != null) return;
+        stopPlaying();
+        voice = new Voice(this, new Voice.Listener() {
+            @Override public void level(float l) { onVoice("{\"t\":\"level\",\"v\":" + Math.round(l * 100) / 100.0 + "}"); }
+            @Override public void done(String text, String why, byte[] dred, long ms) {
+                voice = null;
+                String title = Voice.save(MainActivity.this, text, dred, ms);
+                try {
+                    org.json.JSONObject j = new org.json.JSONObject().put("t", title == null ? "failed" : "saved").put("title", title == null ? "" : title);
+                    if (title == null) j.put("why", "The note could not be saved: the board has no Later column");
+                    else if (why != null) j.put("why", why);
+                    onVoice(j.toString());
+                } catch (Exception ignored) {}
+            }
+            @Override public void failed(String why) { voice = null; onVoice("{\"t\":\"failed\",\"why\":" + org.json.JSONObject.quote(why) + "}"); }
+        });
+        voice.start();
     }
-    private void voiceSay(String line) { if (voice != null) voice.note(line); }
 
     /** The system file dialogs answer here. The file work runs off the main thread; the page picks the outcome up with takeFileResult(). */
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if ((req == REQ_SPEECH_PL || req == REQ_SPEECH_EN) && voice != null) { voice.systemResult(req == REQ_SPEECH_PL ? "pl-PL" : "en-US", res, data); return; }
         if (req != REQ_EXPORT && req != REQ_RESTORE) return;
         if (res != RESULT_OK || data == null || data.getData() == null) return; // cancelled: nothing to say
         final Uri uri = data.getData();

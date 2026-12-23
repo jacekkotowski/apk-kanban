@@ -17,7 +17,7 @@ import java.util.List;
  * Every change of a card writes a row to card_events, so statistics can be computed from history later.
  */
 final class Db extends SQLiteOpenHelper {
-    static final int VERSION = 4;
+    static final int VERSION = 5;
     private static Db one;
     private final Context ctx;
 
@@ -51,6 +51,7 @@ final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE session_corrections(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES work_sessions(id), at INTEGER NOT NULL,"
                 + " old_active_s INTEGER NOT NULL, new_active_s INTEGER NOT NULL, reason TEXT)");
         db.execSQL("CREATE TABLE prefs(k TEXT PRIMARY KEY, v TEXT)");
+        db.execSQL(VOICE_NOTES); db.execSQL(VOICE_INDEX);
         long now = System.currentTimeMillis();
         ContentValues b = new ContentValues();
         b.put("name", "My board"); b.put("created", now);
@@ -67,6 +68,11 @@ final class Db extends SQLiteOpenHelper {
     /** One row per running stretch of a session, closed on pause, stop or finish. end_wall = start_wall + secs * 1000. */
     private static final String WORK_INTERVALS = "CREATE TABLE work_intervals(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES work_sessions(id),"
             + " start_wall INTEGER NOT NULL, end_wall INTEGER NOT NULL, secs INTEGER NOT NULL)";
+
+    /** v5 (PLAN.md section 15): voice notes. audio is the DRED stream as base64 text (VoiceNote), so the backup carries it; ms is the recorded length. */
+    private static final String VOICE_NOTES = "CREATE TABLE voice_notes(id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id), created INTEGER NOT NULL,"
+            + " ms INTEGER NOT NULL, text TEXT, audio TEXT NOT NULL)";
+    private static final String VOICE_INDEX = "CREATE INDEX voice_card ON voice_notes(card_id, created)";
 
     /** Additive migrations, one block per version: only ALTER TABLE ADD COLUMN and CREATE, never a rewrite of existing rows. */
     @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
@@ -91,6 +97,10 @@ final class Db extends SQLiteOpenHelper {
         if (from < 4) {
             // v4: the optional "What did you do?" of a session (PLAN.md section 11.2). Nothing else changes; every session is kept as it is.
             db.execSQL("ALTER TABLE work_sessions ADD COLUMN memo TEXT");
+        }
+        if (from < 5) {
+            // v5: voice notes (PLAN.md section 15). A new table; nothing else changes.
+            db.execSQL(VOICE_NOTES); db.execSQL(VOICE_INDEX);
         }
     }
 
@@ -207,6 +217,78 @@ final class Db extends SQLiteOpenHelper {
             if (c.moveToFirst()) col = c.getLong(0);
         }
         return col == 0 ? 0 : addCard(col, title, note);
+    }
+
+    /**
+     * A voice note as a new card at the top of Later (PLAN.md 15): the card, its sound and a "voice" event in one transaction.
+     * Returns the card id, or 0 when there is no Later column.
+     */
+    synchronized long addVoiceToLater(String title, String note, long ms, String text, byte[] dred) {
+        long col = 0;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id FROM columns WHERE role='backlog' AND archived=0 ORDER BY board_id, ord LIMIT 1", null)) {
+            if (c.moveToFirst()) col = c.getLong(0);
+        }
+        if (col == 0) return 0;
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction(); // addCardRaw's own transaction nests inside this one
+        long id;
+        try {
+            id = addCardRaw(col, title, note);
+            if (id <= 0) return 0;
+            long now = System.currentTimeMillis();
+            ContentValues v = new ContentValues();
+            v.put("card_id", id); v.put("created", now); v.put("ms", ms); v.put("audio", VoiceNote.toText(dred));
+            if (text != null && !text.isEmpty()) v.put("text", text);
+            long vid = db.insertOrThrow("voice_notes", null, v);
+            event(db, id, now, "voice", null, null, null, null, "" + vid);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        changed();
+        return id;
+    }
+
+    /** The voice notes of a card, oldest first: [{"id","ms","created"}]. */
+    synchronized String voiceNotesJson(long card) throws Exception {
+        JSONArray a = new JSONArray();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id, ms, created FROM voice_notes WHERE card_id=? ORDER BY created, id", new String[]{"" + card})) {
+            while (c.moveToNext()) a.put(new JSONObject().put("id", c.getLong(0)).put("ms", c.getLong(1)).put("created", c.getLong(2)));
+        }
+        return a.toString();
+    }
+
+    /** How many voice notes each card has, for the card lines on the board. */
+    synchronized java.util.Map<Long, Integer> voiceCounts() {
+        java.util.Map<Long, Integer> m = new java.util.HashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT card_id, COUNT(*) FROM voice_notes GROUP BY card_id", null)) {
+            while (c.moveToNext()) m.put(c.getLong(0), c.getInt(1));
+        }
+        return m;
+    }
+
+    /** The DRED stream of one voice note, or null. */
+    synchronized byte[] voiceAudio(long id) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT audio FROM voice_notes WHERE id=?", new String[]{"" + id})) {
+            return c.moveToFirst() ? VoiceNote.fromText(c.getString(0)) : null;
+        }
+    }
+
+    /** Deletes one voice note, with a "voice_deleted" event on its card. */
+    synchronized boolean deleteVoiceNote(long id) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            long card;
+            try (Cursor c = db.rawQuery("SELECT card_id FROM voice_notes WHERE id=?", new String[]{"" + id})) {
+                if (!c.moveToFirst()) return false;
+                card = c.getLong(0);
+            }
+            db.delete("voice_notes", "id=?", new String[]{"" + id});
+            event(db, card, System.currentTimeMillis(), "voice_deleted", null, null, null, null, "" + id);
+            db.setTransactionSuccessful();
+            undoSnap = null;
+        } finally { db.endTransaction(); }
+        changed();
+        return true;
     }
 
     /** Same, with a note. */
