@@ -10,7 +10,7 @@
 # smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
 # logcat.txt is the log.
 # smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
-# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header).
+# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (the voice test report after 5 s from the emulator's microphone).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -221,6 +221,24 @@ if [ -n "$HB" ]; then
   if [ -z "$(find_once '[^"]*Nothing leaves the phone[^"]*')" ]; then echo "Note: the How it works text was not found in the accessibility tree (look at smoke_help.png)"; fi
   CH2=$(find_once 'Close How it works'); if [ -n "$CH2" ]; then adb shell input tap $CH2; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 else echo "The menu has no How it works entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
+
+# Menu, Voice test (step 0 of voice notes, PLAN.md 15; temporary): with the microphone granted, 5 s are recorded from the emulator's
+# microphone and handed to whatever recognizer it has. Only checks that nothing crashes and the report is written (smoke_voice.png, logcat_voice.txt).
+adb shell pm grant pl.littlekanban android.permission.RECORD_AUDIO
+adb logcat -c
+adb shell input tap $MENUPOS; sleep 2
+VB=$(find_text 'Voice test')
+if [ -n "$VB" ]; then
+  adb shell input tap $VB; sleep 3
+  RB=$(find_text 'Record 5 s')
+  if [ -n "$RB" ]; then adb shell input tap $RB; sleep 45; else echo "The voice test has no Record 5 s"; FAIL=1; show_ui "voice test"; fi
+  adb exec-out screencap -p > smoke_voice.png
+  adb logcat -d > logcat_voice.txt
+  grep "kanban-voice" logcat_voice.txt | sed 's/.*kanban-voice: /voice test: /' | head -30
+  if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then echo "The voice test crashed the app (see logcat_voice.txt)"; FAIL=1; fi
+  if [ -z "$(find_once '[^"]*Recorded: raw peak[^"]*')" ] && [ -z "$(find_once '[^"]*Recording failed[^"]*')" ]; then echo "Note: the voice report was not found in the accessibility tree (look at smoke_voice.png)"; show_ui "voice test after recording"; fi
+  CV=$(find_once 'Close the voice test'); if [ -n "$CV" ]; then adb shell input tap $CV; else adb shell input keyevent 111; fi; sleep 2
+else echo "The menu has no Voice test entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
 
 # Menu, Weekly review: the four pages (smoke_review1.png to smoke_review4.png), closed again. Look at them: nothing cut off, readable.
 adb shell input tap $MENUPOS; sleep 2

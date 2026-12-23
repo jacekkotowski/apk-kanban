@@ -26,13 +26,14 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.6.0-beta1";
+    static final String VERSION = "0.6.0-beta2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
     private Db db;
     private android.content.SharedPreferences prefs;
-    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43;
+    private static final int REQ_EXPORT = 41, REQ_RESTORE = 42, REQ_CAL = 43, REQ_MIC = 44, REQ_SPEECH_PL = 45, REQ_SPEECH_EN = 46;
+    private VoiceTest voice; // step 0 of voice notes (PLAN.md 15), temporary
     static final String ACTION_ADD = "pl.littlekanban.ADD";  // the app icon shortcut "Add to Later"
     private volatile boolean addPending;                    // the shortcut asked for the "Add to Later" sheet; the page picks it up with takeAdd()
     private String calCache; private long calAt;           // the free-time answer, kept for 60 seconds
@@ -94,6 +95,10 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_MIC && voice != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) voice.record(); else voiceSay("Microphone refused: nothing recorded");
+            return;
+        }
         if (code != REQ_CAL) return;
         boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
         prefs.edit().putBoolean("calFree", ok).apply(); // refused: the switch goes back to off
@@ -287,6 +292,26 @@ public class MainActivity extends Activity {
             Capture c = Capture.from(null, text);
             return c == null ? "" : c.title + "\n" + c.note;
         }
+        // ---- voice test, step 0 of voice notes (PLAN.md 15), temporary; the report comes back in voiceReport(text, busy) ----
+        @JavascriptInterface public void voiceTest() { runOnUiThread(() -> { if (voice == null) voice = new VoiceTest(MainActivity.this, MainActivity.this::voiceReport); voice.info(); }); }
+        @JavascriptInterface public void voiceRecord() {
+            runOnUiThread(() -> {
+                if (voice == null) return;
+                if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) voice.record();
+                else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
+            });
+        }
+        @JavascriptInterface public void voicePlay(boolean clean) { runOnUiThread(() -> { if (voice != null) voice.play(clean); }); }
+        @JavascriptInterface public void voiceDownload() { runOnUiThread(() -> { if (voice != null) voice.download(); }); }
+        @JavascriptInterface public void voiceSystem(String lang) {
+            runOnUiThread(() -> {
+                if (voice == null) return;
+                boolean pl = "pl-PL".equals(lang);
+                try { startActivityForResult(voice.systemScreen(pl ? "pl-PL" : "en-US"), pl ? REQ_SPEECH_PL : REQ_SPEECH_EN); }
+                catch (Exception e) { voiceSay("System voice screen: this phone has none (" + e.getClass().getSimpleName() + ")"); }
+            });
+        }
+        @JavascriptInterface public void voiceClose() { runOnUiThread(() -> { if (voice != null) voice.close(); }); }
         @JavascriptInterface public boolean calendarOn() { return calOn(); }
         /** "on", "off", or "asking" (the permission dialog is open; the page hears the answer in calendarChanged). */
         @JavascriptInterface public String setCalendar(boolean on) {
@@ -470,9 +495,15 @@ public class MainActivity extends Activity {
         for (int i = 0; i < fs.length - 3; i++) fs[i].delete();
     }
 
+    private void voiceReport(String text, boolean busy) {
+        web.evaluateJavascript("window.voiceReport&&voiceReport(" + org.json.JSONObject.quote(text) + "," + busy + ")", null);
+    }
+    private void voiceSay(String line) { if (voice != null) voice.note(line); }
+
     /** The system file dialogs answer here. The file work runs off the main thread; the page picks the outcome up with takeFileResult(). */
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if ((req == REQ_SPEECH_PL || req == REQ_SPEECH_EN) && voice != null) { voice.systemResult(req == REQ_SPEECH_PL ? "pl-PL" : "en-US", res, data); return; }
         if (req != REQ_EXPORT && req != REQ_RESTORE) return;
         if (res != RESULT_OK || data == null || data.getData() == null) return; // cancelled: nothing to say
         final Uri uri = data.getData();

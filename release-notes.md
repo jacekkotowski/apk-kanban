@@ -1,16 +1,18 @@
-Little Kanban 0.6.0-beta1 (pre-release): a to-do with no fuss. Everything from 0.5.1 is unchanged; install over it and your board is kept.
+Little Kanban 0.6.0-beta2 (pre-release): a voice test before voice notes are built. Everything from 0.6.0-beta1 is unchanged; install over it and your board is kept.
 
-**New: + for a to-do**
-- **On the Doing screen:** a **+** at the top, next to the board icon. One tap opens **Add to Later** with the keyboard ready; type or dictate (the keyboard's microphone), press Enter. The card goes to the top of Later, so Doing stays calm.
-- **On the widget:** a **+** next to Start. It opens the app with the same field ready. (A widget already on your home screen shows the new button after the next change on your board, for example a card moved or a focus started.)
-- A long text still becomes a title and a note, as in 0.5.1.
+**Please do this once (2 minutes)**
+1. Menu (⋮), **Voice test**.
+2. Tap **Record 5 s** and say one sentence in **Polish**, for example a to-do. Allow the microphone when asked. Wait until the list stops growing (up to a minute).
+3. Tap **Record 5 s** again and say one sentence in **English**.
+4. If you like, tap **System screen: Polish** and say the sentence again.
+5. Tap **Copy report** and paste it to me.
 
-**Next:** voice notes. Before building them, a short test on your phone will check that Android can turn your Polish and English speech into text while the app keeps the recording.
+The test records 5 s with the app's own microphone path (FlatRaster's voice chain: denoise, gate, automatic level), then asks Android's speech recognizer to write down what you said, in Polish, in English, and "auto" (Polish or English by itself), from the raw and the cleaned recording. **Play raw** and **Play cleaned** let you hear both. If the report says Polish is not installed, tap **Get Polish and English offline**, wait a few minutes, and try again.
 
-**Please try on the phone**
-1. With cards in Doing, tap + at the top, say or type a to-do, press Enter. Is it at the top of Later?
-2. Tap + on the widget. Does the app open with the field ready?
+The report decides how voice notes are built: whether the phone can turn your speech into text on the phone, in both languages, while the app keeps the clean recording. The Voice test goes away again when voice notes come.
 
-**Not tested on a phone.** Tested automatically: the + on the Doing screen in a desktop browser (light and dark) and in an Android emulator (the to-do lands in Later). Tapping the widget's + needs a phone launcher and was not tested.
+**Privacy.** The app has no internet permission and sends nothing. Lines marked **on-device** stay on the phone. Lines marked **default** use the phone's own speech service (usually Google's), which may use the internet.
 
-Please report problems in Issues on GitHub, with phone model and Android version.
+**New permission:** the microphone, asked only when you tap Record 5 s.
+
+**Not tested on a phone.** Tested automatically: the voice chain on synthetic sound (11 checks on a PC), the Voice test sheet in a desktop browser, and in an Android emulator (records from the emulator's microphone without crashing). Whether recognition works at all can only be seen on your phone.

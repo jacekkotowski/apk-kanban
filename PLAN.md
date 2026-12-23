@@ -666,3 +666,12 @@ Brief: Jacek, using 0.5.1: "On first screen and widget I need to add a to do not
 
 Built: `#add` in the header (Doing only; the board has a field in every column), opening `openAdd()`; `w_add` on the widget (`NextWidget.add`, request code 110, `MainActivity.ACTION_ADD`); How it works, README, smoke step (header + → type → Enter → the card is on the board), version 0.6.0-beta1 (versionCode 21). The view and menu icons keep their places (the smoke test taps them by position). Checked: core 628, gesture 132, md 47; 10 page checks in desktop Chromium, light and dark. Not tested on a phone: the widget's + (needs a launcher).
 
+### 15.4 Step 0 built (Opus, 2026-12-23): the Voice test
+
+"dread" in his brief is **DRED**, the neural speech coder of Opus 1.6.1 that FlatRaster's voice track uses (`libdred.so`, about 510 bit/s at q9, so a minute is about 4 KB). Step 0 uses FlatRaster's voice chain only; DRED is a phase-J question for him (it is a native third-party library, against this app's rule, but it would let the recordings fit in the backup).
+
+- Copied unchanged from FlatRaster `src/pl/dyktafon/` (apk-codec2flatraster 41900a2), only the package line differs: `Denoiser`, `VoiceChain`, `Vad`, `Limiter`, `Compressor`. `VoiceClip` builds the chain as FlatRaster's `VoiceBridge` does with Codec2 Recorder's defaults (16 kHz, 40 ms chunks, ceiling 18000), writes WAV and pipe bytes; `tests/T10.java` (11 checks: WAV header, the ceiling holds on a loud voice, a quiet voice is raised, the pause after it is 12 dB under it, same sound twice).
+- `VoiceTest` (Android, temporary): records 5 s (`AudioRecord`, VOICE_RECOGNITION, 16 kHz), cleans it, keeps `files/voicetest/raw.wav` and `clean.wav`, then runs the recognizer through a pipe: on-device and default, clean and raw, pl-PL, en-US and auto (detection and switch between pl-PL and en-US on Android 14+); each line gives the text, confidence, detected language and the time from the end of the sound to the answer. Also: installed and downloadable languages, `triggerModelDownload` for both, the system voice screen in Polish and English. The page shows the report and copies it. Menu entry **Voice test**; microphone permission at the first Record; `<queries>` for the recognizer.
+- Facts and traps: `docs/speech.md`. Smoke: grants the microphone, records on the emulator, checks for no crash, prints the report lines from logcat.
+- Version 0.6.0-beta2 (versionCode 22). Phase J waits for his report.
+

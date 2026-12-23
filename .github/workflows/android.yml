@@ -96,6 +96,7 @@ jobs:
             logcat.txt
             logcat_upgrade.txt
             logcat_widget.txt
+            logcat_voice.txt
             smoke_ui.xml
             run1/
           if-no-files-found: warn

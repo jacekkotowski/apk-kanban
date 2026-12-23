@@ -13,3 +13,9 @@ Free.java
 Review.java
 SessionLog.java
 WidgetModel.java
+Denoiser.java
+VoiceChain.java
+Vad.java
+Limiter.java
+Compressor.java
+VoiceClip.java
