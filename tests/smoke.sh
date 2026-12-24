@@ -100,8 +100,8 @@ CY=${C#* }
 adb shell input swipe $((W * 15 / 100)) $CY $((W * 85 / 100)) $CY 120; sleep 1
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
 UI=$(adb shell cat /sdcard/ui.xml | sed 's/></>\n</g')
-UN=$(echo "$UI" | grep 'content-desc="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
-[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+UN=$(echo "$UI" | grep -E '(text|content-desc)="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
+[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 83 / 100))" # above To-do and Say it
 adb shell input tap $UN
 adb exec-out screencap -p > smoke_swiped.png
 if echo "$UI" | grep -q 'Smoke test card[^"]*Open the card'; then echo "A fast swipe right on the Doing card did not finish it (see smoke_swiped.png)"; FAIL=1; fi
@@ -122,8 +122,8 @@ adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
 UI=$(adb shell cat /sdcard/ui.xml | sed 's/></>\n</g')
 adb exec-out screencap -p > smoke_waiting_note.png
 if ! echo "$UI" | grep -q 'Split into steps'; then echo "The Waiting note has no Split into steps (see smoke_waiting_note.png)"; FAIL=1; show_ui "Waiting note"; fi
-UN=$(echo "$UI" | grep 'content-desc="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
-[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 95 / 100))"
+UN=$(echo "$UI" | grep -E '(text|content-desc)="Undo the last change"' | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | awk '{ printf "%d %d", ($1+$3)/2, ($2+$4)/2 }')
+[ -n "$UN" ] || UN="$((W * 88 / 100)) $((H * 83 / 100))" # above To-do and Say it
 adb shell input tap $UN; sleep 2
 NN=$(find_once 'Not now: do not ask about this card again'); [ -z "$NN" ] || adb shell input tap $NN
 sleep 1

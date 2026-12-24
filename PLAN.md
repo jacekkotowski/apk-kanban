@@ -717,7 +717,7 @@ The Doing screen keeps its "Other length" link (it is not a menu). No mark on bo
 
 ### 16.4 Status
 
-61676b6: CI green (run 51437617072; the smoke test recorded a second voice note on a card: 2 recordings kept), released as v0.6.0-beta4 (run 51439663263, APK 4,175,105 B, sha256 87bc5fd0...). Not tested on a phone: all of it, with real recognizer words the most important. Known test noise: `swipe_feel.js` "(a) fast flick right 60 px in 80 ms" fails now and then in the cloud session (4 of 5 runs on the beta3 page, 1 of 5 on this one; `gesture.js` unchanged), not in CI.
+61676b6: CI green (run 51437617072; the smoke test recorded a second voice note on a card: 2 recordings kept), released as v0.6.0-beta4 (run 51439663263, APK 4,175,105 B, sha256 87bc5fd0...). Not tested on a phone: all of it, with real recognizer words the most important. Known test noise: `swipe_feel.js` "(a) fast flick right 60 px in 80 ms" fails now and then in the cloud session (4 of 5 runs on the beta3 page, 1 of 5 on this one; `gesture.js` unchanged). CI skips `swipe_feel.js` and `start_feel.js`: Playwright is not installed there, so they only run in the cloud session.
 
 ## 17. For a stressed person: write it, say it, a deadline, 20 minutes (2026-12-24, 0.7.0-beta1)
 
@@ -751,3 +751,7 @@ No alarm or notification for a deadline (say so if a quiet one in the morning wo
 ### 17.4 Tests
 
 Core 683 (T11: 19 sentences read or not read as a deadline, labels, backup of schema 6 and of older ones; T9: 20 minutes), `start_feel.js` (Start stays 20 after 50 minutes and after a stopwatch), page checks at 390 and 320 px, light and dark (scratchpad `v8.js`), smoke: "Pay the gas bill by tomorrow" typed in To-do is due tomorrow at the top of Doing; Say it records with one tap. Not tested on a phone: all of it; the phone's day picker and spoken days need one.
+
+### 17.5 Status
+
+eba95f9: build green, smoke failed: the test tapped Undo at a fixed place, which is now 🎤 Say it (its search for the Undo button looked only at `content-desc`, and the WebView gives the name as `text`). The test now finds the button; the app is unchanged.
