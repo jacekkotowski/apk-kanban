@@ -175,27 +175,27 @@ adb exec-out screencap -p > smoke_share.png
 if [ -z "$(find_text '[^"]*Buy stamps[^"]*')" ]; then echo "The shared text did not become a card in Later (see smoke_share.png)"; FAIL=1; fi
 adb shell input tap $VIEWPOS; sleep 2 # back to Doing
 
-# The to-do with no fuss (PLAN.md 15): + in the Doing header opens "Add to Later" with its field focused; Enter saves to the top of Later.
-AP=$(find_text 'Add to Later')
+# The to-do with no fuss (PLAN.md 15, 17): "To-do" at the bottom of Doing opens a sheet with its field focused; Enter saves to the top of Later.
+# "by tomorrow" in the words is its deadline: the card is then also in the rows at the top of Doing (smoke_due.png).
+AP=$(find_text 'To-do: add to Later')
 if [ -n "$AP" ]; then
   adb shell input tap $AP; sleep 2
-  CT=$(find_once 'Card title'); [ -n "$CT" ] && adb shell input tap $CT && sleep 1 # the sheet focuses its field itself; the label is tapped too in case the key events miss it
-  adb shell input text "Pay%sthe%sgas%sbill"; adb shell input keyevent 66; sleep 3
+  CT=$(find_once 'What is there to do.'); [ -n "$CT" ] && adb shell input tap $CT && sleep 1 # the sheet focuses its field itself; the label is tapped too in case the key events miss it
+  adb shell input text "Pay%sthe%sgas%sbill%sby%stomorrow"; adb shell input keyevent 66; sleep 3
   adb shell input tap $VIEWPOS; sleep 2 # the board view
   adb exec-out screencap -p > smoke_quick_add.png
   if [ -z "$(find_text '[^"]*Pay the gas bill[^"]*')" ]; then echo "The to-do from + in the Doing header is not in Later (see smoke_quick_add.png)"; FAIL=1; show_ui "board after the quick add"; fi
   adb shell input tap $VIEWPOS; sleep 2 # back to Doing
-else echo "The Doing header has no + (Add to Later)"; FAIL=1; show_ui "Doing header"; fi
+  adb exec-out screencap -p > smoke_due.png
+  if [ -n "$(find_text 'Pay the gas bill by tomorrow, due tomorrow. Open the card')" ]; then echo "The spoken day is the deadline: due tomorrow, at the top of Doing"; else echo "The deadline is not at the top of Doing (see smoke_due.png)"; FAIL=1; show_ui "Doing with a deadline"; fi
+else echo "Doing has no To-do button"; FAIL=1; show_ui "Doing"; fi
 
-# A voice note (PLAN.md 15): + then 🎤 Record, 3 s from the emulator's microphone (silence), Stop. The emulator has no speech
+# A voice note (PLAN.md 15, 17): one tap on 🎤 Say it, 3 s from the emulator's microphone (silence), Stop. The emulator has no speech
 # recognizer, so the card is "Voice note HH:MM" in Later; its panel plays the DRED sound back. Checks: no crash, the card, Play (smoke_voice.png).
 adb shell pm grant pl.littlekanban android.permission.RECORD_AUDIO
 adb logcat -c
-AP=$(find_text 'Add to Later')
-if [ -n "$AP" ]; then
-  adb shell input tap $AP; sleep 2
-  MB=$(find_text 'Record a voice note')
-  if [ -n "$MB" ]; then
+MB=$(find_text 'Say it: record a voice note')
+if [ -n "$MB" ]; then
     adb shell input tap $MB; sleep 2
     # Stop if it is still recording; the emulator runs with -noaudio and its silent microphone may already have ended the note by the
     # "nothing said in 8 s" rule (its reads need not keep real time), which saves it too. Either way the card must be in Later.
@@ -220,8 +220,7 @@ if [ -n "$AP" ]; then
       adb shell input keyevent 111; sleep 2 # closes the card
     else echo "The voice note did not become a card in Later"; FAIL=1; show_ui "board after the voice note"; fi
     adb shell input tap $VIEWPOS; sleep 2 # back to Doing
-  else echo "Add to Later has no Record a voice note (is libdred.so in the APK for x86_64?)"; FAIL=1; show_ui "Add to Later"; adb shell input keyevent 111; fi
-else echo "The Doing header has no + for the voice note"; FAIL=1; fi
+else echo "Doing has no Say it (is libdred.so in the APK for x86_64?)"; FAIL=1; show_ui "Doing"; fi
 adb logcat -d > logcat_voice.txt
 if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then echo "The voice note crashed the app (see logcat_voice.txt)"; FAIL=1; grep -A12 "FATAL EXCEPTION" logcat_voice.txt | head -30; fi
 grep -E "kanban.*voice|libdred|UnsatisfiedLink" logcat_voice.txt | head -10
@@ -299,7 +298,7 @@ if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after le
 # The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
 # The parent is matched by its own label ("#2, Smoke test card, in Doing"): its steps carry the family name "Smoke test card" too.
 # An empty field is not in the screen dump, so the note is reached from the keyboard: the panel takes the focus when it opens,
-# and Tab goes to the title, Close, the first step, then the note (the panel's order).
+# and Tab goes to the title, Close, the first step, Deadline, then the note (the panel's order).
 PARENT='#[0-9]*, Smoke test card, in [^"]*Open the card'
 # Closing with the keyboard open: its Close button is then behind the keyboard and a tap at the top can land in the tall panel,
 # so Escape closes it (the page's own key for the top sheet; the panel saves on close); Close or the top tap only if it is still open.
@@ -312,7 +311,7 @@ close_card() {
 NC=$(find_text "$PARENT")
 if [ -n "$NC" ]; then
   adb shell input tap $NC; sleep 2
-  adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; adb shell input keyevent 61; sleep 1
+  for i in 1 2 3 4 5; do adb shell input keyevent 61; done; sleep 1
   adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
   close_card
   if [ -n "$(find_once 'Close the card')" ]; then echo "The card panel did not close after typing the note"; FAIL=1; show_ui "card panel after typing the note"; fi

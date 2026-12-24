@@ -52,12 +52,12 @@ final class Focus {
         return Free.FREE.equals(st.kind) ? st.minutes : Free.REST.equals(st.kind) ? (int) ((end - now) / Free.MIN) : 0;
     }
 
-    /** The length of Start now in minutes (0 = stopwatch): the length used last, shortened to the calendar's free time when that switch is on. */
+    /** The length of Start now in minutes: 20, shortened to the calendar's free time when that switch is on. */
     static int startMinutes(Context c, Db db) {
         long now = System.currentTimeMillis();
         long end = Calm.dayEnd(now, TimeZone.getDefault());
         Free.State st = Free.state(calendarIntervals(c, now, end), now, end);
-        return WidgetModel.minutes(db.pref("focus_last", "20"), st.kind, st.minutes, Free.suggestMinutes(freeMinutes(st, now, end)));
+        return WidgetModel.minutes(st.kind, st.minutes, Free.suggestMinutes(freeMinutes(st, now, end)));
     }
 
     /** Starts a session on a card (mode countdown or stopwatch, minutes ignored for the stopwatch) and arms the alarm; returns the session id, 0 when none was started. */

@@ -38,6 +38,7 @@ final class Stats {
     }
     static final class Card {
         final long id, created, col; final Long parent, family; final boolean archived; final int rank; final String title, note, next;
+        String due; // the deadline as an ISO day, or null
         Card(long id, Long parent, Long family, long created, boolean archived, long col, int rank, String title, String note, String next) {
             this.id = id; this.parent = parent; this.family = family; this.created = created; this.archived = archived; this.col = col; this.rank = rank;
             this.title = title; this.note = note; this.next = next;

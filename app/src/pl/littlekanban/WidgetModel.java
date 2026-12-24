@@ -37,15 +37,14 @@ final class WidgetModel {
     /** "Start 20 min", or "Start stopwatch" for 0 minutes. */
     static String startLabel(int minutes) { return minutes > 0 ? "Start " + minutes + " min" : "Start stopwatch"; }
 
+    static final int MINUTES = 20;
+
     /**
-     * The length Start uses, as the app's Start does (index.html startSpec): the length used last ("10", "20", "50", "sw"; anything else is 20),
-     * and with calendar free time known and shorter than that the suggested length instead. 0 = stopwatch.
+     * The length Start uses, as the app's Start does (index.html startSpec): always 20 (Jacek, 2026-12-24: "I find it 20 min best"),
+     * and with calendar free time known and shorter than that the suggested length instead.
      */
-    static int minutes(String focusLast, String freeKind, int freeMin, int suggest) {
-        if ("sw".equals(focusLast)) return 0;
-        int m = "10".equals(focusLast) ? 10 : "50".equals(focusLast) ? 50 : 20;
-        if (Free.FREE.equals(freeKind) && freeMin < m) return suggest;
-        return m;
+    static int minutes(String freeKind, int freeMin, int suggest) {
+        return Free.FREE.equals(freeKind) && freeMin < MINUTES ? suggest : MINUTES;
     }
 
     private static String clean(String s) { return s == null ? "" : s.replace('\n', ' ').trim(); }

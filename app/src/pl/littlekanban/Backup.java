@@ -30,7 +30,7 @@ final class Backup {
         KNOWN.put("boards", Arrays.asList("id", "name", "ord", "created"));
         KNOWN.put("families", Arrays.asList("id", "name", "colour", "created"));
         KNOWN.put("columns", Arrays.asList("id", "board_id", "name", "role", "ord", "wip_limit", "archived"));
-        KNOWN.put("cards", Arrays.asList("id", "board_id", "column_id", "rank", "parent_id", "family_id", "title", "note", "created", "started", "done", "archived", "next_step"));
+        KNOWN.put("cards", Arrays.asList("id", "board_id", "column_id", "rank", "parent_id", "family_id", "title", "note", "created", "started", "done", "archived", "next_step", "due")); // due: v6
         KNOWN.put("card_events", Arrays.asList("id", "card_id", "at", "type", "from_col", "to_col", "from_rank", "to_rank", "info"));
         KNOWN.put("work_sessions", Arrays.asList("id", "card_id", "mode", "planned_s", "started_wall", "run_since_wall", "active_s", "ended_wall", "status", "note", "run_wall", "run_elapsed", "boot_count", "last_seen_wall", "memo"));
         KNOWN.put("work_intervals", Arrays.asList("id", "session_id", "start_wall", "end_wall", "secs"));

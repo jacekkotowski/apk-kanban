@@ -17,7 +17,7 @@ import java.util.List;
  * Every change of a card writes a row to card_events, so statistics can be computed from history later.
  */
 final class Db extends SQLiteOpenHelper {
-    static final int VERSION = 5;
+    static final int VERSION = 6;
     private static Db one;
     private final Context ctx;
 
@@ -37,7 +37,7 @@ final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE families(id INTEGER PRIMARY KEY, name TEXT, colour INTEGER NOT NULL, created INTEGER NOT NULL)");
         db.execSQL("CREATE TABLE cards(id INTEGER PRIMARY KEY, board_id INTEGER NOT NULL REFERENCES boards(id), column_id INTEGER NOT NULL REFERENCES columns(id), rank INTEGER NOT NULL,"
                 + " parent_id INTEGER REFERENCES cards(id), family_id INTEGER REFERENCES families(id), title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',"
-                + " created INTEGER NOT NULL, started INTEGER, done INTEGER, archived INTEGER NOT NULL DEFAULT 0, next_step TEXT)"); // next_step is the v3 column: NULL = never asked, empty = skipped
+                + " created INTEGER NOT NULL, started INTEGER, done INTEGER, archived INTEGER NOT NULL DEFAULT 0, next_step TEXT, due TEXT)"); // next_step is the v3 column: NULL = never asked, empty = skipped
         db.execSQL("CREATE INDEX cards_col ON cards(column_id, rank)");
         db.execSQL("CREATE TABLE card_events(id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL REFERENCES cards(id), at INTEGER NOT NULL, type TEXT NOT NULL,"
                 + " from_col INTEGER, to_col INTEGER, from_rank INTEGER, to_rank INTEGER, info TEXT)");
@@ -102,6 +102,10 @@ final class Db extends SQLiteOpenHelper {
             // v5: voice notes (PLAN.md section 15). A new table; nothing else changes.
             db.execSQL(VOICE_NOTES); db.execSQL(VOICE_INDEX);
         }
+        if (from < 6) {
+            // v6: the deadline (PLAN.md section 17), a day as "2026-12-26"; NULL = none.
+            db.execSQL("ALTER TABLE cards ADD COLUMN due TEXT");
+        }
     }
 
     /** The first board with its columns and their cards in order, as JSON for the page. */
@@ -133,13 +137,14 @@ final class Db extends SQLiteOpenHelper {
                 if (SessionLog.shows(st)) { o[1] += c.getLong(2); logLine.put(card, SessionLog.line(c.getLong(3), c.getLong(2), c.isNull(4) ? null : c.getString(4), tz)); }
             }
         }
+        java.time.LocalDate today = java.time.LocalDate.now();
         JSONArray cols = new JSONArray();
         try (Cursor c = db.rawQuery("SELECT id, name, role, wip_limit FROM columns WHERE board_id=? AND archived=0 ORDER BY ord", new String[]{"" + board})) {
             while (c.moveToNext()) {
                 JSONObject col = new JSONObject().put("id", c.getLong(0)).put("name", c.getString(1)).put("role", c.getString(2));
                 if (!c.isNull(3)) col.put("wip", c.getInt(3));
                 JSONArray cards = new JSONArray();
-                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id, next_step, COALESCE((SELECT MAX(at) FROM card_events WHERE card_id=cards.id), created), (SELECT info FROM card_events e WHERE e.card_id=cards.id AND e.type='move' AND e.to_col=cards.column_id ORDER BY e.id DESC LIMIT 1) FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
+                try (Cursor k = db.rawQuery("SELECT id, title, note, parent_id, family_id, next_step, COALESCE((SELECT MAX(at) FROM card_events WHERE card_id=cards.id), created), (SELECT info FROM card_events e WHERE e.card_id=cards.id AND e.type='move' AND e.to_col=cards.column_id ORDER BY e.id DESC LIMIT 1), due FROM cards WHERE column_id=? AND archived=0 ORDER BY rank", new String[]{"" + c.getLong(0)})) {
                     while (k.moveToNext()) {
                         JSONObject card = new JSONObject().put("id", k.getLong(0)).put("title", k.getString(1)).put("note", k.getString(2));
                         if (!k.isNull(3)) card.put("parent", k.getLong(3));
@@ -150,6 +155,8 @@ final class Db extends SQLiteOpenHelper {
                         if (sn[0] > 0) card.put("sessN", sn[0]).put("sessS", sn[1]); // a parent: its own sessions and those of its steps
                         if (logLine.containsKey(k.getLong(0))) card.put("logLine", logLine.get(k.getLong(0)));
                         if (!k.isNull(5)) card.put("next", k.getString(5)); // absent = never asked, empty = skipped
+                        String due = "done".equals(col.getString("role")) || k.isNull(8) ? null : Due.valid(k.getString(8));
+                        if (due != null) card.put("due", due).put("dueIn", Due.days(due, today)).put("dueText", Due.label(due, today));
                         if (Calm.someday(col.getString("role"), k.getLong(6), wall)) card.put("someday", true);
                         if ("blocked".equals(col.getString("role")) && !k.isNull(7) && !k.getString(7).isEmpty()) card.put("waiting", k.getString(7)); // what the card waits on
                         int[] pr = Family.progress(nodes, k.getLong(0));
@@ -442,6 +449,25 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
+    /** Sets a card's deadline (an ISO day) or takes it away (null or empty), with a "due" event that keeps the day. */
+    synchronized boolean setDue(final long cardId, final String day) {
+        final String d = Due.valid(day);
+        if (d == null && day != null && !day.isEmpty()) return false; // not a day: nothing is changed
+        return mutate((db, now) -> {
+            String was;
+            try (Cursor c = db.rawQuery("SELECT due FROM cards WHERE id=? AND archived=0", new String[]{"" + cardId})) {
+                if (!c.moveToFirst()) return false;
+                was = c.isNull(0) ? null : c.getString(0);
+            }
+            if (d == null ? was == null : d.equals(was)) return false;
+            ContentValues v = new ContentValues();
+            if (d == null) v.putNull("due"); else v.put("due", d);
+            db.update("cards", v, "id=?", new String[]{"" + cardId});
+            event(db, cardId, now, "due", null, null, null, null, d == null ? "" : d);
+            return true;
+        });
+    }
+
     /**
      * Soft delete: the card stays in the database with archived=1 and keeps its history. A card with steps never leaves orphans:
      * withSteps archives every step below it too, otherwise the steps are detached (no parent) and keep their family.
@@ -684,6 +710,7 @@ final class Db extends SQLiteOpenHelper {
                 if (o.isNull("started")) v.putNull("started"); else v.put("started", o.getLong("started"));
                 if (o.isNull("done")) v.putNull("done"); else v.put("done", o.getLong("done"));
                 if (o.isNull("next")) v.putNull("next_step"); else v.put("next_step", o.getString("next"));
+                if (o.isNull("due")) v.putNull("due"); else v.put("due", o.getString("due"));
                 if (o.isNull("parent")) v.putNull("parent_id"); else v.put("parent_id", o.getLong("parent"));
                 db.update("cards", v, "id=?", new String[]{"" + id});
                 event(db, id, now, "undo", c2 == null ? null : Long.valueOf(c2.getLong("col")), o.getLong("col"),
@@ -709,12 +736,13 @@ final class Db extends SQLiteOpenHelper {
                 cols.put(j);
             }
         }
-        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived, next_step, parent_id FROM cards ORDER BY id", null)) {
+        try (Cursor c = db.rawQuery("SELECT id, column_id, rank, title, note, started, done, archived, next_step, parent_id, due FROM cards ORDER BY id", null)) {
             while (c.moveToNext()) {
                 JSONObject j = new JSONObject().put("id", c.getLong(0)).put("col", c.getLong(1)).put("rank", c.getInt(2)).put("title", c.getString(3)).put("note", c.getString(4)).put("arch", c.getInt(7));
                 j.put("started", c.isNull(5) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(5)));
                 j.put("done", c.isNull(6) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(6)));
                 j.put("next", c.isNull(8) ? JSONObject.NULL : (Object) c.getString(8));
+                j.put("due", c.isNull(10) ? JSONObject.NULL : (Object) c.getString(10));
                 j.put("parent", c.isNull(9) ? JSONObject.NULL : (Object) Long.valueOf(c.getLong(9)));
                 cards.put(j);
             }
@@ -1023,8 +1051,8 @@ final class Db extends SQLiteOpenHelper {
         try (Cursor c = db.rawQuery("SELECT id, name FROM families ORDER BY id", null)) {
             while (c.moveToNext()) in.fams.add(new Stats.Fam(c.getLong(0), c.isNull(1) ? "" : c.getString(1)));
         }
-        try (Cursor c = db.rawQuery("SELECT id, parent_id, family_id, created, archived, column_id, rank, title, note, next_step FROM cards ORDER BY id", null)) {
-            while (c.moveToNext()) in.cards.add(new Stats.Card(c.getLong(0), longOrNull(c, 1), longOrNull(c, 2), c.getLong(3), c.getInt(4) != 0, c.getLong(5), c.getInt(6), c.getString(7), c.getString(8), c.isNull(9) ? null : c.getString(9)));
+        try (Cursor c = db.rawQuery("SELECT id, parent_id, family_id, created, archived, column_id, rank, title, note, next_step, due FROM cards ORDER BY id", null)) {
+            while (c.moveToNext()) { Stats.Card k = new Stats.Card(c.getLong(0), longOrNull(c, 1), longOrNull(c, 2), c.getLong(3), c.getInt(4) != 0, c.getLong(5), c.getInt(6), c.getString(7), c.getString(8), c.isNull(9) ? null : c.getString(9)); k.due = c.isNull(10) ? null : c.getString(10); in.cards.add(k); }
         }
         try (Cursor c = db.rawQuery("SELECT id, card_id, at, type, from_col, to_col, from_rank, to_rank, info FROM card_events ORDER BY id", null)) {
             while (c.moveToNext()) in.events.add(new Stats.Ev(c.getLong(0), c.getLong(1), c.getLong(2), c.getString(3), longOrNull(c, 4), longOrNull(c, 5),
@@ -1074,7 +1102,6 @@ final class Db extends SQLiteOpenHelper {
     }
     synchronized void setPref(String k, String v) {
         getWritableDatabase().execSQL("INSERT OR REPLACE INTO prefs(k, v) VALUES(?, ?)", new Object[]{k, v});
-        if ("focus_last".equals(k)) changed(); // the widget's button says the length
     }
 
     /** What the pages of the weekly review list (rules in Review): finished this week, Waiting, Doing, Later, Someday. */

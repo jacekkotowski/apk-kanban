@@ -2,7 +2,7 @@
 
 Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, javac, d8, zipalign, apksigner (`build.sh`). WebView UI in `app/assets/index.html` (vanilla JS/CSS), a small `@JavascriptInterface` bridge in `MainActivity`, SQLite in `Db.java`. Package `pl.littlekanban`. Interface text is English. Built on the pattern of `jacekkotowski/apk-news-reader` (Stash Reader); leave that repo untouched.
 
-**Lean above all (Jacek, 2026-12-19).** A Kanban board and a focus timer for one person, almost finished. It must organize his life without growing. An addition is made only when it closes a gap found in use on the phone, and it should replace or simplify something where it can. No new screens, settings, permissions or columns in the database unless there is no other way; no streaks, scores, reminders, tags, due dates, sync or accounts. When in doubt, leave it out and say so in one line.
+**Lean above all (Jacek, 2026-12-19).** A Kanban board and a focus timer for one person, almost finished. It must organize his life without growing. An addition is made only when it closes a gap found in use on the phone, and it should replace or simplify something where it can. No new screens, settings, permissions or columns in the database unless there is no other way; no streaks, scores, reminders, tags, sync or accounts. (Due dates were on this list until Jacek asked for a deadline on 2026-12-24: one day per card, no alarm, PLAN.md 17.) When in doubt, leave it out and say so in one line.
 
 - Plan, decisions, research, phases: `PLAN.md`. One phase at a time; each ends with green CI for the exact commit and a GitHub pre-release.
 - No third-party libraries, no network permission, no account, no analytics, no AI API in the APK. One exception (Jacek, 2026-12-23): Opus 1.6.1 with DRED for voice notes (`third_party/opus-1.6.1`, unchanged; `libdred.so` for arm64-v8a and x86_64, built by `build.sh` with the NDK). Its JNI file and the voice chain are copied from FlatRaster; keep them the same as there (each file says where from).
@@ -16,6 +16,7 @@ Small offline personal Kanban for Android. Hand-built APK, no Gradle: aapt2, jav
 - Raise `versionCode`, `versionName` (manifest) and `MainActivity.VERSION` with every release; rewrite `release-notes.md`.
 - Don't call anything working unless the CI run for that exact commit is green. State plainly what was not tested on a phone.
 - Every gesture has a tap alternative in the card sheet (WCAG 2.5.1 / 2.5.7). Touch targets at least 48 px.
+- For a stressed person (PLAN.md 17): the bottom of Doing has To-do and Say it (`#dock`), one tap each. Start is always 20 minutes (his choice; Other length is for one focus and is not remembered). A deadline is `cards.due`, an ISO day (schema 6); `Due.java` reads it from "by ..." or "due ..." in what he writes or says and words its label; the words are never changed.
 - Sheets (PLAN.md 16): one ✕ at the top right, each action once, plain rows (`.mlist`) for places to go, boxes only for actions on a card, rare things folded.
 - Plain English in docs and commit messages.
 - The WebView text zoom is the pinch density times the phone's font scale (`Pinch.effective`, 70 to 250 %); the page gets the density (`setDensity`) when the fingers are up. Cards show less at 90 % or less and more at 130 % or more (`Gesture.Dens`).

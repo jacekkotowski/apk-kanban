@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.
 header{display:flex;align-items:center;gap:8px;padding:8px 12px;height:52px}
 header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn{min-width:48px;min-height:48px;border:0;background:none;color:var(--fg);font-size:22px;border-radius:12px}
-.btn.plus{font-size:30px;font-weight:300;line-height:1}
+
 .btn:active{background:var(--col)}
 main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 10px 10px;height:calc(100% - 52px)}
 .col{flex:0 0 86%;max-width:420px;scroll-snap-align:start;scroll-snap-stop:always;background:var(--col);border-radius:14px;display:flex;flex-direction:column;min-height:0}
@@ -48,6 +48,16 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .mlist button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:17px system-ui,sans-serif;text-align:left;padding:0 4px}
 .mlist button:first-child{border-top:0}.mlist button:active{background:var(--col)}.mlist b{font-weight:600;color:var(--muted)}.mlist [aria-checked=true] b{color:var(--accent)}
 .xmore summary{min-height:48px;line-height:48px;font-size:16px;color:var(--muted)}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;gap:10px;padding:8px 16px 12px;background:var(--bg);border-top:1px solid var(--line);max-width:560px;margin:0 auto}
+#dock[hidden],#dock [hidden]{display:none}#dock .sb{min-height:56px;font-size:18px;font-weight:600}
+.docked #doing{height:calc(100% - 52px - 77px)}.docked #swbar{bottom:86px}.docked #wnote{bottom:144px}
+.noterow input{flex:1;min-width:0}.sheet .noterow input{margin-bottom:0}.sb.due{flex:0 1 auto;padding:0 10px;color:var(--muted)}.sb.due.on{color:var(--fg);font-weight:600}
+.duesoon{color:var(--warn)!important}.dl{display:block;color:var(--muted);font-size:14px;margin-top:4px}.card .dl{font-size:13px;margin-top:2px}
+.duerow{display:block;width:100%;min-height:48px;border:0;border-left:4px solid var(--warn);border-radius:6px;background:none;color:var(--fg);font:16px system-ui,sans-serif;text-align:left;padding:4px 12px;margin:0 0 8px;overflow-wrap:anywhere}.duerow b{color:var(--warn);font-weight:600}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}#dlg .dchips .sb,.dchips .sb{flex:1 1 auto;width:auto;margin:0;padding:0 8px}
+.dpick,#dlg label.dpick{position:relative;display:flex;align-items:center;justify-content:center;color:var(--fg);font:16px system-ui,sans-serif}.dpick input[type=date]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0}
+.dpick input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.dpick:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 .vnotes{margin:6px 0}.vrow{display:flex;gap:8px;align-items:center;margin:4px 0}.vrow .play{flex:1;text-align:left}.vrow .sb{min-height:48px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px 16px;max-height:92%;overflow-y:auto;box-shadow:0 -4px 20px rgba(0,0,0,.3)}
 .sheet[hidden],#scrim[hidden],.mlist button[hidden]{display:none}
@@ -222,13 +232,15 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head><body>
-<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn plus" id="add" aria-label="Add to Later">+</button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
+<header><h1 id="title">Little Kanban</h1><button class="chip" id="chip" hidden aria-label="Focus timer: open its card"></button><button class="btn" id="view" aria-label="Show the full board"></button><button class="btn" id="menu" aria-label="Menu" aria-haspopup="dialog">&#8942;</button></header>
 <div id="doing" aria-label="Doing"></div>
 <main id="board" aria-label="Board" hidden></main>
+<div id="dock"><button class="sb" id="add" aria-label="To-do: add to Later">&#65291; To-do</button><button class="sb" id="sayit" aria-label="Say it: record a voice note" hidden>&#127908; Say it</button></div>
 <div id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
   <div class="sh"><input id="sTitle" aria-label="Card title" maxlength="200"><button class="sb quiet x" id="sClose" aria-label="Close the card">&#10005;</button></div>
-  <input id="sStep" aria-label="First step" placeholder="First 10-minute step" maxlength="200">
+  <div class="noterow"><input id="sStep" aria-label="First step" placeholder="First small step" maxlength="200"><button class="sb due" id="sDue" aria-expanded="false"></button></div>
+  <div class="row wrap" id="sDueBox" hidden></div>
   <div class="noterow"><div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
   <textarea id="sNote" aria-label="Card note" rows="1" placeholder="Note"></textarea><button class="sb mic" id="sMic" aria-label="Record a voice note on this card" hidden>&#127908;</button></div>
   <div class="vnotes" id="sVoice" hidden></div>
@@ -272,10 +284,11 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 </div>
 <div class="sheet help" id="hsheet" role="dialog" aria-modal="true" aria-label="How it works" hidden>
   <div class="sh"><h2>How it works</h2><button class="sb quiet x" id="hClose" aria-label="Close How it works">&#10005;</button></div>
-  <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, with the length you used last (20 minutes the first time). <b>Other length</b> (<b>&#9662;</b> in a card) offers 10, 20, 50 minutes or a stopwatch. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
+  <p><b>Doing</b> is home: up to three cards, the first one large. One tap on <b>Start</b> starts a focus at once, for 20 minutes. <b>Other length</b> (<b>&#9662;</b> in a card) offers 10, 20, 50 minutes or a stopwatch, for that one focus. A first small step is optional: write it in the card. Stopping early still counts as work.</p>
   <p><b>The log writes itself:</b> every focus adds a line to the card's <b>Log</b> (day, time, length). When a focus ends, a quiet note asks <b>What did you do?</b>; answer in a few words, or Skip. You can change the words later in the Log; the length can be corrected too. The card shows how many sessions it has had.</p>
   <p>Cards rest in <b>Later</b>, <b>Waiting</b> or <b>Finished</b>. Swipe a card sideways, on Doing or on the full board (the icon at the top): <b>right</b> finishes a Doing card, or starts a Later or Waiting card; <b>left</b> puts a Doing card back in Later, or a Finished card back in Doing; a <b>long swipe left</b> on a Doing card moves it to Waiting. A word shows behind the card, and a quick flick is enough. On the board you can also hold a card and drag it: move the finger a little towards the screen edge and the board pans slowly, in the last small strip at the edge it pans faster, and you feel a tick as the card passes each column. The card's buttons do the same: Finish, Later, Wait, Previous and Next column, Up, Down, Move to&hellip;</p>
-  <p><b>Capture fast:</b> <b>+</b> at the top of Doing, or on the widget, adds a to-do to the top of Later. <b>🎤 Record</b> there, or 🎤 on the widget, takes a voice note in English: what you say becomes the card, and the recording is kept in the card (Play, Delete) and in the backup. <b>🎤</b> beside the note of any card adds to that card: the words at the end of its note, the recording under it. It stops by itself after a pause, or at one minute. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Quick:</b> <b>&#65291; To-do</b> at the bottom of Doing (or + on the widget): write it, then <b>Save</b> to the top of Later, or <b>Start 20 min now</b>. <b>🎤 Say it</b> (or 🎤 on the widget) records at once, in English: what you say becomes the card, and the recording is kept in the card (Play, Delete) and in the backup. <b>🎤</b> beside the note of any card adds to that card: the words at the end of its note, the recording under it. It stops by itself after a pause, or at one minute. In any app, Share, then Little Kanban, does the same with the text. Press and hold the app icon for <b>Add to Later</b> too. While a focus runs, <b>Note a thought</b> saves a distraction to Later without touching the timer.</p>
+  <p><b>Deadline:</b> optional. Tap Today, Tomorrow or Pick a day, or just write or say it: “Pay the gas bill <b>by Friday</b>”. The day before and on the day the card shows at the top of Doing. There is no alarm.</p>
   <p><b>Notes:</b> paste or type plain text or Markdown. A longer note folds: tap its triangle. A line starting with <b>#</b> is a section that folds too; lines starting with - or 1. are lists. <b>Edit</b> changes it. Paste or dictate a long text into an add field: its beginning becomes the title and the text goes into the note.</p>
   <p><b>Calendar:</b> <b>Plan in calendar</b> (card, More&hellip;) opens your calendar app with the card filled in; nothing is stored here. The menu switch <b>Free time from my calendar</b> (off by default) lets the app read event times, never titles, to show how long you are free.</p>
   <p><b>Home-screen widget:</b> press and hold the home screen, choose Widgets, then Little Kanban. It shows your first card in Doing with a Start button, and while a focus runs, its clock with Stop. Tapping the title opens the app.</p>
@@ -347,7 +360,7 @@ function render(){
   vb.innerHTML=V==='doing'?ICON_BOARD:ICON_DOING;
   vb.setAttribute('aria-label',V==='doing'?'Show the full board':'Show Doing');
   $('title').textContent=V==='doing'?'Doing':(B.name||'Little Kanban');
-  $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';$('add').hidden=V!=='doing'; // the board has a field in every column
+  $('doing').hidden=V!=='doing';$('board').hidden=V==='doing';$('dock').hidden=V!=='doing';$('sayit').hidden=!(A.voiceReady&&A.voiceReady());document.documentElement.classList.toggle('docked',V==='doing'); // the board has a field in every column
   if(V==='doing')renderDoing();else renderBoard();
   paintChip();afterMove();
 }
@@ -411,6 +424,7 @@ function cardLabel(k,colName,rank){
   if(k.prog)s+=', '+k.prog[0]+' of '+k.prog[1]+' steps finished';
   if(f&&f.name)s+=', family '+f.name;
   if(k.waiting)s+=', waiting: '+k.waiting;
+  if(k.due)s+=', '+k.dueText;
   var ss=sessText(k);if(ss)s+=', '+ss.replace(' · ',', ');
   return s;
 }
@@ -458,6 +472,7 @@ function doingCard(k,i){
   var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);m.appendChild(tt);
   if(k.nextLeaf)m.appendChild(el('span','nx','Next step: '+k.nextLeaf.title));
   else if(k.next)m.appendChild(el('span','nx','First step: '+k.next));
+  if(k.due)m.appendChild(dueLine(k));
   var sx=sessText(k);if(sx&&!runningCard(k)){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');m.appendChild(se)} // the label of the button already says it
   m.onclick=function(){openSheet(k.id)};d.appendChild(m);
   if(runningCard(k)){
@@ -474,17 +489,17 @@ function doingCard(k,i){
     var nt=el('button','sb golow','Note a thought');nt.setAttribute('aria-label','Note a thought');nt.style.cssText='width:100%;margin-top:8px';
     nt.onclick=function(){noteThought(k)};d.appendChild(nt);
   }else if(pick!==null&&String(pick)===String(k.id)){
-    // "Other length": 10 · 20 · 50 · Stopwatch; choosing one starts at once and becomes the length Start uses next time
+    // "Other length": 10 · 20 · 50 · Stopwatch; choosing one starts at once, for this focus only
     var r2=el('div','row choices'),sp=startSpec();
     LENGTHS.forEach(function(x){
       var hl=x[2]===sp.min,b=el('button','sb golow'+(hl?' primary':''),x[0]);b.setAttribute('aria-label','Start focus '+(x[2]?x[0]:'stopwatch')+' on '+(k.nextLeaf?'the next step: '+k.nextLeaf.title:k.title));
-      b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k,true);else startOn(k.id,x[1],x[2],undefined,true)};r2.appendChild(b);
+      b.onclick=function(){if(k.nextLeaf)startOn(k.nextLeaf.id,x[1],x[2],k);else startOn(k.id,x[1],x[2])};r2.appendChild(b);
     });
     d.appendChild(r2);
   }else if(k.nextLeaf&&TS.open&&String(TS.open.card)===String(k.nextLeaf.id)){
     // the next step is the focus that runs (its own card is above this one): no second Start here
   }else{
-    // one tap starts with the length used last; "Other length" opens the choice
+    // one tap starts 20 minutes; "Other length" opens the choice
     var sp=startSpec(),who=k.nextLeaf?'the next step: '+k.nextLeaf.title:k.title;
     var sr=el('div','row'),g=el('button',i===0?'sb primary go':'sb lite',i===0?sp.label:'Start'); // one blue button on the screen: #1's
     g.setAttribute('aria-label','Start focus '+(sp.min?sp.min+' min':'stopwatch')+' on '+who+(sp.adj?' (shortened to your free time)':''));
@@ -508,14 +523,11 @@ function freeLine(){
   return '';
 }
 function sug(){return FS.kind==='none'?10:FS.suggest}
-// Start: the length used last (pref focus_last: "10", "20", "50" or "sw"; 20 the first time). With calendar free time on and less of it than that,
-// the suggested length is used instead (focus_last stays as it is). min 0 = stopwatch. adj = shortened to the free time.
+// Start: always 20 minutes (Jacek, 2026-12-24); Other length is for one focus and changes nothing. With calendar free time on and less of it than that,
+// the suggested length is used instead (min). adj = shortened to the free time.
 var LENGTHS=[['10 min','countdown',10],['20 min','countdown',20],['50 min','countdown',50],['Stopwatch','stopwatch',0]];
-function focusLast(){var v=A.focusLast?A.focusLast():'20';return v==='10'||v==='50'||v==='sw'?v:'20'}
 function startSpec(){
-  var v=focusLast();
-  if(v==='sw')return{mode:'stopwatch',min:0,label:'Start stopwatch',adj:false};
-  var m=parseInt(v,10),adj=false;
+  var m=20,adj=false;
   getFS();if(FS.kind==='free'&&FS.min<m){m=FS.suggest;adj=true}
   return{mode:'countdown',min:m,label:'Start '+m+' min',adj:adj};
 }
@@ -527,19 +539,56 @@ function todayLine(t){
   if(t.finished>0)p.push(t.finished+' finished');
   return p.length?'Today: '+p.join(' · '):'';
 }
+// ---- the deadline (PLAN.md 17): Java reads and words it (Due.java); it shows on the card, and at the top of Doing the day before and on the day ----
+function dueLine(k){return el('span','dl'+(k.dueIn<=1?' duesoon':''),k.dueText.charAt(0).toUpperCase()+k.dueText.slice(1))}
+function byDue(a){return a.map(function(k,i){return[k,k.due?k.dueIn:1e6,i]}).sort(function(x,y){return x[1]-y[1]||x[2]-y[2]}).map(function(x){return x[0]})}
+// Cards due by tomorrow that are not among the cards on this screen: two rows, then how many more. With nothing in Doing, Later is offered below in the order of its deadlines.
+function dueRows(d,doing){
+  var on={},a=[];doing.slice(0,3).forEach(function(k){on[k.id]=1});
+  B.columns.forEach(function(c){if(c.role==='done'||(!doing.length&&c.role==='backlog'))return;c.cards.forEach(function(k){if(k.due&&k.dueIn<=1&&!on[k.id])a.push(k)})});
+  a=byDue(a);
+  a.slice(0,a.length===3?3:2).forEach(function(k){
+    var b=el('button','duerow');b.appendChild(el('b',null,k.dueText.charAt(0).toUpperCase()+k.dueText.slice(1)));b.appendChild(document.createTextNode(' · '+k.title));
+    b.dataset.id=k.id;b.setAttribute('aria-label',k.title+', '+k.dueText+'. Open the card');b.onclick=function(){openSheet(k.id)};d.appendChild(b);
+  });
+  if(a.length>3){var c=find(a[2].id).col,m=el('button','more',(a.length-2)+' more due by tomorrow');m.onclick=function(){showBoard(c.id)};d.appendChild(m)}
+}
+function isoDay(add){var t=new Date();t=new Date(t.getFullYear(),t.getMonth(),t.getDate()+add);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
+// Today · Tomorrow · Pick a day (the phone's own calendar) · No deadline, when there is one. pick(day): an ISO day or ''.
+function dueChips(box,day,pick){
+  box.textContent='';
+  [['Today',isoDay(0)],['Tomorrow',isoDay(1)]].forEach(function(x){
+    var on=day===x[1],b=el('button','sb'+(on?' sel':''),x[0]);b.type='button';b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label','Deadline '+x[0].toLowerCase());
+    b.onclick=function(){pick(on?'':x[1])};box.appendChild(b);
+  });
+  var other=!!day&&day!==isoDay(0)&&day!==isoDay(1),w=el('label','sb dpick'+(other?' sel':''),other&&A.dueLabel?A.dueLabel(day):'Pick a day'),i=el('input');
+  i.type='date';i.min=isoDay(0);i.value=other?day:'';i.setAttribute('aria-label','Pick the day of the deadline');
+  i.onchange=function(){if(i.value)pick(i.value)};w.appendChild(i);box.appendChild(w);
+  if(day){var n=el('button','sb quiet','No deadline');n.type='button';n.onclick=function(){pick('')};box.appendChild(n)}
+}
+// the card panel: one button beside the first step; it opens the days
+function paintDue(open){
+  var f=S&&find(S.id),k=f&&f.card,b=$('sDue');if(!k)return;
+  b.hidden=!A.setDue||f.col.role==='done';b.textContent=k.due?k.dueText.charAt(0).toUpperCase()+k.dueText.slice(1):'Deadline';
+  b.className='sb due'+(k.due?' on':'')+(k.due&&k.dueIn<=1?' duesoon':'');b.setAttribute('aria-label',k.due?'Deadline: '+k.dueText+'. Change it':'Deadline: add one');
+  $('sDueBox').hidden=!open;$('sDueBox').className='dchips';b.setAttribute('aria-expanded',open?'true':'false');
+  if(open)dueChips($('sDueBox'),k.due||'',function(day){if(A.setDue(''+S.id,day)){render();var n=find(S.id).card;say(n.due?'Deadline: '+n.dueText:'No deadline')}paintDue(false);try{$('sDue').focus()}catch(x){}});
+}
+$('sDue').onclick=function(){paintDue($('sDueBox').hidden)};
 function renderDoing(){
   var d=$('doing');d.textContent='';getTS();
   var act=colRole('active'),cards=act?act.cards:[],t=B.today||{finished:0,focusSecs:0};
   var tl=todayLine(t);if(tl)d.appendChild(el('p','today',tl));
   var fl=freeLine();if(fl)d.appendChild(el('p','today',fl));
+  dueRows(d,cards);
   if(!act){
     d.appendChild(el('p','empty','There is no Doing column. Open the board and give a column the role Doing.'));
   }else if(!cards.length){
     d.appendChild(el('h2',null,'Pick one thing to do'));
     var later=colRole('backlog'),n=0;
-    if(later)later.cards.forEach(function(k){
-      if(n>=5||k.someday)return;n++;
-      var b=el('button','pull',k.title);b.setAttribute('aria-label','Do this now: '+k.title);
+    if(later)byDue(later.cards).forEach(function(k){
+      if(n>=5||k.someday&&!k.due)return;n++;
+      var b=el('button','pull',k.title);b.setAttribute('aria-label','Do this now: '+k.title+(k.due?', '+k.dueText:''));if(k.due)b.appendChild(dueLine(k));
       b.onclick=function(){if(mv(k.id,act.id,-1)){render();bar('Moved to Doing')}};
       d.appendChild(b);
     });
@@ -572,7 +621,7 @@ function renderDoing(){
   d.appendChild(foot);
 }
 // parent: when the focus starts on the next step of a card, the step moves into Doing, above that card
-function startOn(id,mode,min,parent,remember){
+function startOn(id,mode,min,parent){
   if(!A.startTimer)return;
   if(A.startTimer(''+id,mode,min)==='0'){pick=null;note('Could not start: a focus may already be running');tick();render();return}
   if(parent){
@@ -582,7 +631,6 @@ function startOn(id,mode,min,parent,remember){
       mv(id,act.id,ix);
     }
   }
-  if(remember&&A.setFocusLast)A.setFocusLast(mode==='stopwatch'?'sw':''+min);
   pick=null;tick();render();note('Focus started: Pause or Stop it in its card');
 }
 
@@ -607,6 +655,7 @@ function renderBoard(){
       var tx=el('div','tx');
       var tt=el('span','t',k.title),pp=progPill(k);if(pp)tt.appendChild(pp);tx.appendChild(tt);
       if(k.waiting)tx.appendChild(el('span','wt','Waiting: '+k.waiting));
+      if(k.due)tx.appendChild(dueLine(k));
       var sx=sessText(k);if(sx){var se=el('span','ses',sx);se.setAttribute('aria-hidden','true');tx.appendChild(se)} // not at the compact density (CSS); the card's label says it
       var sub=Gesture.Dens.sub(Md.first(k.note),0,k.logLine);if(sub)tx.appendChild(el('span','sub',sub)); // the first line of the note without its Markdown marks, else the newest log line; shown only at large density (CSS)
       d.appendChild(tx);
@@ -843,7 +892,7 @@ function openSheet(id){
   var f=find(id);if(!f)return;
   S={id:id,title:f.card.title,note:f.card.note||'',next:f.card.next,skipped:false,openSteps:!!f.card.nextLeaf,saved:false};
   $('sNextHint').hidden=!f.card.nextLeaf;$('sNextHint').textContent=f.card.nextLeaf?'Next step: '+f.card.nextLeaf.title+'. Start the step, not this card.':'';
-  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();paintVoice();
+  $('sTitle').value=S.title;$('sNote').value=S.note;$('sStep').value=S.next||'';noteView();paintVoice();paintDue(false);
   $('sWhere').textContent=f.col.name+' · place '+(f.idx+1)+' of '+f.col.cards.length+(f.card.prog?' · '+f.card.prog[0]+'/'+f.card.prog[1]+' steps finished':'')+(f.card.waiting?' · Waiting: '+f.card.waiting:'');
   $('sUp').disabled=f.idx===0;$('sDown').disabled=f.idx===f.col.cards.length-1;
   var fin=colRole('done');
@@ -1479,21 +1528,20 @@ function editSession(x){
     }},
     {label:'Cancel'}]});
 }
-function startFocus(mode,min,remember){
+function startFocus(mode,min){
   if(!S||!A.startTimer)return;
   if(A.startTimer(''+S.id,mode,min)==='0'){note('Could not start: a focus may already be running');$('sFocusBox').hidden=true;tick();paintSessions();return}
-  if(remember&&A.setFocusLast)A.setFocusLast(mode==='stopwatch'?'sw':''+min);
   closeSheet();tick();note('Focus started: Pause or Stop it in its card');
 }
-// Start in the card panel: one tap starts with the length used last; "Other length" shows 10 · 20 · 50 · Stopwatch, and choosing one starts and is remembered.
+// Start in the card panel: one tap starts 20 minutes; "Other length" shows 10 · 20 · 50 · Stopwatch, and choosing one starts it for this focus only.
 // The first step stays an optional field in the panel.
 $('sStart').onclick=function(){var sp=startSpec();startFocus(sp.mode,sp.min)};
 function showLengths(on){$('sFocusBox').hidden=!on;$('sOther').setAttribute('aria-expanded',on?'true':'false')}
 $('sOther').onclick=function(){showLengths($('sFocusBox').hidden)};
-$('sF10').onclick=function(){startFocus('countdown',10,true)};
-$('sF20').onclick=function(){startFocus('countdown',20,true)};
-$('sF50').onclick=function(){startFocus('countdown',50,true)};
-$('sFSw').onclick=function(){startFocus('stopwatch',0,true)};
+$('sF10').onclick=function(){startFocus('countdown',10)};
+$('sF20').onclick=function(){startFocus('countdown',20)};
+$('sF50').onclick=function(){startFocus('countdown',50)};
+$('sFSw').onclick=function(){startFocus('stopwatch',0)};
 $('sPause').onclick=function(){var was=TS.open&&TS.open.status==='paused';if(was)A.resumeTimer();else A.pauseTimer();say(was?'Focus resumed':'Focus paused');tick();paintSessions()};
 $('sStop').onclick=function(){
   A.stopTimer();tick();paintSessions();
@@ -1521,40 +1569,43 @@ function backToPlace(){
   })});
 }
 // ---- quick capture: one field, the card goes to the top of Later (the same path as Share) ----
+// o.full: the to-do sheet (a deadline, and Start 20 min now, which puts the card in Doing); without it a thought noted during a focus.
 function oneField(o){
-  dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:[
-    {label:'Save',primary:true,fn:function(v){
-      var sp=longSplit(inp),t=inp.value.trim();if(!t)return 'Write something first';
-      var nt=inp._note||'';if(o.note)nt=nt?nt+'\n\n'+o.note:o.note; // the pasted rest first, then where it was noted
-      if(!A.addToLater||A.addToLater(t,nt)==='0')return 'Could not add the card';
-      render();say('Saved to Later');bar(sp?'Saved to Later; the rest is in the note':'Saved to Later');
-    }},{label:'Close'}]});
+  var day='',act=colRole('active'),btns=[{label:'Save',primary:true,fn:function(){return save(false)}}];
+  getTS();if(o.full&&act&&A.startTimer&&!TS.open)btns.push({label:'Start 20 min now',fn:function(){return save(true)}});
+  btns.push({label:'Close'});
+  dlg({text:o.text,fields:[{name:'t',label:o.label,value:''}],buttons:btns});
   var inp=$('dlg_t'),sv=$('dlg').querySelector('button.primary');
+  function save(start){
+    longSplit(inp);var t=inp.value.trim();if(!t)return 'Write something first';
+    var nt=inp._note||'';if(o.note)nt=nt?nt+'\n\n'+o.note:o.note; // the pasted rest first, then where it was noted
+    var id=start?(nt&&A.addCardNote?A.addCardNote(''+act.id,t,nt):A.addCard(''+act.id,t)):A.addToLater?A.addToLater(t,nt):'0';
+    if(!id||id==='0')return 'Could not add the card';
+    var d=o.full?day||(A.dueFrom?A.dueFrom(t):''):'';if(d&&A.setDue)A.setDue(id,d); // his choice first, else the day in his words ("by Friday")
+    if(start){startOn(id,'countdown',20);return}
+    render();var f=find(id),m='Saved to Later'+(f&&f.card.due?' · '+f.card.dueText:'')+(inp._note?'; the rest is in the note':'');say(m);info(m);
+  }
   inp.enterKeyHint='done';pasteSplit(inp); // no length limit: a long dictated title is split on Save, never cut
   inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();sv.click()}};
-  if(o.voice&&A.voiceReady&&A.voiceReady())micButton(inp,sv);
+  if(o.full&&A.setDue){
+    var box=el('div','dchips');box.setAttribute('role','group');box.setAttribute('aria-label','Deadline');$('dlg').insertBefore(box,inp.nextSibling);
+    (function paint(){dueChips(box,day,function(x){day=x;paint()})})();
+  }
 }
-function openAdd(){if(dlgOpen)return;oneField({text:'Add to Later',label:'Card title',voice:true})}
-// ---- voice notes (PLAN.md 15): 🎤 in Add to Later records; the note is saved to the top of Later when it ends (Java: Voice.save) ----
+function openAdd(){if(dlgOpen)return;oneField({text:'To-do',label:'What is there to do?',full:true})}
+// ---- voice notes (PLAN.md 15 to 17): one tap records. card 0 (Say it): a new card at the top of Later; else 🎤 beside that card's note: the words go to its end, the sound under it ----
 var voiceRec=false,playing=0;
-function micButton(inp,sv,card){
-  var box=$('dlg'),mic=el('button','sb','🎤 Record'),lv=el('div','vlevel');lv.appendChild(el('i'));lv.hidden=true;
-  mic.id='dlgMic';mic.setAttribute('aria-label','Record a voice note');
-  box.insertBefore(mic,sv);box.insertBefore(lv,mic);
-  mic.onclick=function(){
-    if(!voiceRec){voiceRec=true;A.voiceStart(card||0);mic.textContent='■ Stop';mic.setAttribute('aria-label','Stop and save the voice note');mic.classList.add('primary');lv.hidden=false;if(inp){inp.disabled=true;sv.hidden=true}
-      box.querySelector('p').textContent='Listening… say your '+(inp?'to-do':'note')+'. It stops by itself after a pause.';say('Listening')}
-    else{A.voiceStop();mic.disabled=true;mic.textContent='Saving…'}
-  };
-}
-// 🎤 beside a card's note (PLAN.md 16): records at once; the words go to the end of the note, the sound under it
-$('sMic').onclick=function(){
-  if(!S||dlgOpen)return;
-  saveText(); // the words are added to the saved note
+function listen(card){
+  if(dlgOpen||voiceRec)return;
   if(playing){A.voicePlayStop();playing=0;paintVoice()}
-  dlg({text:'Voice note',buttons:[{label:'Cancel'}]});
-  micButton(null,$('dlg').querySelector('button'),+S.id);$('dlgMic').click();
-};
+  dlg({text:'Listening… say your '+(card?'note':'to-do')+'. It stops by itself after a pause.',buttons:[{label:'Cancel'}]});
+  var box=$('dlg'),no=box.querySelector('button'),b=el('button','sb primary','■ Stop'),lv=el('div','vlevel');lv.appendChild(el('i'));
+  b.id='dlgMic';b.setAttribute('aria-label','Stop and save the voice note');b.onclick=function(){A.voiceStop();b.disabled=true;b.textContent='Saving…'};
+  box.insertBefore(lv,no);box.insertBefore(b,no);
+  voiceRec=true;A.voiceStart(card);say('Listening');
+}
+$('sayit').onclick=function(){listen(0)};
+$('sMic').onclick=function(){if(!S||dlgOpen)return;saveText();listen(+S.id)}; // the words are added to the saved note
 function voiceOnCard(e){
   var f=S&&find(S.id),m=e.words?'Added to the note':'Recording kept in the card'+(e.why?' (no words: '+e.why+')':'');
   if(f&&+S.id===e.card){S.note=f.card.note||'';$('sNote').value=S.note;noteView();paintVoice()}
@@ -1772,7 +1823,7 @@ function backTo(o){
 function topSheet(){return openers.length?openers[openers.length-1].id:null}
 function updateInert(){
   var top=topSheet();
-  Array.prototype.forEach.call(document.querySelectorAll('header,#doing,#board,#wnote,.sheet,#dlg'),function(x){x.inert=!!top&&x.id!==top});
+  Array.prototype.forEach.call(document.querySelectorAll('header,#doing,#dock,#board,#wnote,.sheet,#dlg'),function(x){x.inert=!!top&&x.id!==top});
 }
 function sheetChanged(id){
   var e=$(id),open=!e.hidden,ix=-1;

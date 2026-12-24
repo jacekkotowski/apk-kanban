@@ -718,3 +718,36 @@ The Doing screen keeps its "Other length" link (it is not a menu). No mark on bo
 ### 16.4 Status
 
 61676b6: CI green (run 51437617072; the smoke test recorded a second voice note on a card: 2 recordings kept), released as v0.6.0-beta4 (run 51439663263, APK 4,175,105 B, sha256 87bc5fd0...). Not tested on a phone: all of it, with real recognizer words the most important. Known test noise: `swipe_feel.js` "(a) fast flick right 60 px in 80 ms" fails now and then in the cloud session (4 of 5 runs on the beta3 page, 1 of 5 on this one; `gesture.js` unchanged), not in CI.
+
+## 17. For a stressed person: write it, say it, a deadline, 20 minutes (2026-12-24, 0.7.0-beta1)
+
+His words: "raise it to 0.6.0 think how to further make it easy to use by a stressed person. Make a note quick what to do. Add a deadline. Record quick. Start a 20min timer. I find it 20 min best". 0.6.0 is 0.6.0-beta4 released as it was (23d1507); this section is the next beta.
+
+### 17.1 The idea
+
+Under stress a choice costs more than a tap. So: the two ways to get something out of the head are always in the same place, under the thumb, one tap each; the next step (20 minutes) is offered on the same sheet; everything else is optional and can be left empty.
+
+| he wants to | before (0.6.0) | now |
+|---|---|---|
+| write a to-do | + in the top corner | **＋ To-do**, a big button at the bottom of Doing |
+| say a to-do | +, then 🎤 Record | **🎤 Say it**: records at the first tap |
+| start on it at once | save, find it in Later, open, Start | **Start 20 min now** in the same sheet: the card goes to the top of Doing and the focus starts |
+| give it a day | not possible | Today, Tomorrow, Pick a day; or the words "by Friday" |
+| start a focus | Start with the length used last | Start is always 20 minutes |
+
+### 17.2 Decisions
+
+- **20 minutes always.** The pref `focus_last` is no longer read or written; Other length is for one focus. The shortening to calendar free time stays (that switch is off by default).
+- **Deadline = one day per card**, `cards.due` TEXT "2026-12-26" (schema 6; a day, no time, no zone), with a `due` event, in Undo, the backup and the Markdown export. This reverses "no due dates" of the lean rule, on his word.
+- **From words:** `Due.fromWords`, only after "by" or "due" (today, tonight, tomorrow, a weekday, a day with its month), in what he writes in the to-do sheet or says for a new card, also from the widget. "Read Friday's paper" and "Wait until Friday" set nothing. A weekday is the next one, today included. A tapped day wins over the words. The words stay as he wrote them, and the message after saving names the day, so a wrong guess is seen. Shared texts, notes and voice notes added to a card never set a deadline.
+- **Where it shows:** under the title on cards; at the top of Doing for what is due by tomorrow or late and not already among the three cards there (two rows, then "N more due by tomorrow"); with nothing in Doing, Later is offered in the order of deadlines. Amber, never red; "was due Tue 22 Dec", no "overdue". Finished cards show none.
+- **In the card:** a Deadline button beside the first step, no extra row.
+- The + in the header and 🎤 Record in the add sheet are gone: the bottom buttons do both. The bar after saving a to-do no longer shows an Undo (it never undid anything).
+
+### 17.3 Left out
+
+No alarm or notification for a deadline (say so if a quiet one in the morning would help), no time of day, no repeating, no deadline in the widget or the statistics, no reordering of cards by deadline, no "Start" in the message after a voice note.
+
+### 17.4 Tests
+
+Core 683 (T11: 19 sentences read or not read as a deadline, labels, backup of schema 6 and of older ones; T9: 20 minutes), `start_feel.js` (Start stays 20 after 50 minutes and after a stopwatch), page checks at 390 and 320 px, light and dark (scratchpad `v8.js`), smoke: "Pay the gas bill by tomorrow" typed in To-do is due tomorrow at the top of Doing; Say it records with one tap. Not tested on a phone: all of it; the phone's day picker and spoken days need one.

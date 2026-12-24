@@ -117,15 +117,10 @@ final class T9 {
     }
 
     static void lengths() {
-        eq("Start uses 20 minutes the first time", 20, WidgetModel.minutes("20", Free.NONE, 0, 10));
-        eq("an unknown length counts as 20", 20, WidgetModel.minutes("banana", Free.NONE, 0, 10));
-        eq("a missing length counts as 20", 20, WidgetModel.minutes(null, Free.NONE, 0, 10));
-        eq("the length used last is kept", 50, WidgetModel.minutes("50", Free.NONE, 0, 10));
-        eq("10 minutes is kept", 10, WidgetModel.minutes("10", Free.REST, 0, 10));
-        eq("the stopwatch is 0 minutes", 0, WidgetModel.minutes("sw", Free.FREE, 5, 10));
-        eq("free time shorter than the length gives the suggested length", 10, WidgetModel.minutes("50", Free.FREE, 30, 10));
-        eq("free time as long as the length keeps it", 20, WidgetModel.minutes("20", Free.FREE, 20, 10));
-        eq("busy time does not shorten the length", 20, WidgetModel.minutes("20", Free.BUSY, 0, 10));
-        eq("the rest of the day does not shorten the length", 50, WidgetModel.minutes("50", Free.REST, 0, 50));
+        eq("Start is 20 minutes", 20, WidgetModel.minutes(Free.NONE, 0, 10));
+        eq("free time shorter than 20 minutes gives the suggested length", 10, WidgetModel.minutes(Free.FREE, 15, 10));
+        eq("free time of 20 minutes keeps it", 20, WidgetModel.minutes(Free.FREE, 20, 10));
+        eq("busy time does not shorten the length", 20, WidgetModel.minutes(Free.BUSY, 0, 10));
+        eq("the rest of the day does not shorten the length", 20, WidgetModel.minutes(Free.REST, 0, 10));
     }
 }

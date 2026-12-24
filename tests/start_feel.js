@@ -42,8 +42,6 @@ var STUB = '(' + function () {
     },
     setMemo: function (id, t) { calls.push(['setMemo', +id, t]); sess.forEach(function (s) { if (s.id === +id) s.memo = t; }); if (last && last.id === +id) last.memo = t; return true; },
     cardSessions: function () { return JSON.stringify(sess.map(function (s) { return {id: s.id, started: s.started, active: s.active, status: s.status, planned: 1200, countdown: s.countdown, corrected: false, memo: s.memo, line: line(s)}; })); },
-    focusLast: function () { return prefs.focus_last || '20'; },
-    setFocusLast: function (v) { calls.push(['setFocusLast', v]); prefs.focus_last = v; return true; },
     memoAsked: function () { return prefs.memo_asked || '0'; },
     setMemoAsked: function (v) { prefs.memo_asked = v; return true; },
     startBreak: function () { calls.push(['startBreak']); return true; },
@@ -104,16 +102,16 @@ async function noteText(page) { return page.evaluate(function () { var n = docum
   var td = await texts(page, '.today');
   row('the today line counts sessions', 'Today: 1 session', td[0], td[0] === 'Today: 1 session');
 
-  // Other length -> 50, starts and is remembered
+  // Other length -> 50, starts; Start stays 20 minutes (PLAN.md 17)
   await page.click('.dcard .sb.quiet'); await sleep(150);
   var ch = await texts(page, '.dcard .choices .sb');
   row('Other length shows the four lengths', '10 min,20 min,50 min,Stopwatch', ch.join(','), ch.join(',') === '10 min,20 min,50 min,Stopwatch');
   await page.click('.dcard .choices >> text=50 min'); await sleep(200);
   c = await calls(page);
-  row('choosing 50 starts it and saves the length', 'startTimer(21,countdown,50) then setFocusLast(50)', c.slice(-2).join(' '), c.slice(-2).join(' ') === 'startTimer,21,countdown,50 setFocusLast,50');
+  row('choosing 50 starts it', 'startTimer(21,countdown,50)', c[c.length - 1], c[c.length - 1] === 'startTimer,21,countdown,50');
   await page.click('.dcard >> text=Stop'); await tick(page);
   var btn2 = await texts(page, '.dcard .sb.primary');
-  row('the next Start says the length used last', 'Start 50 min', btn2[0], btn2[0] === 'Start 50 min');
+  row('the next Start is 20 minutes again', 'Start 20 min', btn2[0], btn2[0] === 'Start 20 min');
 
   // Save writes the memo, which then shows in the Log
   nt = await noteText(page);
@@ -126,15 +124,15 @@ async function noteText(page) { return page.evaluate(function () { var n = docum
   row('the Log shows the memo', '6 Dec 14:05 · 1 min · drafted the intro', lg[0], lg[0] === '6 Dec 14:05 · 1 min · drafted the intro');
   await page.click('#sClose'); await sleep(100);
 
-  // stopwatch remembered
+  // a stopwatch does not change Start either
   await page.click('.dcard .sb.quiet'); await sleep(150);
   await page.click('.dcard .choices >> text=Stopwatch'); await sleep(200);
   await page.click('.dcard >> text=Stop'); await tick(page);
   await page.click('#wnote >> text=Skip'); await sleep(100);
   btn2 = await texts(page, '.dcard .sb.primary');
-  row('after Stopwatch the Start label follows', 'Start stopwatch', btn2[0], btn2[0] === 'Start stopwatch');
+  row('after a stopwatch Start is 20 minutes', 'Start 20 min', btn2[0], btn2[0] === 'Start 20 min');
   aria = await page.evaluate(function () { return document.querySelector('.dcard .sb.primary').getAttribute('aria-label'); });
-  row('and its name', 'Start focus stopwatch on Write report', aria, aria === 'Start focus stopwatch on Write report');
+  row('and its name', 'Start focus 20 min on Write report', aria, aria === 'Start focus 20 min on Write report');
 
   // a countdown that reaches its target offers the break in the same note
   await page.click('.dcard .sb.quiet'); await sleep(150);

@@ -153,6 +153,7 @@ final class Export {
             int i = 0;
             for (Stats.Card c : cs) {
                 b.append(++i).append(". ").append(c.title).append("\n");
+                if (c.due != null) b.append("   - Deadline: ").append(c.due).append("\n");
                 if (c.next != null && !c.next.isEmpty()) b.append("   - First step: ").append(c.next).append("\n");
                 if (c.note != null && !c.note.isEmpty()) b.append("   - Note: ").append(c.note.replace("\r\n", "\n").replace("\n", "\n     ")).append("\n");
                 if (c.family != null && fam.containsKey(c.family)) b.append("   - Family: ").append(fam.get(c.family)).append("\n");

@@ -182,7 +182,9 @@ final class Voice {
         Capture cap = text == null || text.isEmpty() ? null : Capture.from(null, text);
         String title = cap != null ? cap.title : VoiceNote.plainTitle(System.currentTimeMillis(), java.util.TimeZone.getDefault());
         long id = Db.get(c).addVoiceToLater(title, cap != null ? cap.note : "", ms, text, dred);
-        return id > 0 ? title : null;
+        if (id <= 0) return null;
+        String due = Due.fromWords(text, java.time.LocalDate.now()); // "... by Friday" sets the deadline (PLAN.md 17)
+        return due != null && Db.get(c).setDue(id, due) ? title + " · " + Due.label(due, java.time.LocalDate.now()) : title;
     }
 
     /** Plays one note's DRED stream, decoding a second at a time ahead of the speaker. One at a time; stop() ends it. */
