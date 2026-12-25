@@ -775,6 +775,8 @@ Every text, colour and button that is visible on a screen of 390 by 844 px, ligh
 
 The clock of a running focus was 20 px and is 84 px. The help screen shows 96 words when it opens (it showed about 700; now 617 with everything unfolded). The same check at 320 by 640 px in the dark theme and at 1.3 times the font size: no text under 16 px (times the zoom), none under 7:1, no button under 48 px, nothing cut off or running off the side. Chart labels in Statistics stay at 13 px and tables at 15 px.
 
+Found after the release of 0.7.0-beta2, because the sample cards had neither: code inside a note and the round letter of a split card were 15 px. Both are 16 px since; it comes with the next version. The letter's contrast is 4.9:1 to 8.2:1 (8 colours, both themes): above the 4.5:1 of the accessibility norm, below the 7:1 of everything else, because the eight colours must also differ from each other.
+
 Three faults were found on the way, all older than beta1: the bell of the 20 minutes could come late with the phone locked (18.3); "Break 5 min" had no bell at all; the phone's Back left the app even with a card open.
 
 ### 18.2 The idea and the decisions
