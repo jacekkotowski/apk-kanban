@@ -305,7 +305,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <p>Swipe a card <b>right</b> to finish it, <b>left</b> to put it back in Later. Every change can be undone for eight seconds.</p>
   <p>Nothing leaves the phone: no account, no internet. Back up in the menu.</p>
   <details><summary>Focus, break and the log</summary>
-    <p>Start is always 20 minutes; 10, 50 and a stopwatch are in the card, under <b>More&hellip;</b>. The phone rings at the end, also when it is locked. <b>Stop</b> earlier and it still counts as work. <b>Finish</b> stops the time and finishes the card.</p>
+    <p>Start is always 20 minutes; 10, 50 and a stopwatch are in the card, under <b>More&hellip;</b>. The phone rings at the end, also when it is locked. (No ring? Some phones, Xiaomi above all, stop apps in the background: in the phone&rsquo;s settings for this app allow Autostart and set Battery saver to No restrictions.) <b>Stop</b> earlier and it still counts as work. <b>Finish</b> stops the time and finishes the card.</p>
     <p>At the end you choose: 20 min more, a 5 minute break (it rings when it is over and is never logged as work), Finish, or back to Doing. <b>What did you do?</b> is optional: a few words for the card&rsquo;s log.</p>
     <p>The log writes itself. In the card, tap <b>Log</b> to see it; <b>Words</b> and <b>Time</b> correct a line.</p>
     <p>A thought in the middle of a focus? <b>To-do</b> or <b>Say it</b>: it waits in Later and the time runs on.</p>
@@ -588,7 +588,6 @@ function freeLine(){
   if(f.kind==='rest')return 'Free for the rest of today';
   return '';
 }
-function sug(){return FS.kind==='none'?10:FS.suggest}
 // Start: always 20 minutes (Jacek, 2026-12-24); 10, 50 and the stopwatch (the card, More) are for one focus and change nothing. With calendar free time on and less of it than that,
 // the suggested length is used instead (min). adj = shortened to the free time.
 function startSpec(){

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Upgrade test (previous release 0.3.0, schema 4 -> this APK, schema 4): install the previous release (prev.apk, opens on the empty Doing screen),
-# add a card to Doing, run a focus on it (one tap on Start 20 min) and stop it, so the card has one session,
+# Upgrade test (release 0.3.0, schema 4 -> this APK, schema 6): install the old release (prev.apk, opens on the empty Doing screen),
+# add a card to Doing, run a focus on it (one tap on Start 20 min) and stop it after a few seconds, so the card has one session
+# (it must really be stopped: this APK shows a running focus alone, without the list and its links),
 # install the new APK over it (adb install -r keeps the data; it needs the same signing key),
 # and check the card is still on the Doing screen, that its label now says "1 session" (the session survived the upgrade), and that the footer still says "Later 0".
 # Pictures: smoke_upgrade_before.png, smoke_upgrade_after.png. logcat_upgrade.txt is the log.
@@ -21,8 +22,9 @@ if [ -z "$(find_text '[^"]*Upgrade card[^"]*')" ]; then echo "Upgrade test: the 
 G=$(find_text '(Start 20 min|Start focus 20 min on Upgrade card)')
 if [ -n "$G" ]; then
   adb shell input tap $G; sleep 3
-  ST=$(find_once '(Stop|Stop focus and log the time)'); [ -n "$ST" ] || ST="$((W * 70 / 100)) $((H * 30 / 100))"
+  ST=$(find_text '(Stop|Stop focus and log the time)'); [ -n "$ST" ] || ST="$((W * 71 / 100)) $((H * 43 / 100))"
   adb shell input tap $ST; sleep 2
+  if [ -z "$(find_text '(Start 20 min|Start focus 20 min on Upgrade card)')" ]; then echo "Upgrade test: the focus of the previous release could not be stopped"; FAIL=1; show_ui "the previous release after Stop"; fi
 else echo "Upgrade test: the previous release has no Start 20 min on its card"; FAIL=1; fi
 adb exec-out screencap -p > smoke_upgrade_session.png
 adb shell am force-stop pl.littlekanban
@@ -30,7 +32,7 @@ if ! adb install -r LittleKanban.apk; then echo "Upgrade test: the new APK does 
 adb shell am start -n pl.littlekanban/.MainActivity
 sleep 15
 if [ -z "$(wait_text '[^"]*Upgrade card[^"]*')" ]; then echo "Upgrade test: the card is gone after the upgrade"; FAIL=1; fi
-if [ -z "$(find_text '[^"]*Upgrade card[^"]*1 session[^"]*')" ]; then echo "Upgrade test: the focus session of the previous release is not on the card after the upgrade (no '1 session' in its label)"; FAIL=1; fi
+if [ -z "$(find_text '[^"]*Upgrade card[^"]*1 session[^"]*')" ]; then echo "Upgrade test: the focus session of the previous release is not on the card after the upgrade (no '1 session' in its label)"; FAIL=1; show_ui "after the upgrade"; fi
 if [ -z "$(find_text '(Later 0|Later: 0 cards. Open the board)')" ]; then echo "Upgrade test: the Doing screen after the upgrade does not show its footer"; FAIL=1; fi
 adb exec-out screencap -p > smoke_upgrade_after.png
 adb logcat -d > logcat_upgrade.txt

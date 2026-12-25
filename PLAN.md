@@ -773,7 +773,7 @@ Every text, colour and button that is visible on a screen of 390 by 844 px, ligh
 | a card with More | 4 of 26 → 0 of 24 | 8 → 0 | 51 → 43 | 24 → 23 |
 | empty Doing | 7 of 20 → 0 of 21 | 9 → 0 | 52 → 52 | 15 → 13 |
 
-The clock of a running focus was 20 px and is 84 px. The help screen shows 96 words when it opens (it had 701, now 586 with everything unfolded). The same check at 320 by 640 px in the dark theme and at 1.3 times the font size: no text under 16 px (times the zoom), none under 7:1, no button under 48 px, nothing cut off or running off the side. Chart labels in Statistics stay at 13 px and tables at 15 px.
+The clock of a running focus was 20 px and is 84 px. The help screen shows 96 words when it opens (it showed about 700; now 617 with everything unfolded). The same check at 320 by 640 px in the dark theme and at 1.3 times the font size: no text under 16 px (times the zoom), none under 7:1, no button under 48 px, nothing cut off or running off the side. Chart labels in Statistics stay at 13 px and tables at 15 px.
 
 Three faults were found on the way, all older than beta1: the bell of the 20 minutes could come late with the phone locked (18.3); "Break 5 min" had no bell at all; the phone's Back left the app even with a card open.
 
@@ -797,6 +797,8 @@ One question per screen, one blue button per screen. Under stress he should not 
 The alarm of the 20 minutes was inexact. Android's own page says such an alarm comes "within one hour of the supplied trigger time, unless any battery-saving restrictions are in effect" (https://developer.android.com/develop/background-work/services/alarms/schedule), so with the phone locked 20 minutes could ring as 40. How late it really was on his phone was not measured. A timer that may be late has to be watched, which is what it should save him from; so section 5's "no exact-alarm permission" is reversed: `setExactAndAllowWhileIdle`, with `USE_EXACT_ALARM` (Android 13 and newer, given at install, nothing is asked) and `SCHEDULE_EXACT_ALARM` on Android 12. The log never depended on the alarm and still does not.
 
 Should the app ever go to Google Play: Play accepts `USE_EXACT_ALARM` only for apps whose core function needs it and names calendars and alarm clocks (https://developer.android.com/about/versions/14/changes/schedule-exact-alarms); a focus timer would have to argue its case or ask for the other permission.
+
+Xiaomi's Android (his phone) may still stop an app in the background, and then no alarm rings, exact or not. Pages for users name three settings: Autostart on, Battery saver "No restrictions", the app locked in the recent apps (https://dontkillmyapp.com/xiaomi, https://beyondalarm.app/blog/xiaomi-alarm-not-going-off). Not measured on his phone; the help and the release notes say what to set when it does not ring. Android has no public way for an app to ask for Autostart, so a line of text is all it can do.
 
 The rule "no reminders" stands: the app rings only for a time he started himself.
 
@@ -826,3 +828,7 @@ Not now: repeating to-dos, tick boxes in notes, search, automatic backup. A habi
 On the PC: core 683, gestures 132, Markdown 47, `start_feel.js` rewritten (43 cases at each of two sizes: one tap to start, the one card, pause, a thought during a focus, a slip, the end and its words, the break, the card, Finish and Undo, a pasted text kept after Close, Back, readable and nothing cut off). Reading the code again found two faults of the new screens before they went out, each with its test now: words typed at the end of a focus went to the next focus when that one was started and ended from the widget, and a pasted text was lost when To-do was closed, `swipe_feel.js` 38. The last two need Playwright and are skipped in CI. In the emulator (CI): the to-do from an empty app, the one card, the alarm is exact (`dumpsys alarm`, window 0), Back on the board, on a card and out of the app, a focus of 70 seconds with its words in the Log, both themes. A manual run with "bell" ticked also waits for the end of a break with the screen off and Doze forced, and prints how late it rang.
 
 Not tested on a phone: all of it, above all whether the 20 minutes and the break ring on time with his phone locked, Back, and the widget's new colours.
+
+### 18.7 Status
+
+d6ce90d: build green; in the emulator every check of the new screens passed, twice, and the alarm is exact (`window=0 exactAllowReason=policy_permission`), but the upgrade test failed. Cause: the test, not the app. It tapped Stop in 0.3.0 at a place 58 px above the button, so the old focus was still running after the upgrade; earlier versions showed the list then too and the test passed, this one rightly shows only the running focus. The test now stops the old focus for real and prints the screen when something is missing. The pictures in the README are new (the old ones were from 0.5).

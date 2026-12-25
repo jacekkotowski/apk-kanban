@@ -12,7 +12,7 @@ Little Kanban 0.7.0-beta2 (pre-release): one card at a time, larger and darker t
 **Moved:** "Other length" left the first screen; 10 min, 50 min and Stopwatch are in the card, under More. During a focus the other cards are one tap away: **Board** at the top.
 
 **Please try on the phone**
-1. Start 20 min, lock the phone, put it away. Does it ring on time?
+1. Start 20 min, lock the phone, put it away. Does it ring on time? If not, and the phone is a Xiaomi: press and hold the app's icon, App info, turn on **Autostart** and set **Battery saver** to **No restrictions**, then try again.
 2. Break 5 min, lock the phone. Does it ring?
 3. Open a card and use the phone's Back. Does the card close and the app stay?
 4. Is one card during a focus calmer, or do you miss the others?

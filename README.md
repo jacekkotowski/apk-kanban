@@ -3,13 +3,13 @@
 A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries. Permissions: notifications and an exact alarm (so that the end of a focus rings on time), the microphone (asked at your first voice note) and, only if you switch it on, reading your calendar's event times.
 
 <p>
-<img src="docs/screenshots/doing.png" width="200" alt="Doing screen: one card, its next step and a Start button">
-<img src="docs/screenshots/focus-dark.png" width="200" alt="A focus running on a step, dark theme">
+<img src="docs/screenshots/doing.png" width="200" alt="Doing: one large card with its first step and Start 20 min, the others as slim rows with their deadlines">
+<img src="docs/screenshots/focus-dark.png" width="200" alt="A focus runs: only its card, the time left in large digits, Pause, Stop and Finish, dark theme">
 <img src="docs/screenshots/split.png" width="200" alt="Splitting a card into small steps">
 <img src="docs/screenshots/statistics-dark.png" width="200" alt="Statistics for the week, dark theme">
 </p>
 
-<sub>Screenshots from the automatic emulator test, so the cards say "Smoke test card".</sub>
+<sub>The app's own screens (0.7) with sample cards, drawn in a desktop browser.</sub>
 
 ## Try it
 
