@@ -892,3 +892,5 @@ His words: "my first reaction on a welcome screen was to move the first task to 
 - The widget follows, because it shows the first card.
 
 Tests: `start_feel.js` 104 cases (↓ and Undo, drag down and up, no hold no drag, a Waiting card, put back, a slow press on Start), gestures 134. Looking at a picture of the drag found the dragged card invisible (a style of `.dcard` won over `.dragclone`); the test checks now that it is under the finger. Not tested on a phone.
+
+**Status:** e52e4f1 green on Android 14 and 16 (runs 51759037874, 51759040376), released as v0.7.0-beta4 (run 51781291719).
