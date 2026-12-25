@@ -231,6 +231,30 @@ async function run(browser, w, h) {
   is('and then the buttons work again', await page.evaluate(function () { return document.querySelectorAll('#sVoice .share:disabled').length; }), 0);
   await page.evaluate(function () { closeSheet(); }); await sleep(60);
 
+  // a long note (PLAN.md 22): from Say it it goes on in its own window; while one runs, Say it opens that window; words it adds are never lost
+  await page.evaluate(function () {
+    window.__long = false; Android.voiceStart = function (c) { window.__calls.push(['voiceStart', c]); };
+    Android.voiceCancel = function () { window.__calls.push(['voiceCancel']); }; Android.voiceLong = function () { window.__long = true; window.__calls.push(['voiceLong']); };
+    Android.voiceShowLong = function () { if (window.__long) window.__calls.push(['voiceShowLong']); return window.__long; };
+    listen(0);
+  }); await sleep(80);
+  await readable('Say it with Long note');
+  if (process.env.SHOT) await page.screenshot({path: process.env.SHOT + 'long' + w + '.png'});
+  await page.click('#dlg button[aria-label^="Long note"]'); await sleep(50);
+  is('Long note in Say it hands the recording over and does not cancel it', (await last()) + '|' + await page.evaluate(function () { return dlgOpen; }), 'voiceLong|false');
+  await page.evaluate(function () { listen(0); }); await sleep(50);
+  is('Say it while a long note runs opens its window', (await last()) + '|' + await page.evaluate(function () { return dlgOpen; }), 'voiceShowLong|false');
+  is('words a long note adds while its card is open and edited stay', await page.evaluate(function () {
+    var board = Android.board, edit = Android.editCard, got = null, extra = '';
+    Android.board = function () { var b = JSON.parse(board()); b.columns.forEach(function (c) { c.cards.forEach(function (k) { if (k.id === 21) k.note = 'mine' + extra; }); }); return JSON.stringify(b); };
+    Android.editCard = function (id, t, n) { got = n; return true; };
+    render(); openSheet(21); extra = '\n\n## 14:05\n\nHello all.';
+    $('sNote').value = 'mine, changed'; saveText();
+    var a = got; got = null; S.note = 'mine'; $('sNote').value = 'mine'; saveText();
+    var r = JSON.stringify([a, got, $('sNote').value]);
+    Android.board = board; Android.editCard = edit; window.__long = false; S = null; $('sheet').hidden = true; $('scrim').hidden = true; render(); return r;
+  }), JSON.stringify(['mine, changed\n\n## 14:05\n\nHello all.', null, 'mine\n\n## 14:05\n\nHello all.']));
+
   // a pasted text: its first line is the title, the rest the note, and Close keeps both for the next time
   await page.click('#add'); await sleep(80);
   await page.evaluate(function () { var d = new DataTransfer(); d.setData('text/plain', 'Plan the party\nask Ewa\nbuy a cake'); document.getElementById('dlg_t').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); });

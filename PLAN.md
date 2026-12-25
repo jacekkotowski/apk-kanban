@@ -909,3 +909,18 @@ He also asked for a tiny exe that plays the recordings on somebody else's PC. No
 **Status:** c24fb3f green on Android 14 and 16 (runs 51786603010, 51786605533), released as v0.7.0-beta5 (run 51819635684). The runs before it failed only in the smoke test: the note is one Tab further since Share is in the panel. Not tested on a phone, and the shared sound was not heard.
 
 **Phone test (2026-12-25), his words:** "All four work, release stable 0.7.0". The four: a shared recording plays and sounds right where it arrives; a shared card's text; a two minute long note with pauses; the bell with the phone locked. 0.7.0 is beta5 with only the version changed.
+
+## 22. Long conversations (2026-12-25, 0.8.0-beta1)
+
+His words: "I need the voice note to record long conversations", "And transcribing along the way too. Make the notes land in md in a folder", "Dividing it in sections is ok with me but I need 2 hrs meeting to fit as note". I had advised against it; he needs it.
+
+- **Long note goes up to 3 hours,** from the widget's 🎤, from Say it and from 🎤 in a card. `VoiceService` keeps it going with the phone locked or another app in front.
+- **Permissions:** three more, all given at install without a question: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK`. Android offers no other way to listen with the screen off, and it demands the notification (a clock and "Stop and save", no sound).
+- **One card, one note.** The words are written once a minute, each 15 minutes under a heading with the time ("## 14:05"), which folds. The sound of each 15 minutes is a recording of its own in the same card, with the same time, cut in a pause when there is one within 10 s.
+- **Why parts of the sound:** if the phone gives up, at most 15 minutes of sound and a minute of words are lost; a part can be found, played and shared; and Android can't read a database row over 2 MB, which about 2.5 hours in one piece would be (reasoned from 1330 bit/s as base64).
+- **The file:** the whole text is also "2026-12-25 14.05 Long note.md" in the phone's `Documents/Little Kanban`, rewritten once a minute. No permission and no setting (Android 10 and newer). Only long notes go there; short ones and other cards do not.
+- **A recognizer that fails** is started again, later and later (at most a minute apart), up to 30 times in a row.
+- **Nothing is thrown away by a slip:** Back, Hide and the lock only hide the window. To throw it away, stop and delete the recordings or archive the card.
+- The page adds words that arrived while a card was open to what he typed (`saveText`).
+
+**Not known until it runs on his phone:** how good the words are with several people in a room (Android's recognizer is made for one person near the phone, English only, and does not say who speaks), whether it keeps up for two hours, how much battery it takes, and whether Xiaomi's Android lets it run that long. The emulator has no recognizer, so CI gives the words by hand.

@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.7.0";
+    static final String VERSION = "0.8.0-beta1";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -312,6 +312,16 @@ public class MainActivity extends Activity {
                 else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
             });
         }
+        /** The note being recorded goes on as a long one (VoiceService), in a window of its own. */
+        @JavascriptInterface public void voiceLong() {
+            runOnUiThread(() -> { if (voice == null) return; Voice v = voice; voice = null; VoiceService.take(MainActivity.this, v, voiceAt, voiceCard); startActivity(new Intent(MainActivity.this, VoiceActivity.class)); });
+        }
+        /** True when a long note is running: its window opens. */
+        @JavascriptInterface public boolean voiceShowLong() {
+            if (!VoiceService.running()) return false;
+            runOnUiThread(() -> startActivity(new Intent(MainActivity.this, VoiceActivity.class)));
+            return true;
+        }
         @JavascriptInterface public void voiceStop() { runOnUiThread(() -> { if (voice != null) voice.stop(); }); }
         @JavascriptInterface public void voiceCancel() { runOnUiThread(() -> { if (voice != null) { voice.cancel(); voice = null; } }); }
         @JavascriptInterface public String voiceNotes(long card) { try { return db.voiceNotesJson(card); } catch (Exception e) { return "[]"; } }
@@ -526,6 +536,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < fs.length - 3; i++) fs[i].delete();
     }
 
+    private long voiceAt; // when the note being recorded began
     private void onVoice(String json) { web.evaluateJavascript("window.onVoice&&onVoice(" + json + ")", null); }
     private void stopPlaying() { if (player != null) { player.stop(); player = null; } }
 
@@ -548,6 +559,7 @@ public class MainActivity extends Activity {
             }
             @Override public void failed(String why) { voice = null; onVoice("{\"t\":\"failed\",\"why\":" + org.json.JSONObject.quote(why) + "}"); }
         });
+        voiceAt = android.os.SystemClock.elapsedRealtime();
         voice.start();
     }
 

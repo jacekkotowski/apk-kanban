@@ -26,14 +26,19 @@ import java.util.concurrent.TimeUnit;
  * raw, through a pipe, to Android's speech recognizer in English (Android 13+; on-device when the phone has one);
  * through FlatRaster's voice chain to the DRED coder (VoiceNote.Q), which makes the sound that is kept;
  * the chain's voice detection decides when the note ends by itself (VoiceNote.Stopper). Stop ends it at once, cancel throws it away.
- * longer() makes it a long note (PLAN.md 19): pauses do not end it, and a recognizer that gives up at one is started again.
+ * longer() makes it a long note (PLAN.md 19, 22): pauses do not end it, a recognizer that gives up is started again, and each part is handed over
+ * as soon as it is full (Listener.part). VoiceService keeps it going with the phone locked.
  * Listener calls come on the main thread. Playing a note back is Player, below.
  */
 final class Voice {
     interface Listener {
         /** The level of the clean sound, 0..1, about 25 times a second. */
         void level(float l);
-        /** The note: words (may be empty), why there are none (or null), its DRED stream and length. */
+        /** Words of a long note, as soon as they are heard. */
+        default void words(String t) {}
+        /** The sound of a full part of a long note, which goes on. */
+        default void part(byte[] dred, long ms) {}
+        /** The note: words (may be empty; of a long note they went to words()), why there are none (or null), its DRED stream (null: the parts have it all) and length. */
         void done(String text, String why, byte[] dred, long ms);
         /** Nothing was kept: a sentence for the person. */
         void failed(String why);
@@ -48,25 +53,30 @@ final class Voice {
         return lib;
     }
 
-    private final Context c; private final Listener l; private final Handler main = new Handler(Looper.getMainLooper());
+    private final Context c; private Listener l; private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean stopNow, cancelled, recording = true;
     private final VoiceNote.Stopper stopper = new VoiceNote.Stopper();
-    private boolean longer;
+    private volatile boolean longer;
+    /** The length of a part; the smoke test makes it shorter. */
+    volatile long partMs = VoiceNote.PART_MS;
     /** The raw sound on its way to the recognizer (at most a minute of it), so a recognizer that is slow or starts again never holds up the microphone. */
     private final LinkedBlockingQueue<byte[]> sound = new LinkedBlockingQueue<>(60_000 / CHUNK_MS);
     private static final int CHUNK_MS = VoiceNote.CHUNK * 1000 / VoiceNote.FS;
     private volatile int session; // counts the recognizers of this note; what an earlier one still says or takes is ignored
     private long sessionStart;
-    private boolean heard; // this recognizer gave words
+    private boolean heard, any, noEnglish; // this recognizer gave words; any one did; trying again can't help
+    private int fails; // recognizers in a row that gave nothing
     private SpeechRecognizer rec;
     private ParcelFileDescriptor[] pipe;
     private final StringBuilder words = new StringBuilder();
-    private String why;
+    private String why, ended; // why there are no words; why it ended before Stop
     private volatile boolean recDone;
     private boolean soundDone, delivered;
     private byte[] dred; private long ms;
 
-    Voice(Context c, Listener l) { this.c = c; this.l = l; }
+    Voice(Context c, Listener l) { this.c = c.getApplicationContext(); this.l = l; }
+    /** From now on another one hears the calls (VoiceService takes a long note over). Call on the main thread. */
+    void listener(Listener n) { l = n; }
 
     /** Starts recording (the microphone permission must be granted). Call on the main thread. */
     void start() {
@@ -77,6 +87,7 @@ final class Voice {
     /** A long note from now on. Call on the main thread. A recognizer that took the pause before the tap for the end is started again. */
     void longer() {
         longer = true; stopper.longer();
+        if (words.length() > 0) { l.words(words.toString()); words.setLength(0); }
         if (recDone && why == null && recording && !stopNow) { recDone = false; startRecognizer(); }
     }
     void cancel() { cancelled = true; stopNow = true; main.post(this::closeRecognizer); }
@@ -105,7 +116,7 @@ final class Voice {
                 @Override public void onError(int e) {
                     if (my != session) return;
                     boolean silence = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
-                    if (words.length() == 0 && !silence) why = reason(e, dev);
+                    if (!any && !silence) why = reason(e, dev);
                     recognizerDone(silence);
                 }
             });
@@ -137,13 +148,15 @@ final class Voice {
     private void add(Bundle b) {
         ArrayList<String> t = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (t == null || t.isEmpty() || t.get(0) == null || t.get(0).trim().isEmpty()) return;
+        heard = any = true; fails = 0;
+        if (longer) { if (!cancelled) l.words(t.get(0).trim()); return; }
         if (words.length() > 0) words.append(' ');
         words.append(t.get(0).trim());
-        heard = true;
     }
 
     private String reason(int e, boolean dev) {
         if (e == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || e == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) {
+            noEnglish = true;
             if (dev) { // ask for English once; later notes get words when it is in
                 try { SpeechRecognizer d = SpeechRecognizer.createOnDeviceSpeechRecognizer(c); d.triggerModelDownload(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANG)); main.postDelayed(d::destroy, 5000); }
                 catch (Throwable ignored) {}
@@ -157,14 +170,19 @@ final class Voice {
     }
 
     /** One recognizer has ended. well: with words or because of silence, not with a fault. In a long note the next one takes over the sound that
-     *  is still to come; one that lasted under 2 s without a word is not followed, so a recognizer that never works is not started again and again. */
+     *  is still to come: at once, or after a fault or a start without a word later and later (at most a minute), up to 30 times in a row. */
     private void recognizerDone(boolean well) {
         if (recDone) return;
         closeRecognizer();
         boolean more = recording && !stopNow || sound.size() * CHUNK_MS > 1000;
-        if (longer && well && !cancelled && more && (heard || android.os.SystemClock.elapsedRealtime() - sessionStart > 2000)) { startRecognizer(); if (recDone) deliver(); return; }
+        if (longer && !cancelled && more && !noEnglish && fails < 30) {
+            if (well && (heard || android.os.SystemClock.elapsedRealtime() - sessionStart > 2000)) again();
+            else main.postDelayed(this::again, Math.min(60_000, 500L << Math.min(++fails, 7)));
+            return;
+        }
         recDone = true; deliver();
     }
+    private void again() { if (recDone || cancelled || rec != null) return; startRecognizer(); if (recDone) deliver(); }
     private void closeRecognizer() {
         session++;
         if (rec != null) { try { rec.destroy(); } catch (Throwable ignored) {} rec = null; }
@@ -175,10 +193,12 @@ final class Voice {
     private void record() {
         AudioRecord ar = null;
         VoiceNote.Writer w = new VoiceNote.Writer(VoiceNote.Q);
-        String fail = null; long n = 0;
-        try (DredLib.Coder coder = new DredLib.Coder(VoiceNote.Q)) {
+        String fail = null; long n = 0; int parts = 0;
+        DredLib.Coder coder = null;
+        try {
+            coder = new DredLib.Coder(VoiceNote.Q);
             int min = AudioRecord.getMinBufferSize(VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, VoiceNote.CHUNK * 8));
+            ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, VoiceNote.FS * 2 * 2)); // two seconds: nothing is lost while a part is closed
             if (ar.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("the microphone did not open");
             VoiceChain chain = VoiceClip.chain();
             short[] buf = new short[VoiceNote.CHUNK], f = new short[VoiceNote.FRAME];
@@ -193,19 +213,27 @@ final class Voice {
                 final float lv = (float) chain.level;
                 main.post(() -> { if (!cancelled) l.level(lv); });
                 if (stopper.feed(voice, CHUNK_MS) != null) break;
+                if (longer && !stopNow && VoiceNote.cut(n * 1000 / VoiceNote.FS, partMs, voice)) {
+                    coder.finish(w::block); coder.close();
+                    final byte[] s = w.bytes(); final long len = n * 1000 / VoiceNote.FS;
+                    main.post(() -> { if (!cancelled) l.part(s, len); });
+                    coder = null; coder = new DredLib.Coder(VoiceNote.Q); w = new VoiceNote.Writer(VoiceNote.Q); n = 0; parts++;
+                }
             }
             coder.finish(w::block);
         } catch (Throwable t) { fail = t.getMessage() == null ? t.toString() : t.getMessage(); }
         finally {
+            if (coder != null) coder.close();
             if (ar != null) { try { ar.stop(); } catch (Throwable ignored) {} ar.release(); }
             recording = false; // the end of the sound: feed closes the pipe and the recognizer gives its last words
         }
-        final String bad = fail; final long len = n * 1000 / VoiceNote.FS; final byte[] s = w.bytes();
+        final String bad = fail; final long len = n * 1000 / VoiceNote.FS; final byte[] s = w.bytes(); final int before = parts;
         main.post(() -> {
             if (cancelled) { closeRecognizer(); return; }
-            if (bad != null || len < 300) { closeRecognizer(); delivered = true; l.failed(bad != null ? "Nothing recorded: " + bad : "Nothing recorded"); return; }
-            dred = s; ms = len; soundDone = true;
-            if (!recDone) main.postDelayed(() -> { if (!recDone) { if (words.length() == 0) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, longer ? 20_000 : 8000);
+            if (before == 0 && (len < 300 || bad != null && !longer)) { closeRecognizer(); delivered = true; l.failed(bad != null ? "Nothing recorded: " + bad : "Nothing recorded"); return; }
+            if (bad != null) ended = "the recording ended early: " + bad; // a long note keeps what it has
+            dred = len < 300 ? null : s; ms = len; soundDone = true;
+            if (!recDone) main.postDelayed(() -> { if (!recDone) { if (!any && why == null) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, longer ? 20_000 : 8000);
             deliver();
         });
     }
@@ -213,8 +241,7 @@ final class Voice {
     private void deliver() {
         if (delivered || cancelled || !soundDone || !recDone) return;
         delivered = true;
-        String t = words.toString().trim();
-        l.done(t, t.isEmpty() ? why : null, dred, ms);
+        l.done(words.toString().trim(), ended != null ? ended : any ? null : why, dred, ms);
     }
 
     /** Saves a finished note to the top of Later: the words give the title and note (Capture, as a paste); no words give "Voice note 14:05".

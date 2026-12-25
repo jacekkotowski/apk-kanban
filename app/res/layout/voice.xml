@@ -29,13 +29,23 @@
       android:visibility="gone"
       android:textSize="28sp"
       android:textStyle="bold"/>
+  <!-- a long note: the last words heard, so it is plain that it writes along -->
+  <TextView
+      android:id="@+id/v_words"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:maxLines="4"
+      android:ellipsize="start"
+      android:visibility="gone"
+      android:textSize="16sp"/>
   <Button
       android:id="@+id/v_long"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="16dp"
       android:minHeight="48dp"
-      android:text="Long note: keep listening"
+      android:text="Long note, up to 3 hours"
       android:contentDescription="Long note: keep listening when I pause"
       android:textAllCaps="false"
       android:textSize="16sp"

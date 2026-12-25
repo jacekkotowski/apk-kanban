@@ -13,11 +13,12 @@ import android.widget.Toast;
 /**
  * The widget's microphone (PLAN.md section 15): a small window that records a voice note and saves it to the top of Later without
  * opening the app. It stops by itself after a pause (VoiceNote.Stopper), on Stop, or when the person leaves it; Cancel or Back throws it away.
- * "Long note" (PLAN.md 19) is for a longer speech: pauses no longer end it, the screen stays on, and the clock shows how long it is.
+ * "Long note" (PLAN.md 19, 22) is for a long speech or conversation: VoiceService takes it over, and this window is then only its clock and Stop.
+ * It can be closed and the phone locked; the widget's microphone, the app's Say it and the notification open it again.
  * Not exported: only the widget's own PendingIntent opens it.
  */
 public class VoiceActivity extends Activity {
-    private static final int REQ_MIC = 1;
+    private static final int REQ_MIC = 1, REQ_NOTE = 2;
     private Voice voice;
     private boolean ended;
     private long startedAt;
@@ -28,9 +29,10 @@ public class VoiceActivity extends Activity {
         super.onCreate(b);
         setContentView(getResources().getIdentifier("voice", "layout", getPackageName()));
         setFinishOnTouchOutside(false);
-        findViewById(id("v_stop")).setOnClickListener(v -> { if (voice != null) { voice.stop(); saving(); } });
+        findViewById(id("v_stop")).setOnClickListener(v -> { if (VoiceService.running()) VoiceService.stopNote(); else if (voice != null) voice.stop(); else return; saving(); });
         findViewById(id("v_long")).setOnClickListener(v -> longNote());
         findViewById(id("v_cancel")).setOnClickListener(v -> cancel());
+        if (VoiceService.running()) { showLong(); return; }
         if (!Voice.available()) { end("Voice notes need a phone with a 64-bit processor"); return; }
         if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) start();
         else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
@@ -54,15 +56,40 @@ public class VoiceActivity extends Activity {
 
     private void longNote() {
         if (voice == null) return;
-        voice.longer();
-        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the screen going off would end it (onStop)
+        voice.partMs = getIntent().getLongExtra("part", VoiceNote.PART_MS); // the smoke test asks for short parts
+        VoiceService.take(this, voice, startedAt, 0);
+        voice = null;
+        String say = getIntent().getStringExtra("say"); // the emulator has no recognizer: the smoke test gives the words
+        if (say != null) VoiceService.heard(getApplicationContext(), say);
+        showLong();
+    }
+
+    private void showLong() {
+        android.content.SharedPreferences p = getSharedPreferences("kanban", MODE_PRIVATE);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("askedNotifications", false)) { // the notification has Stop on the locked phone; asked once, as the app does
+            p.edit().putBoolean("askedNotifications", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTE);
+        }
+        VoiceService.ui = ui;
+        android.widget.Button hide = findViewById(id("v_cancel"));
+        hide.setText("Hide");
+        hide.setContentDescription("Hide this window, the recording goes on");
+        hide.setOnClickListener(v -> finish());
         findViewById(id("v_long")).setVisibility(View.GONE);
-        say("Long note. Pauses are fine. Tap Stop when you are done, at most 10 minutes.");
+        say("Long note. You can lock the phone or use other apps. It goes on until you tap Stop, at most 3 hours.");
         Chronometer clock = findViewById(id("v_clock"));
-        clock.setBase(startedAt);
+        clock.setBase(VoiceService.startedAt());
         clock.setVisibility(View.VISIBLE);
         clock.start();
+        if (!VoiceService.last().isEmpty()) ui.words(VoiceService.last());
+        if (VoiceService.stopping()) saving();
     }
+
+    private final VoiceService.Ui ui = new VoiceService.Ui() {
+        @Override public void level(float l) { ((ProgressBar) findViewById(id("v_level"))).setProgress(Math.round(l * 100)); }
+        @Override public void words(String t) { TextView w = findViewById(id("v_words")); w.setText(t); w.setVisibility(View.VISIBLE); }
+        @Override public void ended() { finish(); }
+    };
 
     private void start() {
         startedAt = SystemClock.elapsedRealtime();
@@ -87,9 +114,11 @@ public class VoiceActivity extends Activity {
         finish();
     }
 
-    @Override public void onBackPressed() { cancel(); }
+    @Override public void onBackPressed() { if (VoiceService.running()) finish(); else cancel(); } // a long note is never thrown away by a slip
 
-    /** Leaving the window (Home, the screen going off) keeps what was said: the note stops and is saved. */
+    @Override protected void onDestroy() { if (VoiceService.ui == ui) VoiceService.ui = null; super.onDestroy(); }
+
+    /** Leaving the window (Home, the screen going off) keeps what was said: a short note stops and is saved, a long one goes on. */
     @Override protected void onStop() {
         super.onStop();
         if (voice != null && !isChangingConfigurations()) { voice.stop(); findViewById(id("v_stop")).setVisibility(View.INVISIBLE); }

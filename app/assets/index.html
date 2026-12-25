@@ -329,7 +329,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   </details>
   <details><summary>Widget, calendar and review</summary>
     <p><b>Widget:</b> press and hold the home screen, Widgets, Little Kanban. It shows your first card with Start, and the clock while a focus runs. Two rows high, its buttons have words: press and hold the widget and pull its lower edge down.</p>
-    <p><b>A longer speech:</b> &#127908; on the widget, then <b>Long note</b>. Pauses no longer end it; tap Stop, at most 10 minutes later. The words go into the note of a new card in Later.</p>
+    <p><b>A long speech or a conversation:</b> Say it, or &#127908; on the widget or in a card, then <b>Long note</b>. It goes on with the phone locked, for at most 3 hours; Stop is in its window and in the notification. The words are written while you talk, into one card, under a heading for every 15 minutes with a recording for each, and into an .md file in Documents/Little Kanban on the phone.</p>
     <p><b>Calendar:</b> Plan in calendar (in the card) opens your calendar app, filled in. The menu switch <b>Free time from my calendar</b> reads only the times of events, never their titles, to say how long you are free.</p>
     <p><b>Weekly review:</b> ten minutes, once a week: what you finished, what waits, what comes next, what to let go. Letting go archives a card: it stays in backups and exports. Nothing is scored.</p>
   </details>
@@ -986,6 +986,8 @@ function saveText(){
   var t=$('sTitle').value,n=$('sNote').value,x=$('sStep').value.trim();
   var nx=x===(S.next||'')?null:x;
   if(nx===null&&S.skipped&&S.next===undefined)nx='';
+  load();var c=find(S.id);c=c&&c.card.note||''; // a long note may have added words meanwhile: they are kept at the end
+  if(S.note!==c&&c.indexOf(S.note)===0){n=n.trim()+(S.note||!n.trim()?'':'\n\n')+c.slice(S.note.length);S.note=S.note===$('sNote').value.trim()?c:S.note;$('sNote').value=n}
   if(t.trim()===S.title&&n.trim()===S.note&&nx===null)return false;
   if(!(A.editCard&&A.editCard(''+S.id,t,n,nx)))return false;
   S.title=t.trim();S.note=n.trim();if(nx!==null)S.next=nx;S.saved=true; // saved while the panel stays open (the note's blur): closing it saves nothing twice
@@ -1637,11 +1639,14 @@ var voiceRec=false,playing=0,sending=0;
 $('sShare').innerHTML=ICON_SHARE;$('sShare').onclick=function(){if(S&&A.shareCard)A.shareCard($('sTitle').value.trim(),$('sNote').value)};
 function listen(card){
   if(dlgOpen||voiceRec)return;
+  if(A.voiceShowLong&&A.voiceShowLong())return; // a long note runs: its window has Stop
   if(playing){A.voicePlayStop();playing=0;paintVoice()}
   dlg({text:'Listening… say your '+(card?'note':'to-do')+'. It stops by itself after a pause.',buttons:[{label:'Cancel'}]});
   var box=$('dlg'),no=box.querySelector('button'),b=el('button','sb primary','■ Stop'),lv=el('div','vlevel');lv.appendChild(el('i'));
   b.id='dlgMic';b.setAttribute('aria-label','Stop and save the voice note');b.onclick=function(){A.voiceStop();b.disabled=true;b.textContent='Saving…'};
   box.insertBefore(lv,no);box.insertBefore(b,no);
+  if(A.voiceLong){var lg=el('button','sb','Long note, up to 3 hours');lg.setAttribute('aria-label','Long note: keep listening when I pause');box.insertBefore(lg,no);
+    lg.onclick=function(){voiceRec=false;closeDlg();A.voiceLong()}}
   voiceRec=true;A.voiceStart(card);say('Listening');
 }
 $('sayit').onclick=function(){listen(0)};
@@ -1680,7 +1685,10 @@ function paintVoice(){
 $('add').onclick=openAdd; // the to-do with no fuss: one field, the top of Later (PLAN.md 15)
 function addFromNative(){if(A.takeAdd&&A.takeAdd())openAdd()}
 // when the app comes forward again (a card may have been shared in meanwhile)
-function refreshNow(){if(!topSheet())render()}
+function refreshNow(){
+  if(!topSheet()){render();return}
+  if(S&&$('sNote')!==document.activeElement){load();var f=find(S.id),n=f&&f.card.note||'';if(n!==S.note&&$('sNote').value.trim()===S.note){S.note=n;$('sNote').value=n;noteView()}paintVoice()} // a long note added to the open card
+}
 // the menu switch for free time from the calendar; the permission is asked when it is switched on
 function paintCal(){
   var on=!!(A.calendarOn&&A.calendarOn()),b=$('mnCal');

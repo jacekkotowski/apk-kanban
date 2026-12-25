@@ -76,7 +76,19 @@ final class T10 {
         run(d, true, 2000); d.longer();
         eq("a long note goes on through a pause of half a minute", null, run(d, false, 30000));
         eq("a long note goes on after one minute", null, run(d, true, 60000));
-        eq("a long note stops at ten minutes", "limit", run(d, true, 600000));
+        eq("a long note goes on for two hours", null, run(d, true, 7200000));
+        eq("a long note stops at three hours", "limit", run(d, true, 3600000));
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC"); long at = 1_798_207_500_000L; // 2026-12-25 14:05
+        String nt = VoiceNote.grow("", VoiceNote.piece("14:05", "Hello all. "));
+        nt = VoiceNote.grow(nt, VoiceNote.piece(null, " We start.")); nt = VoiceNote.grow(nt, VoiceNote.piece("14:20", "Next point."));
+        eq("a long note is one note with a heading for each part", "## 14:05\n\nHello all. We start.\n\n## 14:20\n\nNext point.", nt);
+        eq("words added to a card come after its own note", "Mine\n\n## 14:05\n\nHello", VoiceNote.grow("Mine", VoiceNote.piece("14:05", "Hello")));
+        eq("the card of a long note", "Long note 25 Dec 14:05", VoiceNote.longTitle(at, utc));
+        eq("the file of a long note", "2026-12-25 14.05 Long note.md", VoiceNote.fileName(at, utc));
+        eq("a part of a long note is not cut early, even in a pause", false, VoiceNote.cut(899_960, 900_000, false));
+        eq("a part is cut in the first pause after its length", true, VoiceNote.cut(903_000, 900_000, false));
+        eq("a part is not cut inside a word", false, VoiceNote.cut(903_000, 900_000, true));
+        eq("a part is cut ten seconds later when nobody pauses", true, VoiceNote.cut(910_000, 900_000, true));
         VoiceNote.Stopper e = new VoiceNote.Stopper();
         e.longer();
         eq("a long note waits for the first word longer than 8 s", null, run(e, false, 20000));

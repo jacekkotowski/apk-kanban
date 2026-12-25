@@ -21,8 +21,10 @@ final class VoiceNote {
     static final int MAX_BLOCK = 1000;
     /** "best" of the recorder's four levels (about 1330 bit/s, so a minute is about 10 KB); notes are short and are listened to again. */
     static final int Q = 4;
-    /** A long note (the widget's "Long note", PLAN.md 19) has no pause rule and is at most ten minutes: about 100 KB. */
-    static final int LONG_MS = 600_000;
+    /** A long note (PLAN.md 19, 22) has no pause rule and is at most three hours; every PART_MS of it is saved as a recording of its own (about 150 KB), in a pause
+     *  when there is one within CUT_MS, so little is lost if the phone gives up, and no row is too large to read (a database window holds 2 MB). */
+    static final int LONG_MS = 3 * 3_600_000, PART_MS = 900_000, CUT_MS = 10_000;
+    static boolean cut(long ms, long part, boolean voice) { return ms >= part && (!voice || ms >= part + CUT_MS); }
     /** A note is at most a minute; it stops itself after this much quiet once speech was heard, or when nothing was said at the start. */
     static final int MAX_MS = 60_000, QUIET_MS = 1500, NOTHING_MS = 8000;
 
@@ -87,6 +89,22 @@ final class VoiceNote {
 
     /** A length as m:ss, rounded to the nearest second, at least 0:01. */
     static String length(long ms) { long s = Math.max(1, Math.round(ms / 1000.0)); return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+
+    /** The words of a long note as they are added: the first ones of a part under a heading with its time ("## 14:05"), which folds in the note. */
+    static String piece(String heading, String words) { return heading == null ? " " + words.trim() : "\n\n## " + heading + "\n\n" + words.trim(); }
+    static String grow(String note, String piece) { return ((note == null ? "" : note.trim()) + piece).trim(); }
+    /** "14:05". */
+    static String clock(long wall, java.util.TimeZone tz) { return plainTitle(wall, tz).substring("Voice note ".length()); }
+    /** "Long note 25 Dec 14:05": the card, and the heading in its file. */
+    static String longTitle(long wall, java.util.TimeZone tz) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d MMM", java.util.Locale.US); f.setTimeZone(tz);
+        return "Long note " + f.format(new java.util.Date(wall)) + " " + clock(wall, tz);
+    }
+    /** "2026-12-25 14.05 Long note.md": sorts by time; a colon is not allowed in a file name everywhere. */
+    static String fileName(long wall, java.util.TimeZone tz) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US); f.setTimeZone(tz);
+        return f.format(new java.util.Date(wall)) + " Long note.md";
+    }
 
     /** A card's note with the words of a voice note added at its end, as a paragraph of their own (PLAN.md 16). */
     static String addWords(String note, String words) {

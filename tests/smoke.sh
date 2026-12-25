@@ -263,19 +263,35 @@ if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
   adb shell 'cat /data/data/pl.littlekanban/cache/share/*.m4a' > shared.m4a 2>/dev/null
   if grep -qa ftyp shared.m4a && grep -qa moov shared.m4a && grep -qa mp4a shared.m4a; then echo "The shared recording is an .m4a of $(wc -c < shared.m4a) bytes"; else echo "The shared recording is not a whole .m4a ($(wc -c < shared.m4a) bytes)"; FAIL=1; fi
   command -v ffprobe > /dev/null && ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,duration -of compact shared.m4a
-  adb shell am start -n pl.littlekanban/.VoiceActivity > /dev/null 2>&1; sleep 1
+  adb shell am start -n pl.littlekanban/.VoiceActivity --el part 8000 --es say 'Hello_from_the_meeting' > /dev/null 2>&1; sleep 1
   LB=$(find_once 'Long note: keep listening when I pause')
   if [ -n "$LB" ]; then
     adb shell input tap $LB; sleep 1
-    if [ -n "$(find_once 'Long note. Pauses are fine[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
+    if [ -n "$(find_once 'Long note. You can lock[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
     adb exec-out screencap -p > smoke_long.png
-    sleep 10 # a short note ends by itself after 8 s of silence
+    # locked for half a minute (a short note ends by itself after 8 s of silence); parts of 8 s are saved meanwhile
+    adb shell input keyevent 223; sleep 30
+    if adb shell dumpsys activity services pl.littlekanban | grep -q 'isForeground=true'; then echo "The long note goes on with the phone locked"; else echo "The long note's service is not in the foreground"; FAIL=1; adb shell dumpsys activity services pl.littlekanban | head -30; fi
+    if adb shell dumpsys notification --noredact | grep -q 'Recording a long note'; then echo "Its notification is shown"; else echo "The long note has no notification"; FAIL=1; fi
+    adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 2
+    adb shell am start -n pl.littlekanban/.VoiceActivity > /dev/null 2>&1; sleep 2
+    adb exec-out screencap -p > smoke_long_again.png
     LS=$(find_once 'Stop and save to Later')
-    if [ -n "$LS" ]; then echo "The long note goes on after 10 s of silence"; adb shell input tap $LS; sleep 5; else echo "The long note ended by itself in silence"; FAIL=1; show_ui "long note after 10 s"; fi
+    if [ -n "$LS" ]; then echo "Its window opens again with Stop"; adb shell input tap $LS; sleep 5; else echo "The long note ended by itself in silence"; FAIL=1; show_ui "long note after the lock"; fi
+    adb pull /data/data/pl.littlekanban/databases ./smokedb > /dev/null 2>&1
+    PARTS=$(python3 -c "
+import sqlite3,glob,sys
+f=[x for x in glob.glob('smokedb/**/*',recursive=True) if x.endswith('.db')][0]
+n=[r[0] for r in sqlite3.connect(f).execute(\"select note from cards where title like 'Long note %'\")]
+print('note:',repr(n[:1]),file=sys.stderr)
+print(max([r[0] for r in sqlite3.connect(f).execute('select count(*) from voice_notes where ms>=8000 group by card_id')]+[0]))"); rm -rf smokedb
+    MD=$(adb shell "cat /sdcard/Documents/Little\ Kanban/*.md" 2>/dev/null)
+    if echo "$MD" | grep -q "^# Long note" && echo "$MD" | grep -q "^## [0-9][0-9]:[0-9][0-9]" && echo "$MD" | grep -q Hello_from; then echo "The words are in an .md file in Documents/Little Kanban"; else echo "No .md file with the words: $MD"; FAIL=1; fi
+    if [ "${PARTS:-0}" -ge 2 ]; then echo "The long note was saved in $PARTS parts"; else echo "The long note has ${PARTS:-no} full parts"; FAIL=1; fi
     if [ -n "$(find_once 'Stop and save to Later')" ]; then echo "The long note's window did not close after Stop"; FAIL=1; fi
     adb shell am start -n pl.littlekanban/.MainActivity > /dev/null 2>&1; sleep 2
     adb shell input tap $VIEWPOS; sleep 2
-    NV=$(adb shell uiautomator dump /sdcard/ui3.xml > /dev/null 2>&1; adb shell cat /sdcard/ui3.xml | grep -oE '"[^"]*Voice note [0-9][0-9]:[0-9][0-9][^"]*Open the card"' | wc -l)
+    NV=$(adb shell uiautomator dump /sdcard/ui3.xml > /dev/null 2>&1; adb shell cat /sdcard/ui3.xml | grep -oE '"[^"]*(Voice|Long) note [^"]*[0-9][0-9]:[0-9][0-9][^"]*Open the card"' | wc -l)
     if [ "$NV" -ge 2 ]; then echo "The long note is a card in Later"; else echo "The long note did not become a card ($NV voice cards)"; FAIL=1; show_ui "board after the long note"; fi
     adb shell input tap $VIEWPOS; sleep 2
   else echo "The widget's microphone window has no Long note"; FAIL=1; show_ui "VoiceActivity"; fi

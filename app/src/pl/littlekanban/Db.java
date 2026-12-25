@@ -242,7 +242,7 @@ final class Db extends SQLiteOpenHelper {
         try {
             id = addCardRaw(col, title, note);
             if (id <= 0) return 0;
-            insertVoice(db, id, ms, text, dred);
+            insertVoice(db, id, ms, text, dred, System.currentTimeMillis());
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         changed();
@@ -250,17 +250,19 @@ final class Db extends SQLiteOpenHelper {
     }
 
     /** The sound of a voice note and its "voice" event; inside the caller's transaction. */
-    private static void insertVoice(SQLiteDatabase db, long card, long ms, String text, byte[] dred) {
+    private static void insertVoice(SQLiteDatabase db, long card, long ms, String text, byte[] dred, long created) {
         long now = System.currentTimeMillis();
         ContentValues v = new ContentValues();
-        v.put("card_id", card); v.put("created", now); v.put("ms", ms); v.put("audio", VoiceNote.toText(dred));
+        v.put("card_id", card); v.put("created", created); v.put("ms", ms); v.put("audio", VoiceNote.toText(dred));
         if (text != null && !text.isEmpty()) v.put("text", text);
         long vid = db.insertOrThrow("voice_notes", null, v);
         event(db, card, now, "voice", null, null, null, null, "" + vid);
     }
 
     /** A voice note on a card that exists (PLAN.md 16): its words go to the end of the card's note, its sound is kept beside it. False when the card is gone. */
-    synchronized boolean addVoiceToCard(long card, long ms, String text, byte[] dred) {
+    synchronized boolean addVoiceToCard(long card, long ms, String text, byte[] dred) { return addVoiceToCard(card, ms, text, dred, System.currentTimeMillis()); }
+    /** created: when it began, for a part of a long note (it is the time in the heading over its words). */
+    synchronized boolean addVoiceToCard(long card, long ms, String text, byte[] dred, long created) {
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
@@ -274,7 +276,26 @@ final class Db extends SQLiteOpenHelper {
                 v.put("note", VoiceNote.addWords(note, text));
                 db.update("cards", v, "id=?", new String[]{"" + card});
             }
-            insertVoice(db, card, ms, text, dred);
+            insertVoice(db, card, ms, text, dred, created);
+            db.setTransactionSuccessful();
+            undoSnap = null;
+        } finally { db.endTransaction(); }
+        changed();
+        return true;
+    }
+
+    /** Words of a long note at the end of a card's note (VoiceNote.piece), with an "edit" event. False when the card is gone. */
+    synchronized boolean growNote(long card, String piece) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            try (Cursor c = db.rawQuery("SELECT note FROM cards WHERE id=? AND archived=0", new String[]{"" + card})) {
+                if (!c.moveToFirst()) return false;
+                v.put("note", VoiceNote.grow(c.getString(0), piece));
+            }
+            db.update("cards", v, "id=?", new String[]{"" + card});
+            event(db, card, System.currentTimeMillis(), "edit", null, null, null, null);
             db.setTransactionSuccessful();
             undoSnap = null;
         } finally { db.endTransaction(); }
