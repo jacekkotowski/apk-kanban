@@ -907,3 +907,5 @@ His words: "Can we send notes and voice notes easily? Share button in each case?
 He also asked for a tiny exe that plays the recordings on somebody else's PC. Not built: an .m4a plays everywhere as it is, and mail and Windows distrust an unknown exe.
 
 **Status:** c24fb3f green on Android 14 and 16 (runs 51786603010, 51786605533), released as v0.7.0-beta5 (run 51819635684). The runs before it failed only in the smoke test: the note is one Tab further since Share is in the panel. Not tested on a phone, and the shared sound was not heard.
+
+**Phone test (2026-12-25), his words:** "All four work, release stable 0.7.0". The four: a shared recording plays and sounds right where it arrives; a shared card's text; a two minute long note with pauses; the bell with the phone locked. 0.7.0 is beta5 with only the version changed.

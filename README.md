@@ -13,7 +13,7 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 ## Try it
 
-1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.7.0-beta5](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.7.0-beta5/LittleKanban.apk)** (a pre-release: the version shown and described here), or the last stable one, **[v0.6.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.6.0/LittleKanban.apk)**, which is also the [latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest). 4.2 MB each; 🎤 needs a 64-bit phone.
+1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.7.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.7.0/LittleKanban.apk)**, the [latest stable release](https://github.com/jacekkotowski/apk-kanban/releases/latest). 4.2 MB; 🎤 needs a 64-bit phone.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
 3. Open **Little Kanban**, tap **＋ To-do**, write one thing, tap **Start 20 min now**.
 
@@ -39,7 +39,7 @@ Later versions install over this one and keep your board (same signing key). All
 
 ## Help test it
 
-Version 0.3.0 has been used on one phone by its author; 0.5.0 was released before a phone test. Neither has been tried widely. Especially useful to hear:
+Before 0.7.0 its author tried four things on one phone, and they work: sharing a recording, sharing a card, a long note, and the bell with the phone locked. It has not been tried widely. Especially useful to hear:
 - Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
 - Is the small haptic tick noticeable but not annoying?
 - Does one-tap Start feel right? Does the end of a focus ring on time with the phone locked? Is the question "What did you do?" welcome or a nuisance?
