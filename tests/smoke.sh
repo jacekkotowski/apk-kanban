@@ -242,6 +242,16 @@ if [ -n "$MB" ]; then
         if [ "$NP" -ge 2 ]; then echo "A second voice note on the card: $NP recordings"; else echo "The voice note on the card was not kept ($NP recordings)"; FAIL=1; show_ui "after a voice note on the card"; fi
       else echo "The card has no Record a voice note on this card"; FAIL=1; show_ui "voice note card"; fi
       adb exec-out screencap -p > smoke_voice.png
+      # sharing (PLAN.md 21): the card's words, then a recording as a file, each opens Android's share sheet; Back returns to the card
+      for what in 'Share this card with another app' 'Share the recording of [^"]*'; do
+        SP=$(find_text "$what")
+        if [ -n "$SP" ]; then
+          adb shell input tap $SP; sleep 5
+          if adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -qi 'chooser'; then echo "Share opens the share sheet: $what"; else echo "No share sheet after: $what"; FAIL=1; show_ui "share"; adb shell dumpsys activity activities | grep -E 'ResumedActivity'; fi
+          adb exec-out screencap -p > smoke_share.png
+          adb shell input keyevent 4; sleep 2
+        else echo "The card has no: $what"; FAIL=1; show_ui "voice note card"; fi
+      done
       adb shell input keyevent 111; sleep 2 # closes the card
     else echo "The voice note did not become a card in Later"; FAIL=1; show_ui "board after the voice note"; fi
     adb shell input tap $VIEWPOS; sleep 2 # back to Doing
@@ -249,6 +259,10 @@ else echo "Doing has no Say it (is libdred.so in the APK for x86_64?)"; FAIL=1; 
 # The widget's 🎤 (VoiceActivity) and its Long note (PLAN.md 19). It is not exported, so only root can open it here, as the widget's own tap would.
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
 if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
+  # the shared recording: a whole .m4a (its index, the moov box, is written last)
+  adb shell 'cat /data/data/pl.littlekanban/cache/share/*.m4a' > shared.m4a 2>/dev/null
+  if grep -qa ftyp shared.m4a && grep -qa moov shared.m4a && grep -qa mp4a shared.m4a; then echo "The shared recording is an .m4a of $(wc -c < shared.m4a) bytes"; else echo "The shared recording is not a whole .m4a ($(wc -c < shared.m4a) bytes)"; FAIL=1; fi
+  command -v ffprobe > /dev/null && ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,duration -of compact shared.m4a
   adb shell am start -n pl.littlekanban/.VoiceActivity > /dev/null 2>&1; sleep 1
   LB=$(find_once 'Long note: keep listening when I pause')
   if [ -n "$LB" ]; then

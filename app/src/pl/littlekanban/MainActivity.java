@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.7.0-beta4";
+    static final String VERSION = "0.7.0-beta5";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -326,6 +326,25 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void voicePlayStop() { runOnUiThread(MainActivity.this::stopPlaying); }
+        // ---- sending to another app (PLAN.md 21) ----
+        @JavascriptInterface public void shareCard(String title, String note) {
+            String t = Capture.shared(title, note);
+            runOnUiThread(() -> { try { Send.text(MainActivity.this, title, t); } catch (Exception e) { android.util.Log.e("kanban", "share failed", e); } });
+        }
+        /** One recording as a file; the page hears {t: "sent", ok}. name: what the file is called, without .m4a. */
+        @JavascriptInterface public void voiceShare(long id, String title, String name) {
+            DredLib.thread(() -> {
+                java.io.File f = null;
+                try { byte[] a = db.voiceAudio(id); if (a != null) f = Send.m4a(MainActivity.this, a, name); }
+                catch (Throwable e) { android.util.Log.e("kanban", "voice share failed", e); }
+                final java.io.File file = f;
+                runOnUiThread(() -> {
+                    boolean ok = file != null;
+                    if (ok) try { Send.file(MainActivity.this, title, file); } catch (Exception e) { ok = false; android.util.Log.e("kanban", "voice share failed", e); }
+                    onVoice("{\"t\":\"sent\",\"ok\":" + ok + "}");
+                });
+            }, "voice-share").start();
+        }
         @JavascriptInterface public boolean voiceDelete(long id) { return db.deleteVoiceNote(id); }
         @JavascriptInterface public boolean calendarOn() { return calOn(); }
         /** "on", "off", or "asking" (the permission dialog is open; the page hears the answer in calendarChanged). */

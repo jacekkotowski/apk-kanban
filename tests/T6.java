@@ -19,6 +19,7 @@ final class T6 {
     static long at(int h, int m) { return DAY + h * H + m * MIN; }
     static List<long[]> L(long... v) { List<long[]> l = new ArrayList<>(); for (int i = 0; i + 1 < v.length; i += 2) l.add(new long[]{v[i], v[i + 1]}); return l; }
     static void eq(String n, Object w, Object g) { T.eq(n, w, g); }
+    static void ok(String n, boolean c) { T.eq(n, true, c); }
 
     static void capture() {
         Capture c = Capture.from("Good article", "https://example.com/a\nread later");
@@ -55,6 +56,10 @@ final class T6 {
         StringBuilder em = new StringBuilder(); for (int i = 0; i < 79; i++) em.append('a'); em.append("\uD83D\uDE00z");
         c = Capture.from(null, em.toString());
         eq("a cut never splits an emoji", em.substring(0, 79) + "\u2026", c.title);
+        eq("a card is sent as its title and its note", "Call Ewa\n\nAbout the cake\nand the date", Capture.shared("Call Ewa", "About the cake\r\nand the date\n"));
+        eq("a card without a note is sent as its title", "Call Ewa", Capture.shared("Call Ewa", null));
+        Capture lg = Capture.from(null, sp);
+        ok("a title that is the beginning of the note is not sent twice", lg.title.endsWith("\u2026") && Capture.shared(lg.title, lg.note).equals(lg.note));
         eq("nothing shared makes no card", null, Capture.from(null, null));
         eq("only blanks make no card", null, Capture.from("  ", "\n \r\n"));
     }

@@ -30,6 +30,14 @@ final class Capture {
         return new Capture(first, note.toString());
     }
 
+    /** A card as text for another app: the title, then its note. A title that is only the beginning of its own note ("Call the ...") is left out: the note says it whole. */
+    static String shared(String title, String note) {
+        String t = lines(title), n = lines(note);
+        if (n.isEmpty()) return t;
+        if (t.isEmpty() || t.endsWith("\u2026") && n.startsWith(t.substring(0, t.length() - 1)) || n.equals(t)) return n;
+        return t + "\n\n" + n;
+    }
+
     private static void add(StringBuilder b, String part) {
         if (part.isEmpty()) return;
         if (b.length() > 0) b.append('\n');

@@ -211,6 +211,26 @@ async function run(browser, w, h) {
   is('a slow press on Start is never a drag', (await calls()) + '|' + (await page.evaluate(function () { return document.querySelectorAll('.dragclone,.ph').length; })), '0|0');
   if (await page.evaluate(function () { return !!TS.open; })) { await page.evaluate(function () { Android.stopTimer(); tick(); render(); }); await sleep(80); }
 
+  // sharing (PLAN.md 21): the card's words, and one recording as a file
+  await page.evaluate(function () {
+    Android.voiceNotes = function (id) { return id === 21 ? JSON.stringify([{id: 7, ms: 18400, created: new Date(2026, 11, 25, 14, 5).getTime()}, {id: 8, ms: 125000, created: new Date(2026, 11, 25, 15, 5).getTime()}]) : '[]'; };
+    Android.shareCard = function (t, n) { window.__calls.push(['share', t, n]); };
+    Android.voiceShare = function (id, t, n) { window.__calls.push(['voiceShare', id, t, n]); };
+    openSheet(21);
+  }); await sleep(80);
+  await page.evaluate(function () { document.getElementById('sNote').value = 'a note'; });
+  await page.click('#sShare');
+  is('Share on a card sends its title and note as they stand', await last(), 'share,Write report,a note');
+  await page.evaluate(function () { document.getElementById('sNote').value = ''; });
+  await readable('a card with recordings');
+  is('the share buttons are round and 48 px', await page.evaluate(function () { return [].map.call(document.querySelectorAll('#sheet .share'), function (b) { var r = b.getBoundingClientRect(); return r.width + 'x' + r.height + ' ' + getComputedStyle(b).borderRadius + (r.right <= innerWidth ? '' : ' off the side'); }).join(', '); }), '48x48 50%, 48x48 50%, 48x48 50%');
+  if (process.env.SHOT) await page.screenshot({path: process.env.SHOT + w + '.png'});
+  await page.click('#sVoice .share >> nth=0'); await sleep(50);
+  is('Share beside a recording sends that one, once, while it is made', (await last()) + '|' + await page.evaluate(function () { return document.querySelectorAll('#sVoice .share:disabled').length; }), 'voiceShare,7,Write report,Voice note 25 Dec 14:05|2');
+  await page.evaluate(function () { onVoice({t: 'sent', ok: true}); });
+  is('and then the buttons work again', await page.evaluate(function () { return document.querySelectorAll('#sVoice .share:disabled').length; }), 0);
+  await page.evaluate(function () { closeSheet(); }); await sleep(60);
+
   // a pasted text: its first line is the title, the rest the note, and Close keeps both for the next time
   await page.click('#add'); await sleep(80);
   await page.evaluate(function () { var d = new DataTransfer(); d.setData('text/plain', 'Plan the party\nask Ewa\nbuy a cake'); document.getElementById('dlg_t').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); });

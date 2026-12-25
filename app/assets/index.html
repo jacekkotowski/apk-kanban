@@ -118,6 +118,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .sb.big{min-height:60px;font-size:17px;font-weight:600}
 .sb.go{width:100%;min-height:56px;font-size:19px}
 .gorow .go{flex:1;width:auto;min-width:0}.gorow .down{flex:0 0 56px;min-height:56px;font-size:22px}
+.sb.share,.sh .sb.share{flex:0 0 48px;min-width:48px;width:48px;height:48px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center}.sb.share:disabled{opacity:.45}
 .sb.lite{flex:none;min-width:76px;background:none;border-color:var(--accent);color:var(--accent);font-weight:600}
 .dcard.slim{display:flex;align-items:center;gap:10px}.dcard.slim .dmain{flex:1;min-width:0;padding:0}
 .slim .t{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.slim .nx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slim .dl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.slim .dl span{display:inline}
@@ -256,7 +257,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 <div id="dock"><button class="sb" id="add" aria-label="To-do: add to Later">&#65291; To-do</button><button class="sb" id="sayit" aria-label="Say it: record a voice note" hidden>&#127908; Say it</button></div>
 <div id="scrim" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Card" hidden>
-  <div class="sh"><textarea class="line" id="sTitle" aria-label="Card title" rows="1" maxlength="200" enterkeyhint="done"></textarea><button class="sb quiet x" id="sClose" aria-label="Close the card">&#10005;</button></div>
+  <div class="sh"><textarea class="line" id="sTitle" aria-label="Card title" rows="1" maxlength="200" enterkeyhint="done"></textarea><button class="sb share" id="sShare" aria-label="Share this card with another app"></button><button class="sb quiet x" id="sClose" aria-label="Close the card">&#10005;</button></div>
   <div class="noterow"><span class="to" aria-hidden="true">&rarr;</span><textarea class="line" id="sStep" aria-label="First step" rows="1" placeholder="First small step" maxlength="200" enterkeyhint="done"></textarea><button class="sb due" id="sDue" aria-expanded="false"></button></div>
   <div class="row wrap" id="sDueBox" hidden></div>
   <div class="noterow"><div class="notebox" id="sNoteBox" hidden><div class="mdv" id="sNoteView"></div><button class="sb quiet" id="sNoteEdit" aria-label="Edit note">Edit</button></div>
@@ -314,6 +315,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
   <details><summary>To-do, voice and deadline</summary>
     <p>In To-do, <b>Save</b> puts the card in Later and <b>Start 20 min now</b> begins at once. From another app: Share, then Little Kanban. The widget has + and &#127908;; press and hold the app icon for <b>Add to Later</b>.</p>
     <p><b>Say it</b> listens in English and stops after a pause, or at one minute. Your words become the card and the recording stays in it. &#127908; beside a card&rsquo;s note adds to that card.</p>
+    <p><b>Share:</b> the round button at the top of a card sends its title and note to another app; the one beside a recording sends the sound as a file.</p>
     <p><b>Deadline</b> is optional: Today, Tomorrow or Pick a day, or write or say it: &ldquo;Pay the gas bill <b>by Friday</b>&rdquo;. From the day before, the card is on Doing. There is no alarm.</p>
   </details>
   <details><summary>Moving cards</summary>
@@ -385,6 +387,7 @@ function applyDens(){var m=Gesture.Dens.mode(DENS),c=document.documentElement.cl
 function setDensity(p){keepPlace();DENS=p;applyDens();backToPlace()}
 applyDens();
 function colRole(r){for(var i=0;i<B.columns.length;i++)if(B.columns[i].role===r)return B.columns[i];return null}
+var ICON_SHARE='<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12l10-5.5M7 12l10 5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.5" cy="12" r="3" fill="currentColor"/><circle cx="17.5" cy="6" r="3" fill="currentColor"/><circle cx="17.5" cy="18" r="3" fill="currentColor"/></svg>';
 var ICON_BOARD='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="4" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="10.5" y="4" width="5" height="12" rx="1.5" fill="currentColor"/><rect x="18" y="4" width="5" height="15" rx="1.5" fill="currentColor"/></svg>';
 var ICON_DOING='<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="13" cy="13" r="3.6" fill="currentColor"/></svg>';
 function hmf(s){var m=Math.floor(s/60);return m<1?'0 min':m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
@@ -1630,7 +1633,8 @@ function openAdd(){
   }
 }
 // ---- voice notes (PLAN.md 15 to 17): one tap records. card 0 (Say it): a new card at the top of Later; else 🎤 beside that card's note: the words go to its end, the sound under it ----
-var voiceRec=false,playing=0;
+var voiceRec=false,playing=0,sending=0;
+$('sShare').innerHTML=ICON_SHARE;$('sShare').onclick=function(){if(S&&A.shareCard)A.shareCard($('sTitle').value.trim(),$('sNote').value)};
 function listen(card){
   if(dlgOpen||voiceRec)return;
   if(playing){A.voicePlayStop();playing=0;paintVoice()}
@@ -1650,6 +1654,7 @@ function voiceOnCard(e){
 function closeVoice(){if(voiceRec){voiceRec=false;if(A.voiceCancel)A.voiceCancel()}}
 function onVoice(e){
   if(e.t==='level'){var i=document.querySelector('#dlg .vlevel i');if(i)i.style.width=Math.round(Math.min(1,e.v)*100)+'%';return}
+  if(e.t==='sent'){sending=0;paintVoice();if(!e.ok){say('The recording could not be shared');note('The recording could not be shared',8000)}return}
   if(e.t==='played'){if(playing===e.id){playing=0;paintVoice()}return}
   if(e.t==='saved'){voiceRec=false;closeDlg();render();if(e.card){voiceOnCard(e);return}var m='Added to Later: '+e.title+(e.why?' (no words: '+e.why+')':'');say(m);note(m,e.why?8000:0);return}
   if(e.t==='failed'){voiceRec=false;if(dlgOpen&&$('dlgMic'))closeDlg();say(e.why);note(e.why,8000)}
@@ -1667,7 +1672,9 @@ function paintVoice(){
     p.onclick=function(){if(playing===v.id){A.voicePlayStop();playing=0}else{playing=v.id;A.voicePlay(+v.id)}paintVoice()};
     var d=el('button','sb quiet','Delete');d.setAttribute('aria-label','Delete the voice note of '+vWhen(v.created));
     d.onclick=function(){dlg({text:'Delete this voice note? The words in the card stay.',buttons:[{label:'Delete',primary:true,fn:function(){if(playing===v.id){A.voicePlayStop();playing=0}A.voiceDelete(+v.id);paintVoice();say('Voice note deleted')}},{label:'Keep'}]})};
-    r.appendChild(p);r.appendChild(d);box.appendChild(r);
+    var sh=el('button','sb share');sh.innerHTML=ICON_SHARE;sh.disabled=!!sending;sh.setAttribute('aria-label','Share the recording of '+vWhen(v.created));
+    sh.onclick=function(){if(sending)return;sending=v.id;paintVoice();say('Preparing the recording');A.voiceShare(+v.id,$('sTitle').value.trim(),'Voice note '+vWhen(v.created))};
+    r.appendChild(p);if(A.voiceShare)r.appendChild(sh);r.appendChild(d);box.appendChild(r);
   });
 }
 $('add').onclick=openAdd; // the to-do with no fuss: one field, the top of Later (PLAN.md 15)

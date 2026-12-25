@@ -894,3 +894,14 @@ His words: "my first reaction on a welcome screen was to move the first task to 
 Tests: `start_feel.js` 104 cases (↓ and Undo, drag down and up, no hold no drag, a Waiting card, put back, a slow press on Start), gestures 134. Looking at a picture of the drag found the dragged card invisible (a style of `.dcard` won over `.dragclone`); the test checks now that it is under the finger. Not tested on a phone.
 
 **Status:** e52e4f1 green on Android 14 and 16 (runs 51759037874, 51759040376), released as v0.7.0-beta4 (run 51781291719).
+
+## 21. Sending a card or a recording (2026-12-25, 0.7.0-beta5)
+
+His words: "Can we send notes and voice notes easily? Share button in each case? A round one with a symbol?"
+
+- **A card:** a round button beside the ✕ of the card sends its title and note as text, as they stand in the fields. A title that is only the beginning of its note (a dictated text) is not sent twice.
+- **A recording:** a round button on its row sends it as "Voice note 25 Dec 14.05.m4a". The DRED stream is decoded and written by Android's own AAC encoder (48 kbit/s, so about 0.36 MB a minute, reasoned from the rate). No library, no permission.
+- Both open Android's own share sheet. The app itself is left out of it.
+- The file lies in the app's cache; only the app he chooses may read it, only that file (`SendFiles`, not exported). Files older than an hour go at the next share.
+
+He also asked for a tiny exe that plays the recordings on somebody else's PC. Not built: an .m4a plays everywhere as it is, and mail and Windows distrust an unknown exe.

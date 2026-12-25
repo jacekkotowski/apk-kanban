@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="29" android:versionName="0.7.0-beta4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="30" android:versionName="0.7.0-beta5">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.USE_EXACT_ALARM"/><!-- the timer rings on time also while the phone sleeps; given at install, nothing is asked (PLAN.md 18) -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/><!-- the same on Android 12 -->
@@ -17,6 +17,7 @@
       <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
     </activity>
     <activity android:name=".VoiceActivity" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|fontScale" android:label="Voice note"/><!-- turning the phone must not start a second recording -->
+    <provider android:name=".SendFiles" android:authorities="pl.littlekanban.send" android:exported="false" android:grantUriPermissions="true"/><!-- a shared recording (PLAN.md 21) -->
     <receiver android:name=".TimerAlarm" android:exported="false"/>
     <receiver android:name=".NextWidget" android:exported="true" android:label="Little Kanban">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
