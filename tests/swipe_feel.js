@@ -40,24 +40,26 @@ var STUB = '(' + function () {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 // steps: [{to:[x,y], ms}] linear segments sampled every 8 ms, {hold: ms}, {read: key}; the finger lifts after the last step.
+// Every event carries the time the finger was at that point, so a busy computer (late samples) does not make the finger slower than asked for.
 async function touch(cdp, start, steps, reads) {
-  var x = start[0], y = start[1], pend = [];   // moves are sent without waiting for each answer (a reply takes about two frames), so the samples keep their real spacing
-  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x, y: y}]});
+  var x = start[0], y = start[1], pend = [], at = Date.now();   // moves are sent without waiting for each answer (a reply takes about two frames), so the samples keep their real spacing
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x, y: y}], timestamp: at / 1000});
+  var first = true;
   for (var s = 0; s < steps.length; s++) {
     var st = steps[s];
     if (st.read) { reads[st.read] = await st.fn(); continue; }
-    if (st.hold) { await sleep(st.hold); continue; }
-    if (st.read) { await Promise.all(pend); }
-    var t0 = Date.now(), ms = st.ms, fx = x, fy = y, tx = st.to[0], ty = st.to[1], f = 0;
+    if (st.hold) { await sleep(st.hold); at = Date.now(); first = false; continue; }
+    var t0 = first ? at : Math.max(at, Date.now()), ms = st.ms, fx = x, fy = y, tx = st.to[0], ty = st.to[1], f = 0;
+    first = false;
     while (f < 1) {
-      var el = Date.now() - t0; f = Math.min(1, el / ms);
+      f = Math.min(1, (Date.now() - t0) / ms);
       var e = st.curve ? st.curve(f) : [f, f];
-      pend.push(cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: fx + (tx - fx) * e[0], y: fy + (ty - fy) * e[1]}]}));
+      pend.push(cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: fx + (tx - fx) * e[0], y: fy + (ty - fy) * e[1]}], timestamp: (t0 + f * ms) / 1000}));
       if (f < 1) await sleep(8);
     }
-    x = tx; y = ty;
+    at = t0 + ms; x = tx; y = ty;
   }
-  pend.push(cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}));
+  pend.push(cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: [], timestamp: Math.min(at + 4, Date.now()) / 1000}));
   await Promise.all(pend);
 }
 

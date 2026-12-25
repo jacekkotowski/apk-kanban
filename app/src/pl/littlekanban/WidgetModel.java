@@ -19,12 +19,12 @@ final class WidgetModel {
         Card(long id, String title, String next, String step) { this.id = id; this.title = title; this.next = next; this.step = step; }
     }
 
-    /** The open session (running or paused). activeS is the live time so far, sessions how many sessions the card has (this one included). */
+    /** The open session (running or paused). activeS is the live time so far. */
     static final class Open {
-        final long sessionId, cardId, plannedS, activeS; final String title; final boolean countdown, running; final int sessions;
-        Open(long sessionId, long cardId, String title, boolean countdown, long plannedS, long activeS, boolean running, int sessions) {
+        final long sessionId, cardId, plannedS, activeS; final String title; final boolean countdown, running;
+        Open(long sessionId, long cardId, String title, boolean countdown, long plannedS, long activeS, boolean running) {
             this.sessionId = sessionId; this.cardId = cardId; this.title = title; this.countdown = countdown; this.plannedS = plannedS;
-            this.activeS = activeS; this.running = running; this.sessions = sessions;
+            this.activeS = activeS; this.running = running;
         }
     }
 
@@ -34,10 +34,10 @@ final class WidgetModel {
         long id; boolean clock, countdown, running; long base;
     }
 
-    /** "Start 20 min", or "Start stopwatch" for 0 minutes. */
-    static String startLabel(int minutes) { return minutes > 0 ? "Start " + minutes + " min" : "Start stopwatch"; }
-
     static final int MINUTES = 20;
+
+    /** "Start": it always means 20 minutes, and the title needs the room. Another length is named: "Start 10 min", "Start stopwatch" (0 minutes). */
+    static String startLabel(int minutes) { return minutes == MINUTES ? "Start" : minutes > 0 ? "Start " + minutes + " min" : "Start stopwatch"; }
 
     /**
      * The length Start uses, as the app's Start does (index.html startSpec): always 20 (Jacek, 2026-12-24: "I find it 20 min best"),
@@ -49,8 +49,25 @@ final class WidgetModel {
 
     private static String clean(String s) { return s == null ? "" : s.replace('\n', ' ').trim(); }
 
-    /** The title with its number: "#1 · Write", and just "#1" for a card with no title. */
-    private static String numbered(String title) { return title.isEmpty() ? "#1" : "#1 · " + title; }
+    /** What fits on a widget: the lines of the title (0 to 2), whether the line under it is shown, the size of the clock in sp. */
+    static final class Fit { int lines; boolean sub; int clockSp; }
+
+    /**
+     * What fits on a widget this high, so that no text is cut through the middle: a low cell or a large phone font shows fewer lines, never half of one.
+     * sp: how high a line is, in dp for each sp of its text size; widest: the largest clock, in sp, that the width allows.
+     * Title and second line are 16 sp, 16 dp are the space above and below. The clock takes what is left, up to 28 sp; it may go 4 dp over,
+     * because under its digits is only empty space. Where the title would leave it less than 20 sp, the clock stands alone.
+     */
+    static Fit fit(View v, int heightDp, float sp, float widest) {
+        Fit f = new Fit();
+        float line = 16 * sp, room = heightDp - 16 + (v.clock ? 4 : 0);
+        int most = v.clock ? (int) Math.min(28, widest) : 0, least = Math.min(20, most);
+        f.sub = !v.sub.isEmpty() && 2 * line + least * sp <= room;
+        int under = f.sub ? 1 : 0;
+        f.lines = (under + 2) * line + most * sp <= room ? 2 : !v.clock || (under + 1) * line + least * sp <= room ? 1 : 0;
+        f.clockSp = (int) Math.min(most, (room - (under + f.lines) * line) / sp);
+        return f;
+    }
 
     static View build(List<Card> doing, Open open, int startMinutes, long nowElapsed) {
         View v = new View();
@@ -58,7 +75,7 @@ final class WidgetModel {
             String t = clean(open.title);
             v.state = open.running ? RUNNING : PAUSED;
             v.title = t.isEmpty() ? "Focus" : t;
-            v.sub = (open.running ? "" : "Paused · ") + "Session " + Math.max(1, open.sessions) + " on this card";
+            v.sub = open.running ? "" : "Paused";
             v.clock = true; v.countdown = open.countdown; v.running = open.running;
             long activeMs = Math.max(0, open.activeS) * 1000;
             v.base = open.countdown ? nowElapsed + Math.max(0, open.plannedS * 1000 - activeMs) : nowElapsed - activeMs;
@@ -74,15 +91,15 @@ final class WidgetModel {
         }
         Card c = doing.get(0);
         String t = clean(c.title), step = clean(c.step), next = clean(c.next);
-        v.title = numbered(t); v.id = c.id;
+        v.title = t.isEmpty() ? "#1" : t; v.id = c.id;
         v.openDesc = "Open Little Kanban: " + (t.isEmpty() ? "#1" : "#1, " + t);
         String name = t.isEmpty() ? "the first card" : t;
         if (!step.isEmpty()) { // a parent with an open step: the app's own Start moves the step into Doing, so the button opens the app
-            v.state = PARENT; v.sub = "Next step: " + step; v.button = "Start"; v.action = OPEN;
+            v.state = PARENT; v.sub = "→ " + step; v.button = "Start"; v.action = OPEN;
             v.buttonDesc = "Open Little Kanban at Doing to start the next step: " + step;
             return v;
         }
-        v.state = READY; v.sub = next.isEmpty() ? "" : "Next: " + next;
+        v.state = READY; v.sub = next.isEmpty() ? "" : "→ " + next;
         v.button = startLabel(startMinutes); v.action = START;
         v.buttonDesc = (startMinutes > 0 ? "Start focus " + startMinutes + " min on " : "Start stopwatch on ") + name;
         return v;

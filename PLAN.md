@@ -493,7 +493,7 @@ Brief: Jacek, after 0.3.0: "Do the widget now". The last big friction-cutter: se
 | state | widget shows | taps |
 |---|---|---|
 | empty Doing | "Pick one thing to do" | anywhere opens the app (Doing) |
-| ready | "#1 · <title>" and "Next: <first step>" if any; button **Start 20 min** (the `focus_last` length, as in the app) | title area opens the app; Start starts the focus on that card |
+| ready (0.7: no number, "→ <first step>", button **Start**, see 18.8) | "#1 · <title>" and "Next: <first step>" if any; button **Start 20 min** (the `focus_last` length, as in the app) | title area opens the app; Start starts the focus on that card |
 | ready, parent with an open step | "#1 · <parent>" and "Next step: <step>"; button **Start** | Start opens the app at Doing; the app's own Start moves the step into Doing, which stays in one place (JS) |
 | running | "<title>", a counting clock (countdown: time left; stopwatch: time so far), "Session N on this card"; button **Stop** | title opens the app; Stop stops and logs (the app asks "What did you do?" when it is opened within an hour, as for any focus that ended while it was closed) |
 | paused | as running, the clock still, "Paused"; button **Resume** | |
@@ -817,7 +817,7 @@ Read as search summaries and abstracts, not as full papers.
 In this order; the first is the one to do.
 
 1. **The time left on the lock screen,** as one quiet notification with Pause and Stop while a focus runs. Now the time is visible only in the app and on the widget. No new permission.
-2. **One quiet morning line on a day when something is due.** Now a deadline is seen only when the app is opened. It would reverse "no reminders", so it is his decision.
+2. **A deadline seen without opening the app:** one line on the widget, "Due tomorrow: Pay the gas bill". Now a deadline shows only inside the app. A notification on the morning of the day would do the same more loudly, but it would reverse "no reminders", so the widget comes first.
 3. **"Next small step" at the end of a focus,** so that the card is ready to be taken up again. A plan to resume lowers the pull of the unfinished task (https://www.washington.edu/news/2018/01/16/task-interrupted-a-plan-for-returning-helps-you-move-on/). It would share the place with "What did you do?", which he chose.
 4. **Silence during a focus.** Needs the Do Not Disturb access, and a phone that stays silent by mistake is worse than an interruption.
 
@@ -825,10 +825,33 @@ Not now: repeating to-dos, tick boxes in notes, search, automatic backup. A habi
 
 ### 18.6 Tests
 
-On the PC: core 683, gestures 132, Markdown 47, `start_feel.js` rewritten (43 cases at each of two sizes: one tap to start, the one card, pause, a thought during a focus, a slip, the end and its words, the break, the card, Finish and Undo, a pasted text kept after Close, Back, readable and nothing cut off). Reading the code again found two faults of the new screens before they went out, each with its test now: words typed at the end of a focus went to the next focus when that one was started and ended from the widget, and a pasted text was lost when To-do was closed, `swipe_feel.js` 38. The last two need Playwright and are skipped in CI. In the emulator (CI): the to-do from an empty app, the one card, the alarm is exact (`dumpsys alarm`, window 0), Back on the board, on a card and out of the app, a focus of 70 seconds with its words in the Log, both themes. A manual run with "bell" ticked also waits for the end of a break with the screen off and Doze forced, and prints how late it rang.
+On the PC: core 696, gestures 132, Markdown 47, `start_feel.js` rewritten (43 cases at each of two sizes: one tap to start, the one card, pause, a thought during a focus, a slip, the end and its words, the break, the card, Finish and Undo, a pasted text kept after Close, Back, readable and nothing cut off), `swipe_feel.js` 38 (18.9). The last two need Playwright and are skipped in CI. Reading the code again found two faults of the new screens before they went out, each with its test now: words typed at the end of a focus went to the next focus when that one was started and ended from the widget, and a pasted text was lost when To-do was closed. In the emulator (CI): the to-do from an empty app, the one card, the alarm is exact (`dumpsys alarm`, window 0), Back on the board, on a card and out of the app, a focus of 70 seconds with its words in the Log, both themes. A manual run with "bell" ticked also waits for the end of a break with the screen off and Doze forced, and prints how late it rang.
 
 Not tested on a phone: all of it, above all whether the 20 minutes and the break ring on time with his phone locked, Back, and the widget's new colours.
 
 ### 18.7 Status
 
 d6ce90d: build green; in the emulator every check of the new screens passed, twice, and the alarm is exact (`window=0 exactAllowReason=policy_permission`), but the upgrade test failed. Cause: the test, not the app. It tapped Stop in 0.3.0 at a place 58 px above the button, so the old focus was still running after the upgrade; earlier versions showed the list then too and the test passed, this one rightly shows only the running focus. The test now stops the old focus for real and prints the screen when something is missing. The pictures in the README are new (the old ones were from 0.5).
+
+10bbf23: the same result, and the printed screen named the rest of the cause: at the first Start 0.3.0 asks for the permission to send notifications, and that question covered its Stop button. The test allows it beforehand now. A focus that was still running in 0.3.0 did survive the upgrade both times.
+
+### 18.8 The widget
+
+Drawn on the PC by Android's own layout code (Robolectric with native graphics, Android 15; not in the repository), from the real `widget_next.xml` through `NextWidget.views`. Card: "Write the grant report", first step "Open the draft and fix section 2".
+
+| | before | now |
+|---|---|---|
+| title seen, 350 dp wide | "#1 · Write th…", 8 of its 22 letters | all 22, on two lines |
+| title seen, 290 dp wide | "#1 · …", none | all 22, on two lines |
+| step and button | 13 sp and 14 sp | 16 sp |
+| the clock of a running focus | 22 sp; on a cell 76 dp high cut through the middle | 28 sp bold, whole; smaller where there is less room |
+| texts cut in 4,200 layouts (290 to 400 dp wide, 56 to 158 dp high, font 0.85 to 2 times, five states) | 1,315 | 0 |
+
+- The number before the title said nothing (the widget only ever shows the first card), "Start 20 min" said what is always so, and "Session 2 on this card" is not needed while working: all three gave their room to the title and the clock. Another length than 20 is still named: "Start 10 min".
+- `WidgetModel.fit` decides how many lines are shown and how large the clock is, so there is never half a line. It goes by the size the launcher reports and by the phone's own font, which `NextWidget` measures (some makers' fonts are higher than Roboto). Resizing the widget draws it again.
+- A title longer than two lines still ends in "…"; a tap opens the app.
+- Not tested: a real launcher. If one reports a wrong size, the worst case is a cut line, as before.
+
+### 18.9 A quick swipe
+
+The page took the time of a touch when its code ran, not when the finger moved, so on a busy computer a quick swipe looked slower than it was. Measured in desktop Chromium with a finger of 60 px in 80 ms: 9 of 32 swipes missed (7 of them with the processor busy), now 0 of 32. The page uses the time Android gives each touch (`e.timeStamp`). The test's finger sends exact times too: it needed up to 103 ms for its 80, so `swipe_feel.js` failed by chance.

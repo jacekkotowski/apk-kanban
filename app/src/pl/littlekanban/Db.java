@@ -772,17 +772,13 @@ final class Db extends SQLiteOpenHelper {
         return out;
     }
 
-    /** The open session as the widget shows it (live seconds, how many counted sessions its card has), or null. */
+    /** The open session as the widget shows it (live seconds), or null. */
     synchronized WidgetModel.Open widgetOpen() {
         SQLiteDatabase db = getReadableDatabase();
         Open o = openSession(db);
         if (o == null) return null;
-        int n = 0;
-        try (Cursor c = db.rawQuery("SELECT status FROM work_sessions WHERE card_id=?", new String[]{"" + o.cardId})) {
-            while (c.moveToNext()) if (Calm.counts(c.getString(0))) n++;
-        }
         long live = Timer.liveSecs(o.s, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount());
-        return new WidgetModel.Open(o.id, o.cardId, cardTitle(db, o.cardId), o.s.countdown, o.s.plannedS, live, "active".equals(o.s.status), n);
+        return new WidgetModel.Open(o.id, o.cardId, cardTitle(db, o.cardId), o.s.countdown, o.s.plannedS, live, "active".equals(o.s.status));
     }
 
     // ---- Phase 3: focus sessions. The rules are in Timer.java; this part only stores them. Each write is one transaction

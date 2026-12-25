@@ -855,21 +855,21 @@ function bindSwipe(root,cls,doing){
     var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,w:r.width,dir:1,armed:false,long:false,lab:null,doing:doing,dragging:false,target:null};
     c.g=Gesture.create({width:r.width,grip:!doing&&t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length,cfg:doing?Gesture.DOING:null,
       offer:function(dir,long){return swipeTo(c.id,dir,long)}});
-    c.g.down(now(),t.clientX,t.clientY);
+    c.g.down(e.timeStamp,t.clientX,t.clientY); // the time the finger moved (the clock of now()), not the time a busy page got to it: a quick flick stays quick
     if(isFinite(cf.hold))c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},cf.hold+20);
     cur=c;
   },{passive:true});
   root.addEventListener('touchmove',function(e){
     var c=cur;if(!c||c.doing!==doing)return;
     var t=e.touches[0];c.x=t.clientX;c.y=t.clientY;
-    var r=c.g.move(now(),t.clientX,t.clientY);
+    var r=c.g.move(e.timeStamp,t.clientX,t.clientY);
     if((r.state==='swipe-h'||r.state==='rank'||r.state==='drag')&&e.cancelable)e.preventDefault(); // never on a tap: the buttons in a card still work
     apply(c,r);
   },{passive:false});
   root.addEventListener('touchend',function(e){
     var c=cur;if(!c||c.doing!==doing)return;
     var t=e.changedTouches[0];
-    var r=c.g.up(now(),t.clientX,t.clientY);
+    var r=c.g.up(e.timeStamp,t.clientX,t.clientY);
     if(!doing&&r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
     apply(c,r);
   },{passive:false});

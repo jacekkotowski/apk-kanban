@@ -12,6 +12,7 @@ FAIL=0
 SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
 adb uninstall pl.littlekanban > /dev/null 2>&1
 adb install -r prev.apk || exit 1
+adb shell pm grant pl.littlekanban android.permission.POST_NOTIFICATIONS # or Android asks for it at Start, over the Stop button
 adb logcat -c
 adb shell am start -n pl.littlekanban/.MainActivity
 sleep 15

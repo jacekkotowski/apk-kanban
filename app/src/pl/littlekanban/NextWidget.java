@@ -6,7 +6,11 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -17,6 +21,9 @@ import android.widget.RemoteViews;
  */
 public class NextWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
+
+    /** He made it higher or lower: other lines fit now. */
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) { refresh(c); }
 
     /** Paints every placed widget from the database; does nothing when none is placed. Never throws. */
     static void refresh(Context context) {
@@ -29,18 +36,41 @@ public class NextWidget extends AppWidgetProvider {
             java.util.List<WidgetModel.Card> doing = db.doingCards();
             WidgetModel.Open open = db.widgetOpen();
             int mins = open == null && !doing.isEmpty() ? Focus.startMinutes(c, db) : 20; // the length only shows on a ready card
-            m.updateAppWidget(ids, views(c, WidgetModel.build(doing, open, mins, SystemClock.elapsedRealtime())));
+            WidgetModel.View v = WidgetModel.build(doing, open, mins, SystemClock.elapsedRealtime());
+            for (int i : ids) {
+                Bundle o = m.getAppWidgetOptions(i); // the launcher's sizes in dp; the narrowest and the highest are those of an upright phone
+                m.updateAppWidget(i, views(c, v, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)));
+            }
         } catch (Exception e) { android.util.Log.e("kanban", "widget refresh failed", e); }
     }
 
     private static int id(Context c, String name, String type) { return c.getResources().getIdentifier(name, type, c.getPackageName()); }
 
-    private static RemoteViews views(Context c, WidgetModel.View v) {
+    /**
+     * What fits (WidgetModel.fit), measured with this phone's own font (some makers' are higher and wider than Roboto) at the font size he chose.
+     * 84 dp are the edges, the + and the gaps of widget_next.xml, 32 the button's own; a size the launcher does not name (0) counts as a small cell.
+     */
+    private static WidgetModel.Fit fit(Context c, WidgetModel.View v, int wideDp, int highDp, boolean mic) {
+        float scale = c.getResources().getConfiguration().fontScale / 100;
+        Paint p = new Paint();
+        p.setTextSize(100);
+        Paint.FontMetrics m = p.getFontMetrics();
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        float button = Math.max(48, p.measureText(v.button) * 16 * scale + 32), room = (wideDp > 0 ? wideDp : 300) - 84 - (mic ? 48 : 0) - button;
+        return WidgetModel.fit(v, highDp > 0 ? highDp : 72, (m.descent - m.ascent + 2) * scale, // 2: a line is rounded up to whole pixels
+                room / (p.measureText(v.countdown ? "00:00" : "0:00:00") * scale));
+    }
+
+    private static RemoteViews views(Context c, WidgetModel.View v, int wideDp, int highDp) {
         RemoteViews r = new RemoteViews(c.getPackageName(), id(c, "widget_next", "layout"));
         int title = id(c, "w_title", "id"), sub = id(c, "w_sub", "id"), clock = id(c, "w_clock", "id"), btn = id(c, "w_button", "id"), area = id(c, "w_area", "id");
+        WidgetModel.Fit fit = fit(c, v, wideDp, highDp, Voice.available());
         r.setTextViewText(title, v.title);
+        r.setInt(title, "setMaxLines", fit.lines);
+        r.setViewVisibility(title, fit.lines > 0 ? View.VISIBLE : View.GONE);
         r.setTextViewText(sub, v.sub);
-        r.setViewVisibility(sub, v.sub.isEmpty() ? View.GONE : View.VISIBLE);
+        r.setViewVisibility(sub, fit.sub ? View.VISIBLE : View.GONE);
+        r.setTextViewTextSize(clock, TypedValue.COMPLEX_UNIT_SP, fit.clockSp);
         r.setContentDescription(area, v.openDesc);
         r.setOnClickPendingIntent(area, open(c, 0)); // the title area and the whole widget open the app
         r.setOnClickPendingIntent(id(c, "w_root", "id"), open(c, 0));
