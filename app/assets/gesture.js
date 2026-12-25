@@ -52,8 +52,8 @@
     return c.edgeMax - (c.edgeMax - c.edgeSlow) * (dist - c.edgeFast) / c.edgeRamp;
   }
 
-  // The Doing screen has no rank grip and no long-press drag: pass as info.cfg.
-  var DOING = {hold: Infinity, grip: 0};
+  // The Doing screen has no rank grip: pass as info.cfg. HELD: a card there that has no place to be dragged to (another column's, or the only one), or a press on one of its buttons.
+  var DOING = {hold: CFG.hold, grip: 0}, HELD = {hold: Infinity, grip: 0};
 
   // info: {width: card width px, grip: touch began in the grip strip, col: column index, cols: number of columns, cfg: overrides}
   function create(info) {
@@ -199,7 +199,7 @@
     return to || null;
   }
 
-  var api = {create: create, CFG: CFG, VERT: VERT, edgeSpeed: edgeSpeed, DOING: DOING, Dens: Dens, swipeTarget: swipeTarget};
+  var api = {create: create, CFG: CFG, VERT: VERT, edgeSpeed: edgeSpeed, DOING: DOING, HELD: HELD, Dens: Dens, swipeTarget: swipeTarget};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Gesture = api;
 })(typeof window !== 'undefined' ? window : this);

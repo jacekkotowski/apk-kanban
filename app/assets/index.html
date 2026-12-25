@@ -35,7 +35,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .card.ranking{box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:2}
 .card.back{transition:transform .15s}
 .ph{border:2px dashed var(--accent);border-radius:10px;margin:0 0 8px;background:color-mix(in srgb,var(--card) 60%,transparent)}
-.dragclone{position:fixed;z-index:30;margin:0;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.3);pointer-events:none;transform:scale(1.02)}
+.card.dragclone,.dcard.dragclone{position:fixed;z-index:30;margin:0;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.3);pointer-events:none;transform:scale(1.02)}
 ::placeholder{color:var(--muted);opacity:1}
 .empty{color:var(--muted);font-size:16px;padding:8px 6px}
 .add{display:flex;gap:6px;padding:0 8px 10px}
@@ -117,6 +117,7 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
 .sb.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
 .sb.big{min-height:60px;font-size:17px;font-weight:600}
 .sb.go{width:100%;min-height:56px;font-size:19px}
+.gorow .go{flex:1;width:auto;min-width:0}.gorow .down{flex:0 0 56px;min-height:56px;font-size:22px}
 .sb.lite{flex:none;min-width:76px;background:none;border-color:var(--accent);color:var(--accent);font-weight:600}
 .dcard.slim{display:flex;align-items:center;gap:10px}.dcard.slim .dmain{flex:1;min-width:0;padding:0}
 .slim .t{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.slim .nx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slim .dl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.slim .dl span{display:inline}
@@ -316,8 +317,9 @@ main{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:
     <p><b>Deadline</b> is optional: Today, Tomorrow or Pick a day, or write or say it: &ldquo;Pay the gas bill <b>by Friday</b>&rdquo;. From the day before, the card is on Doing. There is no alarm.</p>
   </details>
   <details><summary>Moving cards</summary>
+    <p><b>Another one first?</b> <b>&darr;</b> beside Start 20 min puts the first card second. Or hold a card until it lifts, and drag it up or down.</p>
     <p>Right finishes a Doing card and brings a Later or Waiting card to Doing. Left puts a Doing card in Later and reopens a Finished one. A <b>long swipe left</b> moves a Doing card to Waiting. The word behind the card says where it goes.</p>
-    <p><b>Board</b> at the top shows every column. There you can also hold a card and drag it; near the edge of the screen the board moves along. The same moves are buttons in the card, under <b>More&hellip;</b>.</p>
+    <p><b>Board</b> at the top shows every column. There you can drag a card to another column too; near the edge of the screen the board moves along. The same moves are buttons in the card, under <b>More&hellip;</b>.</p>
   </details>
   <details><summary>Notes, steps and waiting</summary>
     <p>Paste or type text or Markdown. A longer note folds: tap its triangle. A line that starts with <b>#</b> is a section that folds too; lines with - or 1. are lists. Paste a long text into an add field and its beginning becomes the title.</p>
@@ -522,7 +524,12 @@ function doingCard(k,big){ // the first card: large, everything on it; the other
   }else if(st)m.appendChild(st);else if(sx)m.appendChild(el('span','dl',sx));
   m.onclick=function(){openSheet(k.id)};d.appendChild(m);
   if(!inDoing&&(f.col.role!=='backlog'||k.nextLeaf))return d; // a card in Waiting is not something to start
-  d.appendChild(startBtn(k,big?'':'Start',big?'primary go':'lite')); // one blue button on the screen
+  var s=startBtn(k,big?'':'Start',big?'primary go':'lite'),nx=big&&inDoing&&f.col.cards[f.idx+1]; // one blue button on the screen
+  if(nx){ // not this one first: one tap and the next card is (PLAN.md 20); the same as holding it and dragging it down
+    var dn=btn('↓','down','Move down: '+nx.title+' comes first',function(){if(A.shiftCard&&A.shiftCard(''+k.id,1)){render();bar('Moved down')}});
+    s=rowOf(s,dn);s.classList.add('gorow');
+  }
+  d.appendChild(s);
   return d;
 }
 function startBtn(k,label,cls){ // "Start 20 min" (or label) on this card, or on the first open step of a card that was split
@@ -837,14 +844,15 @@ function apply(c,r){
   }else if(d.type==='drop'){
     var t=c.target;finish(c);stopDrag(c);
     if(!t||!A.moveCard){render();return}
-    var tc=colById(t.colId);
+    var tc=colById(t.colId),was=find(id);
+    if(was&&tc&&was.col.id===tc.id&&was.idx===t.idx){render();return} // put back where it was
     guardMove(id,tc&&tc.role,t.colId,function(stop){
       if(stop)A.stopTimer();
       if(mv(id,t.colId,t.idx)){render();bar('Moved')}else render();
     },function(){render()},false);
   }
 }
-// The same handlers serve the board (.card: grip, long-press drag) and the Doing screen (.dcard: swipe only).
+// The same handlers serve the board (.card: grip, long-press drag) and the Doing screen (.dcard: swipe, and a long-press drag to change the order).
 function bindSwipe(root,cls,doing){
   root.addEventListener('touchstart',function(e){
     if(e.touches.length>1){if(cur)apply(cur,cur.g.cancel());return}
@@ -852,9 +860,10 @@ function bindSwipe(root,cls,doing){
     var card=e.target.closest&&e.target.closest(cls);
     if(!card||!window.Gesture)return;
     if(cur){clearTimeout(cur.timer);cur=null}
-    var r=card.getBoundingClientRect(),t=e.touches[0],cf=doing?Gesture.DOING:Gesture.CFG;
+    var r=card.getBoundingClientRect(),t=e.touches[0],col=B.columns[+card.dataset.ci],// a slow press on Start is still Start
+      cf=!doing?Gesture.CFG:col&&col.role==='active'&&col.cards.length>1&&!e.target.closest('.sb')?Gesture.DOING:Gesture.HELD;
     var c={card:card,id:card.dataset.id,ci:+card.dataset.ci,x:t.clientX,y:t.clientY,w:r.width,dir:1,armed:false,long:false,lab:null,doing:doing,dragging:false,target:null};
-    c.g=Gesture.create({width:r.width,grip:!doing&&t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length,cfg:doing?Gesture.DOING:null,
+    c.g=Gesture.create({width:r.width,grip:!doing&&t.clientX>r.right-Gesture.CFG.grip,col:c.ci,cols:B.columns.length,cfg:doing?cf:null,
       offer:function(dir,long){return swipeTo(c.id,dir,long)}});
     c.g.down(e.timeStamp,t.clientX,t.clientY); // the time the finger moved (the clock of now()), not the time a busy page got to it: a quick flick stays quick
     if(isFinite(cf.hold))c.timer=setTimeout(function(){if(cur===c)apply(c,c.g.tick(now()))},cf.hold+20);
@@ -871,11 +880,11 @@ function bindSwipe(root,cls,doing){
     var c=cur;if(!c||c.doing!==doing)return;
     var t=e.changedTouches[0];
     var r=c.g.up(e.timeStamp,t.clientX,t.clientY);
-    if(!doing&&r.decision&&r.decision.type==='tap'&&e.cancelable)e.preventDefault(); // no second click
+    if(r.decision&&r.decision.type===(doing?'drop':'tap')&&e.cancelable)e.preventDefault(); // no second click; on Doing none after a drag
     apply(c,r);
   },{passive:false});
   root.addEventListener('touchcancel',function(){var c=cur;if(c&&c.doing===doing)apply(c,c.g.cancel())});
-  root.addEventListener('contextmenu',function(e){if(!doing)e.preventDefault()});
+  root.addEventListener('contextmenu',function(e){if(!doing||cur)e.preventDefault()}); // a long press is the drag
 }
 bindSwipe(board,'.card',false);
 bindSwipe($('doing'),'.dcard',true);
@@ -907,10 +916,11 @@ function edgeScroll(c,ts){
   var dt=c.lastTs?Math.min(50,Math.max(0,ts-c.lastTs)):0;c.lastTs=ts;
   var w=window.innerWidth;
   var v=edgeSide(c,'r',w-c.x,ts)-edgeSide(c,'l',c.x,ts);
+  if(c.doing)v=0; // Doing has no columns to pan to
   c.accX+=v*dt/1000;var px=c.accX<0?Math.ceil(c.accX):Math.floor(c.accX);c.accX-=px;
   if(px)board.scrollLeft+=px;
   var list=c.ph&&c.ph.parentNode;
-  if(list&&list.classList.contains('cards')){
+  if(list&&(c.doing||list.classList.contains('cards'))){
     var b=list.getBoundingClientRect();
     var vy=edgeSide(c,'b',b.bottom-c.y,ts,Gesture.VERT)-edgeSide(c,'t',c.y-b.top,ts,Gesture.VERT);
     c.accY+=vy*dt/1000;var py=c.accY<0?Math.ceil(c.accY):Math.floor(c.accY);c.accY-=py;
@@ -920,22 +930,27 @@ function edgeScroll(c,ts){
 function moveDrag(c){
   if(!c.dragging)return;
   c.clone.style.left=(c.x-c.offX)+'px';c.clone.style.top=(c.y-c.offY)+'px';
+  if(c.doing){dropPlace(c,$('doing'),'.dcard[data-ci="'+c.ci+'"]',B.columns[c.ci].id);return}
   var cols=Array.prototype.slice.call(board.children),best=null,bd=1e9;
   cols.forEach(function(s){var b=s.getBoundingClientRect(),d=c.x<b.left?b.left-c.x:(c.x>b.right?c.x-b.right:0);if(d<bd){bd=d;best=s}});
   if(!best)return;
   if(c.lastCol===null)c.lastCol=best.dataset.col;
   else if(c.lastCol!==best.dataset.col){c.lastCol=best.dataset.col;if(A.haptic)A.haptic()} // a tick each time the drop place enters another column
-  var list=best.querySelector('.cards');
-  var kids=Array.prototype.filter.call(list.querySelectorAll('.card'),function(k){return k!==c.card});
+  dropPlace(c,best.querySelector('.cards'),'.card',best.dataset.col);
+}
+// The dashed place in one list of cards, and what it means in the database (c.target).
+function dropPlace(c,list,sel,colId){
+  var kids=Array.prototype.filter.call(list.querySelectorAll(sel),function(k){return k!==c.card});
   var idx=0;kids.forEach(function(k){var b=k.getBoundingClientRect();if(c.y>b.top+b.height/2)idx++});
   var ref=kids[idx]||null;
+  if(!ref&&c.doing&&kids.length){ref=kids[kids.length-1].nextSibling;while(ref===c.ph||ref===c.card)ref=ref.nextSibling} // under the last card, not under the links at the foot
   if(c.ph.parentNode!==list||(ref?c.ph.nextSibling!==ref:list.lastChild!==c.ph)){
     if(ref)list.insertBefore(c.ph,ref);else list.appendChild(c.ph);
   }
   // The place in the database order: folded Someday cards are not on the page, so the number of cards above is not always the index.
-  var dc=colById(best.dataset.col),ids=(dc?dc.cards:[]).map(function(x){return String(x.id)}).filter(function(x){return x!==String(c.id)});
+  var dc=colById(colId),ids=(dc?dc.cards:[]).map(function(x){return String(x.id)}).filter(function(x){return x!==String(c.id)});
   var real=idx<kids.length?ids.indexOf(String(kids[idx].dataset.id)):(kids.length?ids.indexOf(String(kids[kids.length-1].dataset.id))+1:0);
-  c.target={colId:best.dataset.col,idx:real<0?idx:real};
+  c.target={colId:colId,idx:real<0?idx:real};
 }
 function stopDrag(c){
   if(!c.dragging)return;

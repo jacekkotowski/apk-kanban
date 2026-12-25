@@ -880,3 +880,15 @@ No new permission, screen, setting or column.
 **Not tested:** a real launcher, and real speech: the emulator has no recognizer, so whether the words of a long note are complete is known only on the phone. The sound is kept whole either way.
 
 **Proposals, not built:** the break on the widget (Break 5 min after a focus and its clock; now it is only in the app); the line "Due tomorrow" (18.5, 2); Long note in the app's own Say it.
+
+**Status:** 57981a3 green on Android 14 and 16 (runs 51757039346, 51757041835): the 🎤 window opens, Long note goes on after 10 s of silence, Stop makes a card in Later.
+
+## 20. The first card can be put second (2026-12-25, 0.7.0-beta4)
+
+His words: "my first reaction on a welcome screen was to move the first task to be the second. Can we make it possible to change the order in the first card?" It was possible only in the card, under More, or on the board: section 10.2 left dragging out of Doing.
+
+- **↓ beside Start 20 min** on the first card, only when there is a second one: one tap, with Undo.
+- **Hold a card and drag it** up or down, as on the board (the same hold of 0.4 s, the same code). Only the cards of the Doing column: a due card from Later or Waiting that shows here has no place in this order. A quick vertical move still scrolls; a slow press on Start is still Start. A card put back where it was changes nothing and writes nothing (now also on the board).
+- The widget follows, because it shows the first card.
+
+Tests: `start_feel.js` 104 cases (↓ and Undo, drag down and up, no hold no drag, a Waiting card, put back, a slow press on Start), gestures 134. Looking at a picture of the drag found the dragged card invisible (a style of `.dcard` won over `.dragclone`); the test checks now that it is under the finger. Not tested on a phone.

@@ -49,6 +49,10 @@ var STUB = '(' + function () {
       cols.forEach(function (c) { if (+c.id === +col) { if (i < 0) c.cards.push(k); else c.cards.splice(i, 0, k); } });
       return true;
     },
+    shiftCard: function (id, n) {
+      snap = JSON.stringify(cols);
+      return cols.some(function (c) { return c.cards.some(function (k, i) { if (+k.id !== +id || !c.cards[i + n]) return false; c.cards.splice(i, 1); c.cards.splice(i + n, 0, k); return true; }); });
+    },
     undo: function () { if (!snap) return false; cols = JSON.parse(snap); snap = null; return true; },
     editCard: function (id, t, n, x) { calls.push(['edit', +id, t, n, x]); return true; },
     capture: function (t) { return t; }, // the first line, then the rest, as Capture.java gives it
@@ -168,6 +172,44 @@ async function run(browser, w, h) {
   is('and now there is something finished today', await all('.foot button'), /Finished today 1$/);
   await page.click('#swundo'); await sleep(80);
   is('Undo brings the card back', await all('#doing .d1 .t'), 'Write report');
+
+  // the order (PLAN.md 20): ↓ on the first card, and a held card dragged
+  var order=function(){return all('#doing .dcard[data-ci="1"] .t')};
+  is('↓ beside Start names the card that comes first', await page.getAttribute('#doing .d1 .down', 'aria-label'), 'Move down: Plan the trip comes first');
+  await page.click('#doing .d1 .down'); await sleep(80);
+  is('↓ puts the first card second, with Undo', (await order()) + '|' + (await all('#swtext')), 'Plan the trip|Write report|Moved down');
+  await page.click('#swundo'); await sleep(80);
+  is('Undo puts it back first', await order(), 'Write report|Plan the trip');
+  var cdp = await ctx.newCDPSession(page);
+  var drag = async function (sel, to, wait) { // a finger on the title of a card, held, then moved to the middle of another one and a little past it
+    var a = await page.locator(sel).boundingBox(), b = await page.locator(to).boundingBox(), x = a.x + 40, y = a.y + 14, y2 = b.y + b.height / 2 + (b.y > a.y ? 14 : -14);
+    var ev = function (t, yy) { return cdp.send('Input.dispatchTouchEvent', {type: t, touchPoints: t === 'touchEnd' ? [] : [{x: x, y: yy}]}); };
+    await ev('touchStart', y); await sleep(wait);
+    for (var i = 1; i <= 10; i++) { await ev('touchMove', y + (y2 - y) * i / 10); await sleep(16); }
+    var mid = await page.evaluate(function (yy) { // a dashed place, and the card itself under the finger
+      var c = document.querySelector('.dragclone'), r = c && c.getBoundingClientRect();
+      return document.querySelectorAll('#doing .ph').length + (r ? r.top <= yy && r.bottom >= yy ? ' under the finger' : ' lost' : '');
+    }, y2);
+    await ev('touchEnd'); await sleep(150);
+    return mid;
+  };
+  var ph = await drag('#doing .d1 .t', '#doing .dcard.slim[data-ci="1"]', 500);
+  is('the first card held and dragged under the second becomes the second', ph + '|' + (await order()) + '|' + (await page.evaluate(function () { return document.getElementById('sheet').hidden && !document.querySelector('.dragclone,.ph'); })), '1 under the finger|Plan the trip|Write report|true');
+  ph = await drag('#doing .dcard.slim[data-ci="1"] .t', '#doing .d1', 500);
+  is('and dragged up it is the first again', ph + '|' + (await order()), '1 under the finger|Write report|Plan the trip');
+  ph = await drag('#doing .d1 .t', '#doing .dcard.slim[data-ci="1"]', 60);
+  is('without the hold nothing moves: that is scrolling', ph + '|' + (await order()), '0|Write report|Plan the trip');
+  var held = page.locator('#doing .dcard[data-ci="2"] .t');
+  if (await held.count()) { ph = await drag('#doing .dcard[data-ci="2"] .t', '#doing .d1', 500); is('a card of Waiting on this screen is not dragged', ph + '|' + (await order()), '0|Write report|Plan the trip'); }
+
+  var calls = function () { return page.evaluate(function () { return window.__moved || 0; }); };
+  await page.evaluate(function () { var m = Android.moveCard; Android.moveCard = function (a, b, c) { window.__moved = (window.__moved || 0) + 1; return m(a, b, c); }; });
+  var press = async function (sel) { var a = await page.locator(sel).boundingBox(), p = [{x: a.x + 40, y: a.y + a.height / 2}]; await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: p}); await sleep(600); await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(120); };
+  await press('#doing .d1 .t');
+  is('a card lifted and put back where it was changes nothing', (await calls()) + '|' + (await order()) + '|' + await page.evaluate(function () { return document.querySelectorAll('.dragclone,.ph').length; }), '0|Write report|Plan the trip|0');
+  await press('#doing .d1 .go');
+  is('a slow press on Start is never a drag', (await calls()) + '|' + (await page.evaluate(function () { return document.querySelectorAll('.dragclone,.ph').length; })), '0|0');
+  if (await page.evaluate(function () { return !!TS.open; })) { await page.evaluate(function () { Android.stopTimer(); tick(); render(); }); await sleep(80); }
 
   // a pasted text: its first line is the title, the rest the note, and Close keeps both for the next time
   await page.click('#add'); await sleep(80);

@@ -231,13 +231,17 @@ a = play(DO, [[0, 100, 100], [40, 125, 100], [80, 150, 140], [120, 195, 250], [1
 eq('once it is a swipe, vertical movement is ignored', 'move', a.r.decision.type);
 
 var DG = {width: 300, grip: false, col: 1, cols: 4, cfg: G.DOING};
+var HG = {width: 300, grip: false, col: 1, cols: 4, cfg: G.HELD};
 g = G.create(DG); g.down(0, 100, 100);
-eq('on the Doing screen holding still never starts a drag', null, g.tick(5000).decision);
+eq('on the Doing screen holding still starts a drag', 'drag', g.tick(5000).decision.type);
+g = G.create(HG); g.down(0, 100, 100);
+eq('on a button or a card with no place to go holding still never starts one', null, g.tick(5000).decision);
 a = play({width: 300, grip: true, col: 1, cols: 4, cfg: G.DOING}, [[0, 280, 100], [50, 281, 140], [100, 281, 200]]);
 eq('on the Doing screen a vertical move from the right edge is a scroll, not a rank', 'scroll', a.all[0].type);
-eq('the Doing config has no grip strip and no hold', [0, Infinity], [G.DOING.grip, G.DOING.hold]);
-a = play(DG, [[0, 100, 100], [1000, 100, 101], [1100, 100, 101]]);
-eq('on the Doing screen a tap with a long pause is still a tap', 'tap', a.r.decision.type);
+eq('the Doing config has no grip strip and drags after the same hold as the board', [0, G.CFG.hold], [G.DOING.grip, G.DOING.hold]);
+eq('a card with no place to go is never dragged', Infinity, G.HELD.hold);
+a = play(HG, [[0, 100, 100], [1000, 100, 101], [1100, 100, 101]]);
+eq('there a tap with a long pause is still a tap', 'tap', a.r.decision.type);
 
 // edge pan while dragging: two stages, armed by moving, after a dwell, time-based
 var ES = G.edgeSpeed;
