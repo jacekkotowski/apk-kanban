@@ -8,13 +8,13 @@ Little Kanban 0.7.0-beta2 (pre-release): one card at a time, larger and darker t
 - **Doing is one large card and slim rows.** What is due by tomorrow comes right after the first card; a waiting card says on what.
 - **The widget is readable.** The title has two lines now; before, only 8 letters of "Write the grant report" could be seen. The button says only **Start** (still 20 minutes), the text is larger, and while a focus runs you see the card and a large clock.
 - **The phone's Back closes what is open** (a question, a card, the board) and only then leaves the app.
-- **A quick swipe is no longer missed when the phone is busy.** (In a desktop browser 9 of 32 were missed before, none now.)
+- **A quick swipe is no longer missed when the phone is busy.** (In a desktop browser 8 of 32 were missed before, none now.)
 - **Undo stays for eight seconds** (it was four). To-do closed without Save keeps your words for next time. In a card, the title and the first step are shown whole, and the Log is one folded line.
 
 **Moved:** "Other length" left the first screen; 10 min, 50 min and Stopwatch are in the card, under More. During a focus the other cards are one tap away: **Board** at the top.
 
 **Please try on the phone**
-1. Start 20 min, lock the phone, put it away. Does it ring on time? If not, and the phone is a Xiaomi: press and hold the app's icon, App info, turn on **Autostart** and set **Battery saver** to **No restrictions**, then try again.
+1. With the phone's sound on (a phone on silent stays silent): Start 20 min, lock the phone, put it away. Does it ring on time? If not, and the phone is a Xiaomi: press and hold the app's icon, App info, turn on **Autostart** and set **Battery saver** to **No restrictions**, then try again.
 2. Break 5 min, lock the phone. Does it ring?
 3. Open a card and use the phone's Back. Does the card close and the app stay?
 4. Is one card during a focus calmer, or do you miss the others?

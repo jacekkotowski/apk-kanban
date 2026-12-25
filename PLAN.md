@@ -796,6 +796,8 @@ One question per screen, one blue button per screen. Under stress he should not 
 
 The alarm of the 20 minutes was inexact. Android's own page says such an alarm comes "within one hour of the supplied trigger time, unless any battery-saving restrictions are in effect" (https://developer.android.com/develop/background-work/services/alarms/schedule), so with the phone locked 20 minutes could ring as 40. How late it really was on his phone was not measured. A timer that may be late has to be watched, which is what it should save him from; so section 5's "no exact-alarm permission" is reversed: `setExactAndAllowWhileIdle`, with `USE_EXACT_ALARM` (Android 13 and newer, given at install, nothing is asked) and `SCHEDULE_EXACT_ALARM` on Android 12. The log never depended on the alarm and still does not.
 
+The bell is an ordinary notification with the phone's own sound. A phone on silent stays silent; that is kept, in a meeting it is right.
+
 Should the app ever go to Google Play: Play accepts `USE_EXACT_ALARM` only for apps whose core function needs it and names calendars and alarm clocks (https://developer.android.com/about/versions/14/changes/schedule-exact-alarms); a focus timer would have to argue its case or ask for the other permission.
 
 Xiaomi's Android (his phone) may still stop an app in the background, and then no alarm rings, exact or not. Pages for users name three settings: Autostart on, Battery saver "No restrictions", the app locked in the recent apps (https://dontkillmyapp.com/xiaomi, https://beyondalarm.app/blog/xiaomi-alarm-not-going-off). Not measured on his phone; the help and the release notes say what to set when it does not ring. Android has no public way for an app to ask for Autostart, so a line of text is all it can do.
@@ -816,10 +818,11 @@ Read as search summaries and abstracts, not as full papers.
 
 In this order; the first is the one to do.
 
-1. **The time left on the lock screen,** as one quiet notification with Pause and Stop while a focus runs. Now the time is visible only in the app and on the widget. No new permission.
+1. **The time left on the lock screen,** as one quiet notification with Pause and Stop while a focus runs. Now the time is visible only in the app and on the widget, so to see it he has to unlock the phone, where everything else waits too. How: one ongoing notification that counts down by itself (`setUsesChronometer`, `setChronometerCountDown`); on Android 16, which his phone has, as a Live Update: at the top of the lock screen and as a small timer in the status bar (https://developer.android.com/develop/ui/views/notifications/live-update, read 2026-12-25; meant for things that are ongoing, started by the user and time-sensitive). `POST_PROMOTED_NOTIFICATIONS` is given at install, so nothing is asked. Whether Xiaomi's Android shows it that way: to be tried.
 2. **A deadline seen without opening the app:** one line on the widget, "Due tomorrow: Pay the gas bill". Now a deadline shows only inside the app. A notification on the morning of the day would do the same more loudly, but it would reverse "no reminders", so the widget comes first.
-3. **"Next small step" at the end of a focus,** so that the card is ready to be taken up again. A plan to resume lowers the pull of the unfinished task (https://www.washington.edu/news/2018/01/16/task-interrupted-a-plan-for-returning-helps-you-move-on/). It would share the place with "What did you do?", which he chose.
-4. **Silence during a focus.** Needs the Do Not Disturb access, and a phone that stays silent by mistake is worse than an interruption.
+3. **"Save a backup" on the last page of the weekly review.** The board exists only on this phone, and nothing says when it was last saved: a lost phone is a lost board, and a board he cannot trust will not be used. The button is in the menu already; the review is where he would meet it once a week.
+4. **"Next small step" at the end of a focus,** so that the card is ready to be taken up again. A plan to resume lowers the pull of the unfinished task (https://www.washington.edu/news/2018/01/16/task-interrupted-a-plan-for-returning-helps-you-move-on/). It would share the place with "What did you do?", which he chose.
+5. **Silence during a focus.** Needs the Do Not Disturb access, and a phone that stays silent by mistake is worse than an interruption.
 
 Not now: repeating to-dos, tick boxes in notes, search, automatic backup. A habit instead of a feature: write tomorrow's to-dos before going to bed (people who did fell asleep about 9 minutes sooner, n = 57, https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411).
 
@@ -834,6 +837,8 @@ Not tested on a phone: all of it, above all whether the 20 minutes and the break
 d6ce90d: build green; in the emulator every check of the new screens passed, twice, and the alarm is exact (`window=0 exactAllowReason=policy_permission`), but the upgrade test failed. Cause: the test, not the app. It tapped Stop in 0.3.0 at a place 58 px above the button, so the old focus was still running after the upgrade; earlier versions showed the list then too and the test passed, this one rightly shows only the running focus. The test now stops the old focus for real and prints the screen when something is missing. The pictures in the README are new (the old ones were from 0.5).
 
 10bbf23: the same result, and the printed screen named the rest of the cause: at the first Start 0.3.0 asks for the permission to send notifications, and that question covered its Stop button. The test allows it beforehand now. A focus that was still running in 0.3.0 did survive the upgrade both times.
+
+a42dc4d (0.7.0-beta2 as released): green at the first try, run 51735720788: the upgrade from 0.3.0, the exact alarm, the one card, Back, a focus of 70 seconds with its words in the Log, the deadline from the words, two voice notes, both themes. The end of a 5 minute break, screen off (release run 51735725623): the bell came 1 s after its time. That run was not in deep sleep, though: the emulator's Android has it switched off ("Unable to go deep idle; not enabled"). `tests/smoke.sh` switches it on now and prints the state it really had.
 
 ### 18.8 The widget
 
@@ -854,4 +859,4 @@ Drawn on the PC by Android's own layout code (Robolectric with native graphics, 
 
 ### 18.9 A quick swipe
 
-The page took the time of a touch when its code ran, not when the finger moved, so on a busy computer a quick swipe looked slower than it was. Measured in desktop Chromium with a finger of 60 px in 80 ms: 9 of 32 swipes missed (7 of them with the processor busy), now 0 of 32. The page uses the time Android gives each touch (`e.timeStamp`). The test's finger sends exact times too: it needed up to 103 ms for its 80, so `swipe_feel.js` failed by chance.
+The page took the time of a touch when its code ran, not when the finger moved, so on a busy computer a quick swipe looked slower than it was. Measured in desktop Chromium with a finger of 60 px in 80 ms: 8 of 32 swipes missed (6 of them with the processor busy), now 0 of 32. The page uses the time Android gives each touch (`e.timeStamp`). The test's finger sends exact times too: it needed up to 103 ms for its 80, so `swipe_feel.js` failed by chance.

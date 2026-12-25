@@ -63,15 +63,17 @@ else echo "Note: dumpsys appwidget gave nothing on this image"; fi
 bell() {
   adb shell input tap $1; B0=$(adb shell date +%s | tr -d '\r'); sleep 2
   adb exec-out screencap -p > smoke_break.png
-  adb shell dumpsys battery unplug; adb shell input keyevent 223; sleep 2; adb shell dumpsys deviceidle force-idle
+  adb shell dumpsys battery unplug; adb shell input keyevent 223; sleep 2
+  adb shell dumpsys deviceidle enable all; adb shell dumpsys deviceidle force-idle deep # the emulator's Android has deep sleep (Doze) switched off
+  D0=$(adb shell dumpsys deviceidle get deep | tr -d '\r')
   RANG=""; LEFT=600
   while [ -z "$RANG" ] && [ $LEFT -gt 0 ]; do
     if adb shell dumpsys notification --noredact | grep -q "Break over"; then RANG=1; else sleep 2; fi
     NOW=$(adb shell date +%s | tr -d '\r'); LEFT=$((B0 + 600 - NOW))
   done
-  echo "Doze state at the end: $(adb shell dumpsys deviceidle get deep)"
-  if [ -n "$RANG" ]; then echo "BELL: the break's end was announced $((NOW - B0 - 300)) s after its time (looked every 2 to 3 s), screen off, Doze forced"; else echo "BELL: no announcement 5 minutes after the end of the break"; FAIL=1; fi
-  adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; sleep 3
+  D1=$(adb shell dumpsys deviceidle get deep | tr -d '\r')
+  if [ -n "$RANG" ]; then echo "BELL: the break's end was announced $((NOW - B0 - 300)) s after its time (looked every 2 to 3 s), screen off, deep sleep: $D0 at the start, $D1 at the end"; else echo "BELL: no announcement 5 minutes after the end of the break"; FAIL=1; fi
+  adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys deviceidle disable all > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; sleep 3
 }
 
 # Start: one tap on "Start 20 min" starts at once, and only this card stays on the screen, without the header chip (the chip belongs to the board view).
