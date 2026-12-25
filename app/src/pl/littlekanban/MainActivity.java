@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.7.0-beta1";
+    static final String VERSION = "0.7.0-beta2";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -78,8 +78,14 @@ public class MainActivity extends Activity {
         super.onResume();
         TimerAlarm.ensureChannel(this);
         TimerAlarm.handle(this);
+        TimerAlarm.clearNote(this);
         if (prefs.getBoolean("startedOutside", false)) askNotificationPermissionOnce(); // a focus began on the widget: ask now, once, as the app would have
         if (web != null) web.evaluateJavascript("window.refreshNow&&refreshNow()", null); // a card may have been shared in while the app was away
+    }
+
+    /** Back closes what is open on the page (a question, a card, a sheet, the board) and only then leaves the app. The page answers true when it closed something. */
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("!!window.backKey&&backKey()", closed -> { if (!"true".equals(closed)) super.onBackPressed(); });
     }
 
     /** The app icon shortcut while the app is already open (singleTask): the page opens its one-field sheet. */
@@ -416,12 +422,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean keepSession(String sessionId) {
             try { return db.keepSession(Long.parseLong(sessionId)); } catch (Exception e) { return false; }
         }
-        /** A 5 minute break is only a countdown in the preferences: it is never written to the work log. */
-        @JavascriptInterface public boolean startBreak() { prefs.edit().putLong("breakEnd", System.currentTimeMillis() + 5 * 60_000L).apply(); return true; }
-        @JavascriptInterface public int breakLeft() {
-            long left = prefs.getLong("breakEnd", 0) - System.currentTimeMillis();
-            return left > 5 * 60_000L ? 0 : (int) Math.max(0, left / 1000);
-        }
+        /** A 5 minute break is never written to the work log; it rings when it is over (TimerAlarm). */
+        @JavascriptInterface public void startBreak() { TimerAlarm.startBreak(MainActivity.this); }
+        @JavascriptInterface public void endBreak() { TimerAlarm.endBreak(MainActivity.this); }
+        @JavascriptInterface public int breakLeft() { return TimerAlarm.breakLeft(MainActivity.this); }
 
         // ---- phase 5: statistics, the quiet adviser, backup and exports ----
         /** The numbers of a period: 0 today, 1 week, 2 month, 3 all. */

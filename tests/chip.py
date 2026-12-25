@@ -1,6 +1,6 @@
 """Finds the timer chip in a screenshot, without the accessibility tree (a WebView's tree can lag behind the page).
 Usage: python3 chip.py shot.png   -> prints "x y" of the centre of the chip-coloured pixels in the top part of the
-screen, or nothing when there are too few of them. The chip is the accent colour of the page (light #2f6fb3, dark #7FB0E8)."""
+screen, or nothing when there are too few of them. The chip is the accent colour of the page (light #1d4f88, dark #a3caf4)."""
 import struct
 import sys
 import zlib
@@ -59,7 +59,7 @@ def main():
         row = rows[y]
         for x in range(w):
             px = row[x * bpp:x * bpp + 3]
-            if near(px, (47, 111, 179)) or near(px, (127, 176, 232)):
+            if near(px, (29, 79, 136)) or near(px, (163, 202, 244)):
                 xs.append(x)
                 ys.append(y)
     if len(xs) > 300:

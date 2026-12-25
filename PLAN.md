@@ -22,7 +22,7 @@ Decision: the brief asks for a Blocked column, so we keep one (role `blocked`), 
 **Gestures and accessibility.** Evidence: WCAG 2.2 SC 2.5.1 needs a single-pointer alternative to path gestures (https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html); SC 2.5.7 needs a non-drag alternative, and its own example is a Kanban card moved by tap + arrow (https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html); SC 2.5.8 minimum target 24 px (https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html); Material 3 recommends 48 dp (https://m3.material.io/foundations/designing/structure). Trello on Android: long-press drag between lists plus a "Move" menu (https://support.atlassian.com/trello/docs/moving-cards-or-lists/); users report text selection fighting card drags (https://www.reddit.com/r/trello/comments/199lz92/). No source found on swipe-vs-scroll for Kanban — that part is design judgement, to be tested on the phone.
 
 **Timers on Android.** Evidence: the wall clock can jump; `elapsedRealtime()` is monotonic, counts sleep, resets at boot (https://developer.android.com/reference/android/os/SystemClock). Exact alarms need `SCHEDULE_EXACT_ALARM`, denied by default for new installs on Android 14+; Google recommends inexact alarms; `setAndAllowWhileIdle()` fits "user action after a time, even in idle"; alarms are lost at shutdown (https://developer.android.com/develop/background-work/services/alarms, https://developer.android.com/about/versions/14/changes/schedule-exact-alarms). `POST_NOTIFICATIONS` is a runtime permission from Android 13, best asked on a user action (https://developer.android.com/develop/ui/views/notifications/notification-permission). Notifications can show a counting-down chronometer (`setUsesChronometer`, `setChronometerCountDown`, https://developer.android.com/reference/android/app/Notification.Builder). Foreground services need a declared type from Android 14; `shortService` lasts about 3 minutes (https://developer.android.com/develop/background-work/services/fgs/service-types). Play requires target API 36 for updates from 2026-08-31 (https://developer.android.com/google/play/requirements/target-sdk); targetSdk 36 cannot opt out of edge-to-edge (https://developer.android.com/about/versions/16/behavior-changes-16).
-Decision: no foreground service, no exact-alarm permission (see §5).
+Decision: no foreground service, no exact-alarm permission (see §5). *Changed on 2026-12-25: the alarm is exact now, see 18.3.*
 
 **Claude models** (https://platform.claude.com/docs/en/about-claude/models/overview, checked 2026-11-30): `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`. None is used inside the APK.
 
@@ -61,7 +61,7 @@ Design (Opus, 2026-11-30). The exact rules live in one Android-free class `Timer
 
 **Recovery** runs whenever the app opens or the alarm fires (`Timer.recover`, idempotent): finishes countdowns past their target, marks the uncertain cases, refreshes `last_seen_wall`. Duplicate stop / finish is a no-op (only open sessions change).
 
-**Alarm:** `AlarmManager.setAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, run_elapsed + remaining)` (no exact-alarm permission). Re-armed on resume and app start. The receiver (exported=false) calls recover and posts "Focus done: <card> · 25 min". Lost at reboot; the next app start recovers. No foreground service, no boot receiver.
+**Alarm:** `AlarmManager.setAndAllowWhileIdle(ELAPSED_REALTIME_WAKEUP, run_elapsed + remaining)` (no exact-alarm permission; exact since 0.7.0-beta2, see 18.3). Re-armed on resume and app start. The receiver (exported=false) calls recover and posts "Focus done: <card> · 25 min". Lost at reboot; the next app start recovers. No foreground service, no boot receiver.
 
 **Notification:** channel "Focus timer"; `POST_NOTIFICATIONS` requested on Android 13+ the first time a session starts; refusing it changes nothing in the logs.
 
@@ -374,7 +374,7 @@ Brief: Jacek's phone test of 0.3.0-beta1. (1) Starting a focus is too much work:
 
 Built: one-tap Start with `focus_last` and Other length (Doing card, card panel, parent's next step; the first-step question is gone from Start, the field stays in the panel); presets 10 / 20 / 50 / stopwatch, `Free.suggestMinutes` 50 / 20 / 10; schema v4 with `work_sessions.memo` (one `onUpgrade` block), `Db.setMemo` (one transaction with a `memo` card_events row), bridge `setMemo`, `focusLast`, `setFocusLast`, `memoAsked`, `setMemoAsked`; core class `SessionLog`; the Log list in the card panel (memo and time edited separately); the quiet after-focus note with Save, Break 5 min (countdown reached its target only) and Skip; session counts (`Calm.counts`, `Calm.sessionSums`; `sessN` and `sessS` per card, `sessions` today) on the Doing card, the board card, while running and in the today line; CSV `memo` column, Markdown log lines; tests `T8`, `tests/start_feel.js`, `tests/smoke.sh`, and `tests/upgrade.sh` now upgrading from 0.3.0-beta1 with a session.
 
-Decisions made while building: (1) the time on a card count is the sum of the sessions' stored active seconds (so a correction shows), not of the intervals; (2) a running or paused session counts but adds no time yet; (3) the after-focus note is asked for every ended session, also one under a minute (it then says only "What did you do?"), and for a session that ended in the last 12 hours while the app was closed; (4) the note stays while the field has focus or text; (5) the panel's old Break button is gone, its place is the note; the break clock still shows in the panel; (6) `Free.SLOT` (25 minutes, the gap "Plan in calendar" looks for) is not a focus preset and is unchanged.
+Decisions made while building: (1) the time on a card count is the sum of the sessions' stored active seconds (so a correction shows), not of the intervals; (2) a running or paused session counts but adds no time yet; (3) the after-focus note is asked for every ended session, also one under a minute (it then says only "What did you do?"), and for a session that ended in the last 12 hours while the app was closed (since 0.7.0-beta2: only a session of a minute or longer, for an hour, and on the card itself, see 18.2); (4) the note stays while the field has focus or text; (5) the panel's old Break button is gone, its place is the note; the break clock still shows in the panel; (6) `Free.SLOT` (25 minutes, the gap "Plan in calendar" looks for) is not a focus preset and is unchanged.
 
 Not tested on a phone: the note over the soft keyboard, one-tap Start with notification permission on Android 13+, the app-closed path (it is covered only by the emulator upgrade test, which leaves a stopped session for the new build to ask about), and the look of the Log at large text. Nothing of phase F (Waiting split, drag pan) is built.
 
@@ -495,7 +495,7 @@ Brief: Jacek, after 0.3.0: "Do the widget now". The last big friction-cutter: se
 | empty Doing | "Pick one thing to do" | anywhere opens the app (Doing) |
 | ready | "#1 · <title>" and "Next: <first step>" if any; button **Start 20 min** (the `focus_last` length, as in the app) | title area opens the app; Start starts the focus on that card |
 | ready, parent with an open step | "#1 · <parent>" and "Next step: <step>"; button **Start** | Start opens the app at Doing; the app's own Start moves the step into Doing, which stays in one place (JS) |
-| running | "<title>", a counting clock (countdown: time left; stopwatch: time so far), "Session N on this card"; button **Stop** | title opens the app; Stop stops and logs (the app asks "What did you do?" next time it opens, as for any focus that ended while it was closed) |
+| running | "<title>", a counting clock (countdown: time left; stopwatch: time so far), "Session N on this card"; button **Stop** | title opens the app; Stop stops and logs (the app asks "What did you do?" when it is opened within an hour, as for any focus that ended while it was closed) |
 | paused | as running, the clock still, "Paused"; button **Resume** | |
 
 - **No ticking from the app.** The clock is a `Chronometer` in `RemoteViews` (`setChronometer` plus `setChronometerCountDown` for a countdown, API 24+). Android draws it, so the widget costs nothing while it runs. `updatePeriodMillis = 0`: no polling. The widget is redrawn only when something changes: every bridge call that changes the board or the timer, `TimerAlarm` at the end of a focus, recovery at app start, and `ACTION_APPWIDGET_UPDATE`.
@@ -755,3 +755,74 @@ Core 683 (T11: 19 sentences read or not read as a deadline, labels, backup of sc
 ### 17.5 Status
 
 eba95f9: build green, smoke failed: the test tapped Undo at a fixed place, which is now 🎤 Say it (its search for the Undo button looked only at `content-desc`, and the WebView gives the name as `text`). The test now finds the button; the app is unchanged.
+
+## 18. One card at a time: legible, calm, on time (2026-12-25, 0.7.0-beta2)
+
+His words: "Please spend more thought on improving UI. Legibility, use under stress, usefulness, leanness. What other features are missing that would facilitate effectiveness." The first part is built here; the second part is answered in 18.5 as proposals, nothing of it is built.
+
+### 18.1 Measured first
+
+Every text, colour and button that is visible on a screen of 390 by 844 px, light theme, with the same test board (scratchpad `audit.js`), beta1 against this version:
+
+| screen | texts under 16 px | texts under 7:1 contrast | words | buttons and fields |
+|---|---|---|---|---|
+| Doing | 11 of 27 → 0 of 28 | 17 → 0 | 78 → 69 | 16 → 16 |
+| a running focus | 11 of 29 → 0 of 12 | 15 → 0 | 81 → 23 | 17 → 8 |
+| the end of a focus | 4 of 22 → 0 of 14 | 11 → 0 | 73 → 38 | 15 → 10 |
+| a card | 3 of 18 → 0 of 13 | 6 → 0 | 35 → 28 | 17 → 15 |
+| a card with More | 4 of 26 → 0 of 24 | 8 → 0 | 51 → 43 | 24 → 23 |
+| empty Doing | 7 of 20 → 0 of 21 | 9 → 0 | 52 → 52 | 15 → 13 |
+
+The clock of a running focus was 20 px and is 84 px. The help screen shows 96 words when it opens (it had 701, now 586 with everything unfolded). The same check at 320 by 640 px in the dark theme and at 1.3 times the font size: no text under 16 px (times the zoom), none under 7:1, no button under 48 px, nothing cut off or running off the side. Chart labels in Statistics stay at 13 px and tables at 15 px.
+
+Three faults were found on the way, all older than beta1: the bell of the 20 minutes could come late with the phone locked (18.3); "Break 5 min" had no bell at all; the phone's Back left the app even with a card open.
+
+### 18.2 The idea and the decisions
+
+One question per screen, one blue button per screen. Under stress he should not have to read, choose or remember.
+
+- **A running focus shows only its card:** the title, the first step, the time left (as large as the screen allows), Pause, Stop, Finish. To-do and Say it stay at the bottom for a thought in the middle; To-do then says "The focus keeps running", and the note says during which focus it came.
+- **The end of a focus is on the same card:** "20 min done", "What did you do?" (optional, his choice in 11.2, kept), **20 min more**, Break 5 min, Finish, Back to Doing. Whichever button is tapped, the words are kept. A focus he stopped says "10 min done", never that something is missing. Asked only after a minute or more, and only for an hour (beta1: always, for 12 hours): a focus under a minute was a slip, and yesterday's question is noise.
+- **Finish during a focus** stops, logs and finishes the card with one tap; Undo brings the card back (beta1 asked first).
+- **A break** has its own clock and rings when it is over.
+- **The Doing list:** the first card is large with a full-width Start 20 min; every other card is one slim row with the one line that matters most (its deadline, else its next step, else its sessions). A card due by tomorrow comes right after the first; one that waits says on what and has no Start. A link at the bottom appears only when there is something behind it: no "Finished today 0". "Other length" left the first screen; 10, 50 and the stopwatch are in the card under More.
+- **To-do** asks "What is there to do?" as the label of its one field. Closed without Save, the words are still there next time.
+- **The card:** the title and the first step are shown whole, on as many lines as they need. Start, Finish and More stay in sight while the card scrolls. The Log is one folded line, "Log · 2 sessions · 40 min".
+- **Back** closes the question, then the card, then the board, and only then leaves the app.
+- **The Undo bar** stays for eight seconds (it was four): a slip is noticed late when one is tired.
+- **Rules from now on:** text he reads or taps is 16 px or more and 7:1 or more against what is behind it (WCAG AAA asks 7:1); one blue button on a screen; the view button carries a word ("Board", "Doing"), not only an icon. `tests/start_feel.js` checks this on six screens at two sizes.
+
+### 18.3 The bell is exact now
+
+The alarm of the 20 minutes was inexact. Android's own page says such an alarm comes "within one hour of the supplied trigger time, unless any battery-saving restrictions are in effect" (https://developer.android.com/develop/background-work/services/alarms/schedule), so with the phone locked 20 minutes could ring as 40. How late it really was on his phone was not measured. A timer that may be late has to be watched, which is what it should save him from; so section 5's "no exact-alarm permission" is reversed: `setExactAndAllowWhileIdle`, with `USE_EXACT_ALARM` (Android 13 and newer, given at install, nothing is asked) and `SCHEDULE_EXACT_ALARM` on Android 12. The log never depended on the alarm and still does not.
+
+Should the app ever go to Google Play: Play accepts `USE_EXACT_ALARM` only for apps whose core function needs it and names calendars and alarm clocks (https://developer.android.com/about/versions/14/changes/schedule-exact-alarms); a focus timer would have to argue its case or ask for the other permission.
+
+The rule "no reminders" stands: the app rings only for a time he started himself.
+
+### 18.4 What the evidence says, and what is only my judgement
+
+Read as search summaries and abstracts, not as full papers.
+
+- Larger text reads better up to 18 pt (https://www.slideshare.net/slideshow/make-it-big-the-effect-of-font-size-and-line-spacing-on-online-readability-62004998/62004998). Hence 16 px as the floor and 18 px or more for what matters.
+- "When this, then I do that" plans work: 642 tests, d = .27 to .66 (https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563). The first step on the card is the lean form of it, so it is now shown whole, also while the time runs.
+- Notifications cost attention even when they are not answered (https://www.eurekalert.org/news-releases/595284). Hence no new ones except the two bells he starts himself.
+- Pomodoro is mixed: better mood and similar work in less time in one study (https://pubmed.ncbi.nlm.nih.gov/36859717/, n = 87), faster fatigue and the same completion in another (https://pmc.ncbi.nlm.nih.gov/articles/PMC12292963/). Hence 20 min more is as near as the break.
+- Fewer choices on a screen: disputed (a meta-analysis found a mean effect near zero, https://ideas.repec.org/a/oup/jconrs/v37y2010i3p409-425.html). That one card is calmer than a list is my judgement; he decides on the phone.
+
+### 18.5 What is missing for effectiveness: proposals, not built
+
+In this order; the first is the one to do.
+
+1. **The time left on the lock screen,** as one quiet notification with Pause and Stop while a focus runs. Now the time is visible only in the app and on the widget. No new permission.
+2. **One quiet morning line on a day when something is due.** Now a deadline is seen only when the app is opened. It would reverse "no reminders", so it is his decision.
+3. **"Next small step" at the end of a focus,** so that the card is ready to be taken up again. A plan to resume lowers the pull of the unfinished task (https://www.washington.edu/news/2018/01/16/task-interrupted-a-plan-for-returning-helps-you-move-on/). It would share the place with "What did you do?", which he chose.
+4. **Silence during a focus.** Needs the Do Not Disturb access, and a phone that stays silent by mistake is worse than an interruption.
+
+Not now: repeating to-dos, tick boxes in notes, search, automatic backup. A habit instead of a feature: write tomorrow's to-dos before going to bed (people who did fell asleep about 9 minutes sooner, n = 57, https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411).
+
+### 18.6 Tests
+
+On the PC: core 683, gestures 132, Markdown 47, `start_feel.js` rewritten (43 cases at each of two sizes: one tap to start, the one card, pause, a thought during a focus, a slip, the end and its words, the break, the card, Finish and Undo, a pasted text kept after Close, Back, readable and nothing cut off). Reading the code again found two faults of the new screens before they went out, each with its test now: words typed at the end of a focus went to the next focus when that one was started and ended from the widget, and a pasted text was lost when To-do was closed, `swipe_feel.js` 38. The last two need Playwright and are skipped in CI. In the emulator (CI): the to-do from an empty app, the one card, the alarm is exact (`dumpsys alarm`, window 0), Back on the board, on a card and out of the app, a focus of 70 seconds with its words in the Log, both themes. A manual run with "bell" ticked also waits for the end of a break with the screen off and Doze forced, and prints how late it rang.
+
+Not tested on a phone: all of it, above all whether the 20 minutes and the break ring on time with his phone locked, Back, and the widget's new colours.

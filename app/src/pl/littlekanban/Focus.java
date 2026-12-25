@@ -64,7 +64,7 @@ final class Focus {
     static long start(Context c, Db db, long cardId, String mode, int minutes) {
         TimerAlarm.handle(c); // a countdown that ended while the app was away is settled first
         long id = db.startSession(cardId, mode, minutes * 60L);
-        if (id > 0) TimerAlarm.sync(c, db);
+        if (id > 0) { TimerAlarm.sync(c, db); TimerAlarm.endBreak(c); TimerAlarm.clearNote(c); }
         return id;
     }
 

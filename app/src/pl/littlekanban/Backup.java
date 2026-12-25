@@ -14,7 +14,7 @@ import java.util.Set;
  * Writing, reading and checking a backup are pure functions of plain values (no Android imports, no org.json), so tests/run.sh proves
  * that what is written is read back identical, and that a damaged or newer file is refused before anything is replaced.
  *
- * Shape: {"format":"little-kanban-backup","schema":5,"app":"...","exported":"ISO time","exported_ms":N,
+ * Shape: {"format":"little-kanban-backup","schema":6,"app":"...","exported":"ISO time","exported_ms":N,
  *         "tables":{"cards":{"columns":["id",...],"rows":[[1,...],...]}, ...}}
  * A value is null, a whole number, a decimal number or text (the database holds nothing else).
  */

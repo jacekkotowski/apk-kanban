@@ -1,6 +1,6 @@
 # Little Kanban
 
-A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries. Permissions: notifications (for the end of a focus) and, only if you switch it on, reading your calendar's event times.
+A small, calm, offline Kanban for one person on Android. It opens on what you are **doing now**, not on everything you have not done. No account, no internet permission, no ads, no libraries. Permissions: notifications and an exact alarm (so that the end of a focus rings on time), the microphone (asked at your first voice note) and, only if you switch it on, reading your calendar's event times.
 
 <p>
 <img src="docs/screenshots/doing.png" width="200" alt="Doing screen: one card, its next step and a Start button">
@@ -15,18 +15,19 @@ A small, calm, offline Kanban for one person on Android. It opens on what you ar
 
 1. On your Android phone (Android 8 or newer) download **[LittleKanban.apk — v0.6.0](https://github.com/jacekkotowski/apk-kanban/releases/download/v0.6.0/LittleKanban.apk)** (4.2 MB; 🎤 needs a 64-bit phone), or always the newest version: **[latest release](https://github.com/jacekkotowski/apk-kanban/releases/latest)**.
 2. Open the file. Android asks to allow installing from your browser or file app: allow it for this install. Play Protect may say it does not know the app; choose *Install anyway* (the app is not on Google Play).
-3. Open **Little Kanban**, add one thing you are doing, tap **Start**.
+3. Open **Little Kanban**, tap **＋ To-do**, write one thing, tap **Start 20 min now**.
 
 Later versions install over this one and keep your board (same signing key). All versions: [Releases](https://github.com/jacekkotowski/apk-kanban/releases).
 
 ## What it does
 
-- **Doing first:** up to three cards, the first one large, with its next small step and one **Start** button that starts 20 minutes at once (**Other length**: 10, 20, 50 minutes or a stopwatch, for that one focus).
+- **Doing first:** the first card is large, with its next small step and one **Start 20 min** button; the others are slim rows. (10, 50 minutes and a stopwatch are in the card, under More.)
+- **One card while you work (0.7):** during a focus the screen shows only that card, the time left in large digits, and Pause, Stop, Finish. At the end: **20 min more**, **Break 5 min** (it rings too), Finish, or back to Doing; "What did you do?" is optional.
 - **Four columns by role:** Later, Waiting, Doing, Finished. Rename, reorder, add more.
-- **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging (the board pans slowly when you move towards the edge and faster in the last strip, with a tick for each column), or by buttons. Every change has a 4-second **Undo**.
+- **Move cards** by swipe (a swipe means something by column: right finishes a Doing card, left sends it to Later, a long swipe left sends it to Waiting; a word shows behind the card and a short tick marks the threshold; the Doing screen swipes too), by holding and dragging (the board pans slowly when you move towards the edge and faster in the last strip, with a tick for each column), or by buttons. Every change has an **Undo** for eight seconds.
 - **Waiting** asks quietly what the card waits on, and offers **Split into steps** to split off a step you can do now. **Split** a big card into steps; steps share a colour and the parent shows "2/5".
-- **Deadline (0.7), optional:** Today, Tomorrow or Pick a day, or just write or say it: "Pay the gas bill by Friday". The day before and on the day the card shows at the top of Doing. No alarm.
-- **Honest focus time:** only real time is logged; stopping early is fine.
+- **Deadline (0.7), optional:** Today, Tomorrow or Pick a day, or just write or say it: "Pay the gas bill by Friday". From the day before, the card shows on Doing, right after the first one. No alarm.
+- **Honest focus time:** only real time is logged; stopping early is fine. The end rings on time, also when the phone is locked (an exact alarm since 0.7).
 - **Statistics** behind the menu: focus time, finished, typical time to finish. No scores, no streaks.
 - **Backup, restore and export** (JSON, Markdown, CSV) to a place you choose; the backup includes voice notes. The app has no internet permission; for the words of a voice note it asks the phone's own speech recognizer, which works on the phone when it can (on-device), else it is the phone's speech service.
 - **Quick capture:** **＋ To-do** at the bottom of Doing, or + on the widget: write it, then Save to the top of Later or **Start 20 min now**; **🎤 Say it**, or 🎤 on the widget, records a short note in English: your words become the card (on the phone, Android 13 or newer), the recording is kept in the card and in the backup; 🎤 beside the note of any card adds to that card (DRED, about 10 KB a minute; 64-bit phones); Share text from any app to Little Kanban and it lands at the top of Later; press and hold the app icon for **Add to Later**; **Note a thought** during a focus saves a distraction without stopping the timer.
@@ -34,14 +35,14 @@ Later versions install over this one and keep your board (same signing key). All
 - **Weekly review** (menu): about 10 minutes, four pages: what you finished, what is waiting, what to keep in Doing and three things for next week, and cards nobody touched for 30 days. A quiet line on your review day, no notification.
 - **Home-screen widget (0.5.0):** your first card in Doing with a **Start** button; while a focus runs, its clock and **Stop**. Add it: press and hold the home screen, Widgets, Little Kanban. The clock is drawn by Android, so it costs no battery.
 - **Notes in Markdown (0.5):** paste or type a note; a longer note folds with its triangle, lines starting with # are sections that fold, - and 1. make lists; **Edit** changes it. A long text pasted, typed or dictated into an add field gives a title (its beginning) and a note (the whole text).
-- Pinch for card size; follows the phone's font size; dark theme; screen-reader labels; a button for every gesture.
+- Easy to read: 16 px or more and a contrast of 7:1 or more for what you read and tap, in the light and the dark theme. Pinch for card size; follows the phone's font size; screen-reader labels; a button for every gesture.
 
 ## Help test it
 
 Version 0.3.0 has been used on one phone by its author; 0.5.0 was released before a phone test. Neither has been tried widely. Especially useful to hear:
 - Does the swipe feel right: does a flick move a card when you mean it and never when you scroll? Is the word behind the card clear?
 - Is the small haptic tick noticeable but not annoying?
-- Does one-tap Start feel right? Is the question "What did you do?" after a focus welcome or a nuisance?
+- Does one-tap Start feel right? Does the end of a focus ring on time with the phone locked? Is the question "What did you do?" welcome or a nuisance?
 - When a card goes to Waiting, is "Split into steps" useful or in the way?
 - Does the drag across columns feel controllable (the slow and fast pan, the tick for each column)? Do the pans by finger in the gutters and headers also feel too fast?
 - Does sharing to Little Kanban work from your browser and from Gmail (title, link in the note)?

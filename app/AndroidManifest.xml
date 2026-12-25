@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="26" android:versionName="0.7.0-beta1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="27" android:versionName="0.7.0-beta2">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM"/><!-- the timer rings on time also while the phone sleeps; given at install, nothing is asked (PLAN.md 18) -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/><!-- the same on Android 12 -->
   <uses-permission android:name="android.permission.READ_CALENDAR"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <queries><!-- the speech recognizer for voice notes (PLAN.md 15); without this Android 11+ hides it from the app -->

@@ -1,16 +1,17 @@
 #!/bin/bash
 # Runs inside the emulator job: first the upgrade test (previous release -> this APK), then a clean install of this APK.
-# The app opens on the Doing screen: add a card there, start a focus with one tap on "Start 20 min" (no question, no choice),
-# check the header chip (hidden on the Doing screen, shown on the board view), stop the focus, answer the quiet "What did you do?" note with "smoke memo"
-# and look for it in the Log of the card panel, split the card into two steps, then look at the board view.
-# Pictures: smoke.png (the Doing screen at start, empty), smoke_doing.png (one card in Doing),
-# smoke_timer.png (a focus running, the chip in the header), smoke_running.png (the Doing card while it runs), smoke_stopped.png (after Stop, with the note),
-# smoke_memo.png (the card panel with the Log line and the memo),
-# smoke_split_editor.png (the split editor with two steps typed), smoke_split.png (the parent on the Doing screen after the split), smoke_board.png (the full board, with the two steps in Later),
-# smoke_next_step.png (back on Doing: the parent shows "Next step: Write draft"), smoke_stats.png (menu, Statistics: the first row), smoke_step_started.png (Start on the parent started its first step, which moved into Doing above it).
+# The app opens on an empty Doing: To-do writes a card, a tap brings it to Doing, one tap on "Start 20 min" starts (no question). While it runs only
+# that card is on the screen; its alarm must be exact; the board shows the chip; the phone's Back goes from the board to Doing. After more than a minute: Stop,
+# "What did you do?" with "smoke memo", which must be in the card's Log. Then swipe, Waiting, the split into two steps, the board, sharing, a deadline,
+# voice notes, statistics, the large font, help, the review, the dark theme, Back out of the app, and a note in Markdown.
+# BELL=true (a manual run with "bell" ticked) also waits for the end of a 5 minute break with the phone asleep and prints how late it rang.
+# Pictures, in this order: smoke.png (empty Doing), smoke_doing.png (one card), smoke_running.png (the focus), smoke_timer.png (the board with the chip),
+# smoke_stopped.png (the end of the focus), smoke_memo.png (the card with its Log open), smoke_swiped.png, smoke_undone.png, smoke_waiting_note.png,
+# smoke_split_editor.png, smoke_split.png (Doing with the parent), smoke_board.png (the two steps in Later), smoke_next_step.png, smoke_share.png,
+# smoke_quick_add.png, smoke_due.png (due tomorrow, on Doing), smoke_voice.png (a card with two voice notes), smoke_stats.png,
+# smoke_step_started.png (the focus on the first step), smoke_font.png (the same at font size 1.5), smoke_help.png, smoke_review1.png to smoke_review4.png,
+# smoke_dark_focus.png, smoke_dark_doing.png, smoke_dark_stats.png, smoke_light_again.png, smoke_note.png (a folded heading), smoke_note_open.png.
 # logcat.txt is the log.
-# smoke_share.png (the board after sharing "Buy stamps"), smoke_font.png (font size 1.5), smoke_help.png (How it works), smoke_review1.png to smoke_review4.png (the four pages of the weekly review), smoke_dark_doing.png and smoke_dark_stats.png (night mode on), smoke_light_again.png (back to day mode),
-# smoke_note.png (the card panel with a note whose heading is folded), smoke_note_open.png (the section unfolded), smoke_quick_add.png (the board after + in the Doing header), smoke_voice.png (a card with two voice notes).
 cd "$(dirname "$0")/.."
 . tests/lib.sh
 FAIL=0
@@ -24,10 +25,24 @@ sleep 15
 adb exec-out screencap -p > smoke.png
 SIZE=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
 
-# The app opens on Doing, which is empty on a clean install.
+# The two header buttons keep their places in every view; the first is found by its name once.
+VIEWPOS=$(find_text 'Show the full board'); [ -n "$VIEWPOS" ] || VIEWPOS="$((W * 64 / 100)) $((H * 7 / 100))"
+MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))"
+
+# To-do at the bottom of Doing opens its sheet with the field focused (the label is tapped too in case the key events miss it); Enter saves to the top of Later.
+todo() {
+  AP=$(find_text 'To-do: add to Later'); [ -n "$AP" ] || { echo "Doing has no To-do button"; FAIL=1; show_ui "Doing"; return; }
+  adb shell input tap $AP; sleep 2
+  CT=$(find_once 'What is there to do.'); [ -n "$CT" ] && adb shell input tap $CT && sleep 1
+  adb shell input text "$1"; adb shell input keyevent 66; sleep 3
+}
+
+# The app opens on Doing, which is empty on a clean install: a to-do goes to Later, and Doing offers it.
 if [ -z "$(find_text 'Pick one thing to do')" ]; then echo "The app does not open on the empty Doing screen"; FAIL=1; fi
-add_doing "Smoke%stest%scard"
-Q=$(find_text '[^"]*Smoke test card[^"]*')
+todo "Smoke%stest%scard"
+PK=$(find_text 'Do this now: Smoke test card')
+if [ -n "$PK" ]; then adb shell input tap $PK; sleep 2; else echo "The first to-do is not offered on the empty Doing screen"; FAIL=1; show_ui "Doing after the first to-do"; fi
+Q=$(find_text '[^"]*Smoke test card[^"]*Open the card')
 if [ -z "$Q" ]; then echo "The added card is not on the Doing screen"; FAIL=1; fi
 adb exec-out screencap -p > smoke_doing.png
 
@@ -43,58 +58,72 @@ if [ -n "$WD" ]; then
   if echo "$WD" | grep -q "pl.littlekanban/.*NextWidget"; then echo "Widget provider is listed by dumpsys appwidget"; else echo "Note: pl.littlekanban/.NextWidget is not in dumpsys appwidget (the image may list providers differently)"; fi
 else echo "Note: dumpsys appwidget gave nothing on this image"; fi
 
-# Start: one tap on "Start 20 min" starts at once (no first-step question, no choice of lengths).
-# While a focus runs and its card is on the Doing screen, the header chip is hidden (the time shows once, in the card);
-# the chip belongs to the board view, so it is looked for there (smoke_timer.png) and the app then goes back to Doing.
-VIEWPOS="$((W * 71 / 100)) $((H * 7 / 100))" # the header icon (Doing <-> board) is at the same place in both views
+# Only when asked for (BELL=true): the end of a 5 minute break with the phone asleep. The screen is off and Doze is forced, so an alarm that is not
+# exact would wait. The focus timer sets its alarm with the same call (TimerAlarm.set).
+bell() {
+  adb shell input tap $1; B0=$(adb shell date +%s | tr -d '\r'); sleep 2
+  adb exec-out screencap -p > smoke_break.png
+  adb shell dumpsys battery unplug; adb shell input keyevent 223; sleep 2; adb shell dumpsys deviceidle force-idle
+  RANG=""; LEFT=600
+  while [ -z "$RANG" ] && [ $LEFT -gt 0 ]; do
+    if adb shell dumpsys notification --noredact | grep -q "Break over"; then RANG=1; else sleep 2; fi
+    NOW=$(adb shell date +%s | tr -d '\r'); LEFT=$((B0 + 600 - NOW))
+  done
+  echo "Doze state at the end: $(adb shell dumpsys deviceidle get deep)"
+  if [ -n "$RANG" ]; then echo "BELL: the break's end was announced $((NOW - B0 - 300)) s after its time (looked every 2 to 3 s), screen off, Doze forced"; else echo "BELL: no announcement 5 minutes after the end of the break"; FAIL=1; fi
+  adb shell dumpsys deviceidle unforce > /dev/null; adb shell dumpsys battery reset; adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard; sleep 3
+}
+
+# Start: one tap on "Start 20 min" starts at once, and only this card stays on the screen, without the header chip (the chip belongs to the board view).
 S=$(find_text '(Start 20 min|Start focus 20 min on Smoke test card)')
 if [ -n "$S" ]; then
-  adb shell input tap $S; sleep 3
-  if [ -n "$(find_once '[^"]*first 10-minute step[^"]*')" ]; then echo "Start still asks for a first step"; FAIL=1; fi
-  if true; then
-    adb exec-out screencap -p > smoke_running.png
-    if [ -n "$(python3 tests/chip.py smoke_running.png)" ]; then echo "The header chip shows on the Doing screen while the card with the timer is on it"; FAIL=1; fi
-    adb shell input tap $VIEWPOS; sleep 2 # the board view
-    # The page's accessibility tree can lag behind it, so the chip is looked for in the screenshot (tests/chip.py).
-    CH=""
-    for i in 1 2 3 4 5; do
-      adb exec-out screencap -p > smoke_timer.png
-      CH=$(python3 tests/chip.py smoke_timer.png); [ -n "$CH" ] && break
-      sleep 3
-    done
-    if [ -n "$CH" ]; then
-      adb shell input tap $VIEWPOS; sleep 2 # back to Doing
-      # Stop sits in the running Doing card: tried by name once, else by its place (about 70 % across and 30 % down now that the Today line is hidden at zero; the first card has one line and no first step).
-      ST=$(find_once '(Stop|Stop focus and log the time)')
-      [ -n "$ST" ] || ST="$((W * 70 / 100)) $((H * 30 / 100))"
-      adb shell input tap $ST; sleep 2
-      adb exec-out screencap -p > smoke_stopped.png
-      # The quiet note after the focus: "What did you do?" with one optional field. Type a memo, Enter saves it; the Log of the card panel then shows it.
-      MI=$(find_text '([^"]* done\. )?What did you do\?') # the question is the label of the field: tapping it puts the cursor there
-      if [ -n "$MI" ]; then
-        adb shell input tap $MI; sleep 1
-        adb shell input text "smoke%smemo"; sleep 1
-        show_ui "the note with the memo typed"
-        MS=$(find_text '(Save|Save what you did)')
-        if [ -n "$MS" ]; then adb shell input tap $MS; else echo "The after-focus note has no Save button on screen"; FAIL=1; adb shell input keyevent 66; fi
-        sleep 2
-        MC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$MC" ] || MC="$((W * 50 / 100)) $((H * 17 / 100))"
-        adb shell input tap $MC; sleep 2
-        adb exec-out screencap -p > smoke_memo.png
-        if [ -z "$(find_text '[^"]*smoke memo[^"]*')" ]; then echo "The memo typed in the after-focus note is not in the Log of the card panel (see smoke_memo.png)"; FAIL=1; show_ui "card panel after the memo"; fi
-        CC=$(find_once 'Close the card'); if [ -n "$CC" ]; then adb shell input tap $CC; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
-      else echo "No What did you do? note after Stop"; FAIL=1; fi
+  adb shell input tap $S; T0=$(date +%s); sleep 3
+  adb exec-out screencap -p > smoke_running.png
+  if [ -z "$(find_text 'Stop focus and log the time')" ]; then echo "The focus does not show its card with Stop"; FAIL=1; show_ui "a running focus"; fi
+  if [ -n "$(python3 tests/chip.py smoke_running.png)" ]; then echo "The header chip shows on the Doing screen while the focus is on it"; FAIL=1; fi
+  # The bell of the 20 minutes: an exact alarm has no window to be late in.
+  AL=$(adb shell dumpsys alarm | tr -d '\r' | grep -A2 'tag=.*pl.littlekanban/.TimerAlarm' | grep 'window=')
+  if echo "$AL" | grep -q 'window=0 '; then echo "The timer's alarm is exact:$AL"; else echo "The timer's alarm is not exact, it may ring late:$AL"; FAIL=1; adb shell dumpsys alarm | grep -A3 "littlekanban" | head -20; fi
+  adb shell input tap $VIEWPOS; sleep 2 # the board view
+  # The page's accessibility tree can lag behind it, so the chip is looked for in the screenshot (tests/chip.py).
+  CH=""
+  for i in 1 2 3 4 5; do
+    adb exec-out screencap -p > smoke_timer.png
+    CH=$(python3 tests/chip.py smoke_timer.png); [ -n "$CH" ] && break
+    sleep 3
+  done
+  if [ -z "$CH" ]; then echo "The timer chip did not appear on the board view after starting a focus"; FAIL=1; adb shell cat /sdcard/ui.xml > smoke_ui.xml; fi
+  adb shell input keyevent 4; sleep 2 # the phone's Back: from the board to Doing, the app stays
+  if [ -z "$(find_text 'Stop focus and log the time')" ]; then echo "Back on the board did not bring Doing back"; FAIL=1; show_ui "after Back on the board"; adb shell am start -n pl.littlekanban/.MainActivity > /dev/null; sleep 4; fi
+  while [ $(($(date +%s) - T0)) -lt 70 ]; do sleep 3; done # a focus of a minute or more is asked about; a shorter one was a slip
+  ST=$(find_text 'Stop focus and log the time'); [ -n "$ST" ] || ST="$((W * 73 / 100)) $((H * 69 / 100))"
+  adb shell input tap $ST; sleep 2
+  adb exec-out screencap -p > smoke_stopped.png
+  # The end of the focus on the same card: "What did you do?" is one optional field; Enter keeps the words. The Log of the card then shows them.
+  MI=$(find_text 'What did you do\?') # the question is the label of the field: tapping it puts the cursor there
+  if [ -n "$MI" ]; then
+    adb shell input tap $MI; sleep 1
+    adb shell input text "smoke%smemo"; adb shell input keyevent 66; sleep 2
+    BK=$(find_text 'Break 5 min')
+    if [ "$BELL" = true ] && [ -n "$BK" ]; then bell "$BK"
     else
-      echo "The timer chip did not appear on the board view after starting a focus"; FAIL=1
-      adb shell cat /sdcard/ui.xml > smoke_ui.xml
+      BD=$(find_text 'Back to Doing'); if [ -n "$BD" ]; then adb shell input tap $BD; sleep 2; else echo "The end of the focus has no Back to Doing"; FAIL=1; show_ui "the end of the focus"; fi
     fi
-  fi
+    MC=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$MC" ] || MC="$((W * 50 / 100)) $((H * 17 / 100))"
+    adb shell input tap $MC; sleep 2
+    LG=$(find_text 'Log · [^"]*'); [ -n "$LG" ] || LG="$((W * 30 / 100)) $((H * 94 / 100))"
+    adb shell input tap $LG; sleep 2 # the log is one folded line
+    adb exec-out screencap -p > smoke_memo.png
+    if [ -z "$(find_text '[^"]*smoke memo[^"]*')" ]; then echo "The words typed at the end of the focus are not in the Log of the card (see smoke_memo.png)"; FAIL=1; show_ui "the card after the memo"; fi
+    adb shell input keyevent 4; sleep 2 # the phone's Back closes the card, and the app stays
+    if [ -z "$(find_text 'Show the full board')" ]; then echo "Back did not close the card, or it left the app"; FAIL=1; show_ui "after Back on a card"; adb shell am start -n pl.littlekanban/.MainActivity > /dev/null; sleep 4; fi
+  else echo "No What did you do? after a focus of more than a minute"; FAIL=1; show_ui "after Stop"; fi
 else
   echo "The Doing card has no Start 20 min button"; FAIL=1
 fi
 
 # Swipe: a fast swipe right (120 ms) on the Doing card finishes it (the bar says "Finished", the card has left Doing); Undo brings it back.
-# One screen dump after the swipe answers both questions, because the bar lasts only 4 s; Undo is then tapped at once (its place from the dump, else by position).
+# One screen dump after the swipe answers both questions, because the bar lasts only 8 s; Undo is then tapped at once (its place from the dump, else by position).
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card'); [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
 CY=${C#* }
 adb shell input swipe $((W * 15 / 100)) $CY $((W * 85 / 100)) $CY 120; sleep 1
@@ -131,13 +160,13 @@ if [ -z "$(find_text '[^"]*Smoke test card[^"]*Open the card')" ]; then echo "Un
 
 show_ui "before the split"
 # Split the card into two steps: tap the card, More, Split into steps, type two steps (Enter moves to the next row, Enter in the last row closes the keyboard), Accept.
-# Each step is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").
+# Each button is looked for by name, else by its place on the 320 by 640 screen. smoke_split.png: the Doing screen with the parent (a stripe and a badge in the family colour, "0/2").
 C=$(find_text '[^"]*Smoke test card[^"]*Open the card')
 [ -n "$C" ] || C="$((W * 50 / 100)) $((H * 17 / 100))"
 adb shell input tap $C; sleep 2
 MO=$(find_text 'More actions'); [ -n "$MO" ] || MO="$((W * 81 / 100)) $((H * 83 / 100))"
 adb shell input tap $MO; sleep 2
-adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # the card panel has grown (Log, Other length): scroll it so that the buttons of More are on screen
+adb shell input swipe $((W * 50 / 100)) $((H * 85 / 100)) $((W * 50 / 100)) $((H * 40 / 100)) 300; sleep 1 # scroll the card so that the buttons of More are on screen
 SP=$(find_text 'Split this card into smaller steps'); [ -n "$SP" ] || SP="$((W * 50 / 100)) $((H * 84 / 100))"
 adb shell input tap $SP; sleep 2
 S1=$(find_text 'Step 1'); [ -n "$S1" ] || S1="$((W * 41 / 100)) $((H * 31 / 100))"
@@ -153,7 +182,7 @@ N=$(python3 tests/stripe.py smoke_split.png)
 if [ "${N:-0}" -lt 600 ]; then echo "The split parent does not show its family stripe and badge (family-colour pixels: ${N:-0})"; FAIL=1; fi
 if [ -z "$(find_once '[^"]*0 of 2 steps finished[^"]*')" ]; then echo "Note: the page text 0 of 2 steps finished was not found in the accessibility tree (it can lag; look at smoke_split.png)"; fi
 
-# The header icon opens the full board; the parent card must be in Doing ("1 / 3").
+# Board in the header opens the full board; the parent card must be in Doing ("1 / 3").
 adb shell input tap $VIEWPOS; sleep 2
 adb exec-out screencap -p > smoke_board.png
 # the board view shows the two steps in Later, each with the family stripe and badge, and no timer chip
@@ -175,20 +204,14 @@ adb exec-out screencap -p > smoke_share.png
 if [ -z "$(find_text '[^"]*Buy stamps[^"]*')" ]; then echo "The shared text did not become a card in Later (see smoke_share.png)"; FAIL=1; fi
 adb shell input tap $VIEWPOS; sleep 2 # back to Doing
 
-# The to-do with no fuss (PLAN.md 15, 17): "To-do" at the bottom of Doing opens a sheet with its field focused; Enter saves to the top of Later.
-# "by tomorrow" in the words is its deadline: the card is then also in the rows at the top of Doing (smoke_due.png).
-AP=$(find_text 'To-do: add to Later')
-if [ -n "$AP" ]; then
-  adb shell input tap $AP; sleep 2
-  CT=$(find_once 'What is there to do.'); [ -n "$CT" ] && adb shell input tap $CT && sleep 1 # the sheet focuses its field itself; the label is tapped too in case the key events miss it
-  adb shell input text "Pay%sthe%sgas%sbill%sby%stomorrow"; adb shell input keyevent 66; sleep 3
-  adb shell input tap $VIEWPOS; sleep 2 # the board view
-  adb exec-out screencap -p > smoke_quick_add.png
-  if [ -z "$(find_text '[^"]*Pay the gas bill[^"]*')" ]; then echo "The to-do from + in the Doing header is not in Later (see smoke_quick_add.png)"; FAIL=1; show_ui "board after the quick add"; fi
-  adb shell input tap $VIEWPOS; sleep 2 # back to Doing
-  adb exec-out screencap -p > smoke_due.png
-  if [ -n "$(find_text 'Pay the gas bill by tomorrow, due tomorrow. Open the card')" ]; then echo "The spoken day is the deadline: due tomorrow, at the top of Doing"; else echo "The deadline is not at the top of Doing (see smoke_due.png)"; FAIL=1; show_ui "Doing with a deadline"; fi
-else echo "Doing has no To-do button"; FAIL=1; show_ui "Doing"; fi
+# "by tomorrow" in the words of a to-do is its deadline: the card is in Later and, from the day before, also on Doing (smoke_due.png).
+todo "Pay%sthe%sgas%sbill%sby%stomorrow"
+adb shell input tap $VIEWPOS; sleep 2 # the board view
+adb exec-out screencap -p > smoke_quick_add.png
+if [ -z "$(find_text '[^"]*Pay the gas bill[^"]*')" ]; then echo "The to-do is not in Later (see smoke_quick_add.png)"; FAIL=1; show_ui "board after the to-do"; fi
+adb shell input tap $VIEWPOS; sleep 2 # back to Doing
+adb exec-out screencap -p > smoke_due.png
+if [ -n "$(find_text 'Pay the gas bill by tomorrow, due tomorrow. Open the card')" ]; then echo "The day in the words is the deadline: due tomorrow, and on Doing"; else echo "The deadline is not on Doing (see smoke_due.png)"; FAIL=1; show_ui "Doing with a deadline"; fi
 
 # A voice note (PLAN.md 15, 17): one tap on 🎤 Say it, 3 s from the emulator's microphone (silence), Stop. The emulator has no speech
 # recognizer, so the card is "Voice note HH:MM" in Later; its panel plays the DRED sound back. Checks: no crash, the card, Play (smoke_voice.png).
@@ -226,7 +249,6 @@ if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then
 grep -E "kanban.*voice|libdred|UnsatisfiedLink" logcat_voice.txt | head -10
 
 # Menu, Statistics: the first row (Focus time, Finished, Doing now, Waiting now, Typical time to finish) is on the screen.
-MENUPOS="$((W * 89 / 100)) $((H * 7 / 100))" # the menu icon, last in the header
 adb shell input tap $MENUPOS; sleep 2
 SB=$(find_text 'Statistics')
 if [ -n "$SB" ]; then adb shell input tap $SB; sleep 3; else echo "The menu has no Statistics entry"; FAIL=1; adb exec-out screencap -p > smoke_menu.png; fi
@@ -236,16 +258,16 @@ if [ -z "$(find_once '[^"]*Typical time to finish[^"]*')" ]; then echo "Note: Ty
 # the sheet is taller than the screen, so its Close at the foot may be out of view: tap the dimmed area above it (the top Close is used when it is found)
 CS=$(find_once 'Close statistics'); if [ -n "$CS" ]; then adb shell input tap $CS; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 
-# Start on the parent acts on its first step: one tap starts it, the step moves into Doing above the parent and the focus runs on it.
+# Start on the parent acts on its first step: one tap starts it, the step moves into Doing above the parent and only the step is on the screen.
 GO=$(find_text '(Start 20 min|Start focus 20 min on the next step: Write draft)')
 if [ -n "$GO" ]; then
   adb shell input tap $GO; sleep 3
   adb exec-out screencap -p > smoke_step_started.png
-  if [ -z "$(find_text '[^"]*Write draft[^"]*Open the card')" ]; then echo "The first step did not move into Doing when it was started"; FAIL=1; fi
+  if [ -z "$(find_text 'Write draft[^"]*Open the card')" ]; then echo "The focus is not on the first step"; FAIL=1; show_ui "a focus on a step"; fi
 else echo "The parent has no Start for its next step"; FAIL=1; fi
 adb exec-out screencap -p > smoke_end.png
 
-# The phone's font size: the text zoom is the pinch density times the font scale (smoke_font.png, 1.5 times; look at it: the text is larger and nothing is cut off).
+# The phone's font size: the text zoom is the pinch density times the font scale (smoke_font.png, 1.5 times; look at it: the text is larger, the clock still fits and nothing is cut off).
 adb shell settings put system font_scale 1.5; sleep 4
 adb exec-out screencap -p > smoke_font.png
 adb shell settings put system font_scale 1.0; sleep 3
@@ -275,8 +297,14 @@ if [ -n "$RB" ]; then
   CR=$(find_once 'Close the weekly review'); if [ -n "$CR" ]; then adb shell input tap $CR; else adb shell input tap $((W * 50 / 100)) $((H * 7 / 100)); fi; sleep 2
 else echo "The menu has no Weekly review entry"; FAIL=1; adb exec-out screencap -p > smoke_menu_review.png; fi
 
-# Dark theme: the Doing screen and Statistics (smoke_dark_doing.png, smoke_dark_stats.png). The page background must be the dark one and the family stripe the dark colour.
+# Dark theme: the focus on the step, then Doing and Statistics (smoke_dark_focus.png, smoke_dark_doing.png, smoke_dark_stats.png). The page background must be
+# the dark one and the family stripe the dark colour.
 adb shell cmd uimode night yes; sleep 5
+adb exec-out screencap -p > smoke_dark_focus.png
+N=$(python3 tests/stripe.py smoke_dark_focus.png)
+if [ "${N:-0}" -lt 400 ]; then echo "The dark focus screen does not show the family stripe and badge (family-colour pixels: ${N:-0})"; FAIL=1; fi
+ST=$(find_text 'Stop focus and log the time'); if [ -n "$ST" ]; then adb shell input tap $ST; sleep 2; else echo "The focus on the step has no Stop in the dark theme"; FAIL=1; show_ui "the focus in the dark theme"; fi
+BD=$(find_text 'Back to Doing'); if [ -n "$BD" ]; then adb shell input tap $BD; sleep 2; fi
 adb exec-out screencap -p > smoke_dark_doing.png
 D=$(python3 tests/dark.py smoke_dark_doing.png dark)
 if [ "${D:-0}" -lt 25 ]; then echo "The Doing screen is not dark after switching the phone to night mode (dark background share: ${D:-0} %)"; FAIL=1; fi
@@ -293,6 +321,11 @@ adb shell cmd uimode night no; sleep 4
 adb exec-out screencap -p > smoke_light_again.png
 L=$(python3 tests/dark.py smoke_light_again.png light)
 if [ "${L:-0}" -lt 25 ]; then echo "The Doing screen is not light again after leaving night mode (light background share: ${L:-0} %)"; FAIL=1; fi
+
+# The phone's Back with nothing open leaves the app; opened again it is on Doing as before.
+adb shell input keyevent 4; sleep 2
+if adb shell dumpsys activity activities | grep -m1 "ResumedActivity" | grep -q "pl.littlekanban"; then echo "Back on Doing does not leave the app"; FAIL=1; fi
+adb shell am start -n pl.littlekanban/.MainActivity > /dev/null; sleep 5
 
 # The card note in Markdown (PLAN.md 13): type a heading and a line into the note of Smoke test card, close the panel, open it again.
 # The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
