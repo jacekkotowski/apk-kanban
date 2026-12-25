@@ -367,7 +367,7 @@ adb shell am start -n pl.littlekanban/.MainActivity > /dev/null; sleep 5
 # The heading is a folded section (smoke_note.png: its name shows, the line under it does not); a tap unfolds it (smoke_note_open.png).
 # The parent is matched by its own label ("#2, Smoke test card, in Doing"): its steps carry the family name "Smoke test card" too.
 # An empty field is not in the screen dump, so the note is reached from the keyboard: the panel takes the focus when it opens,
-# and Tab goes to the title, Close, the first step, Deadline, then the note (the panel's order).
+# and Tab goes to the title, Share, Close, the first step, Deadline, then the note (the panel's order).
 PARENT='#[0-9]*, Smoke test card, in [^"]*Open the card'
 # Closing with the keyboard open: its Close button is then behind the keyboard and a tap at the top can land in the tall panel,
 # so Escape closes it (the page's own key for the top sheet; the panel saves on close); Close or the top tap only if it is still open.
@@ -380,7 +380,7 @@ close_card() {
 NC=$(find_text "$PARENT")
 if [ -n "$NC" ]; then
   adb shell input tap $NC; sleep 2
-  for i in 1 2 3 4 5; do adb shell input keyevent 61; done; sleep 1
+  for i in 1 2 3 4 5 6; do adb shell input keyevent 61; done; sleep 1
   adb shell input text "'#%sSmoke%snotes'"; adb shell input keyevent 66; adb shell input text "folded%sline"; sleep 1
   close_card
   if [ -n "$(find_once 'Close the card')" ]; then echo "The card panel did not close after typing the note"; FAIL=1; show_ui "card panel after typing the note"; fi
