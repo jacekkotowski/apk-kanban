@@ -3,7 +3,9 @@ package pl.littlekanban;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
+import android.widget.Chronometer;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -11,12 +13,14 @@ import android.widget.Toast;
 /**
  * The widget's microphone (PLAN.md section 15): a small window that records a voice note and saves it to the top of Later without
  * opening the app. It stops by itself after a pause (VoiceNote.Stopper), on Stop, or when the person leaves it; Cancel or Back throws it away.
+ * "Long note" (PLAN.md 19) is for a longer speech: pauses no longer end it, the screen stays on, and the clock shows how long it is.
  * Not exported: only the widget's own PendingIntent opens it.
  */
 public class VoiceActivity extends Activity {
     private static final int REQ_MIC = 1;
     private Voice voice;
     private boolean ended;
+    private long startedAt;
 
     private int id(String name) { return getResources().getIdentifier(name, "id", getPackageName()); }
 
@@ -24,7 +28,8 @@ public class VoiceActivity extends Activity {
         super.onCreate(b);
         setContentView(getResources().getIdentifier("voice", "layout", getPackageName()));
         setFinishOnTouchOutside(false);
-        findViewById(id("v_stop")).setOnClickListener(v -> { if (voice != null) { voice.stop(); say("Saving…"); v.setEnabled(false); } });
+        findViewById(id("v_stop")).setOnClickListener(v -> { if (voice != null) { voice.stop(); saving(); } });
+        findViewById(id("v_long")).setOnClickListener(v -> longNote());
         findViewById(id("v_cancel")).setOnClickListener(v -> cancel());
         if (!Voice.available()) { end("Voice notes need a phone with a 64-bit processor"); return; }
         if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) start();
@@ -38,9 +43,29 @@ public class VoiceActivity extends Activity {
         else end("The microphone is not allowed: nothing recorded");
     }
 
+    private void saving() {
+        say("Saving…");
+        findViewById(id("v_stop")).setEnabled(false);
+        findViewById(id("v_long")).setVisibility(View.GONE);
+        ((Chronometer) findViewById(id("v_clock"))).stop();
+    }
+
     private void say(String t) { ((TextView) findViewById(id("v_text"))).setText(t); }
 
+    private void longNote() {
+        if (voice == null) return;
+        voice.longer();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the screen going off would end it (onStop)
+        findViewById(id("v_long")).setVisibility(View.GONE);
+        say("Long note. Pauses are fine. Tap Stop when you are done, at most 10 minutes.");
+        Chronometer clock = findViewById(id("v_clock"));
+        clock.setBase(startedAt);
+        clock.setVisibility(View.VISIBLE);
+        clock.start();
+    }
+
     private void start() {
+        startedAt = SystemClock.elapsedRealtime();
         voice = new Voice(getApplicationContext(), new Voice.Listener() {
             @Override public void level(float l) { ((ProgressBar) findViewById(id("v_level"))).setProgress(Math.round(l * 100)); }
             @Override public void done(String text, String why, byte[] dred, long ms) {

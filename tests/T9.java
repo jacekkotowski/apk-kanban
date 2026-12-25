@@ -9,8 +9,9 @@ final class T9 {
 
     static final long NOW = 5_000_000L; // elapsedRealtime of the moment
     static void eq(String n, Object w, Object g) { T.eq(n, w, g); }
+    static void ok(String n, boolean c) { T.eq(n, true, c); }
 
-    static void run() { rows(); clocks(); edges(); lengths(); fits(); }
+    static void run() { rows(); clocks(); edges(); lengths(); fits(); high(); }
 
     static List<WidgetModel.Card> doing(WidgetModel.Card... c) { List<WidgetModel.Card> l = new ArrayList<>(); for (WidgetModel.Card k : c) l.add(k); return l; }
     static WidgetModel.Card card(long id, String title, String next, String step) { return new WidgetModel.Card(id, title, next, step); }
@@ -120,6 +121,24 @@ final class T9 {
         eq("free time of 20 minutes keeps it", 20, WidgetModel.minutes(Free.FREE, 20, 10));
         eq("busy time does not shorten the length", 20, WidgetModel.minutes(Free.BUSY, 0, 10));
         eq("the rest of the day does not shorten the length", 20, WidgetModel.minutes(Free.REST, 0, 10));
+    }
+
+    /** The high form of the widget: when, and what its button says. */
+    static void high() {
+        ok("a cell of 100 dp keeps the low form", !WidgetModel.high(100, 1.18f));
+        ok("two cells (from 120 dp) give the buttons a row of their own", WidgetModel.high(120, 1.18f));
+        ok("with a font 1.3 times as large it needs more height", !WidgetModel.high(120, 1.18f * 1.3f) && WidgetModel.high(134, 1.18f * 1.3f));
+        ok("a launcher that names no size gets the low form", !WidgetModel.high(0, 1.18f));
+        WidgetModel.View ready = WidgetModel.build(doing(card(3, "Write report", null, null)), null, 20, NOW), run = WidgetModel.build(doing(), open(true, 1200, 300, true), 20, NOW);
+        eq("the high form says how long Start is, shorter where there is less room", "[Start 20 min, ▶ 20 min, Start]", java.util.Arrays.toString(WidgetModel.labels(ready, 20)));
+        eq("another length is named as before", "[Start 10 min]", java.util.Arrays.toString(WidgetModel.labels(WidgetModel.build(doing(card(3, "Write report", null, null)), null, 10, NOW), 10)));
+        eq("a parent's Start opens the app, so it promises no minutes", "[Start]", java.util.Arrays.toString(WidgetModel.labels(WidgetModel.build(doing(card(4, "Trip", null, "Book train")), null, 20, NOW), 20)));
+        eq("a running focus keeps Stop", "[Stop]", java.util.Arrays.toString(WidgetModel.labels(run, 20)));
+        for (float font : new float[]{0.85f, 1f, 1.3f, 2f}) for (int h = 60; h < 300; h++) if (WidgetModel.high(h, 1.18f * font)) {
+            WidgetModel.Fit f = WidgetModel.fit(run, h - WidgetModel.ROW, 1.18f * font, 50);
+            ok("the smallest high form (font " + font + ") still shows the title and a clock of 20 sp or more", f.lines >= 1 && f.clockSp >= 20);
+            break;
+        }
     }
 
     /** Roboto: a line is 1.18 of its text size. wide: the largest clock the width allows, in sp. */

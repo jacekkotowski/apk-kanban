@@ -864,3 +864,19 @@ Drawn on the PC by Android's own layout code (Robolectric with native graphics, 
 ### 18.9 A quick swipe
 
 The page took the time of a touch when its code ran, not when the finger moved, so on a busy computer a quick swipe looked slower than it was. Measured in desktop Chromium with a finger of 60 px in 80 ms: 8 of 32 swipes missed (6 of them with the processor busy), now 0 of 32. The page uses the time Android gives each touch (`e.timeStamp`). The test's finger sends exact times too: it needed up to 103 ms for its 80, so `swipe_feel.js` failed by chance.
+
+## 19. The widget with words, and a long note (2026-12-25, 0.7.0-beta3)
+
+His words: "Work on a widget. What functionalities would you add? Quick dictate task or record longer speech then it goes to notes. Pomodoro 20 min". The widget had 🎤, + and Start already. Three gaps were behind it:
+
+- **A longer speech could not be recorded:** a note ended after a pause of 1.5 s and at one minute. The 🎤 window now has **Long note**: pauses do not end it, only Stop or 10 minutes (about 100 KB in the backup, reasoned from 10 KB a minute). The words go through `Capture` as before: the beginning is the title, all of it is the note. One microphone, not two: a short task needs no choice. The screen stays on, because the screen going off ends a note; turning the phone no longer starts a second recording.
+- **Words after the first pause:** a recognizer may end its session at a pause. In a long note the next one is started and takes over the sound. The sound goes to it on its own thread with a minute of room, so a slow recognizer cannot hold up the microphone (before, it could after about 2 s). One that lasted under 2 s without a word is not followed.
+- **The buttons were signs and Start did not say 20 minutes.** Two cells high (`WidgetModel.high`) the widget has a row of buttons: **+ To-do**, **🎤 Say it**, **Start 20 min**, the words of the app's own dock. Where there is less room: "▶ 20 min", then "Start", then + and 🎤 without words. One cell high it is as before. A newly placed widget is two cells high; one already placed is pulled higher by its lower edge.
+
+No new permission, screen, setting or column.
+
+**Drawn on the PC** by Android's own layout code (as in 18.8): 1,700 layouts of the high form, 250 to 400 dp wide, font 0.85 to 2 times, five states. A text or button is cut only at 250 dp with the font doubled, in the paused state (10 layouts). At 350 dp and the usual font everything is shown with "Start 20 min".
+
+**Not tested:** a real launcher, and real speech: the emulator has no recognizer, so whether the words of a long note are complete is known only on the phone. The sound is kept whole either way.
+
+**Proposals, not built:** the break on the widget (Break 5 min after a focus and its clock; now it is only in the app); the line "Due tomorrow" (18.5, 2); Long note in the app's own Say it.

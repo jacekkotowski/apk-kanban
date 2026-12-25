@@ -8,7 +8,7 @@
 # Pictures, in this order: smoke.png (empty Doing), smoke_doing.png (one card), smoke_running.png (the focus), smoke_timer.png (the board with the chip),
 # smoke_stopped.png (the end of the focus), smoke_memo.png (the card with its Log open), smoke_swiped.png, smoke_undone.png, smoke_waiting_note.png,
 # smoke_split_editor.png, smoke_split.png (Doing with the parent), smoke_board.png (the two steps in Later), smoke_next_step.png, smoke_share.png,
-# smoke_quick_add.png, smoke_due.png (due tomorrow, on Doing), smoke_voice.png (a card with two voice notes), smoke_stats.png,
+# smoke_quick_add.png, smoke_due.png (due tomorrow, on Doing), smoke_long.png (the widget microphone, a long note), smoke_voice.png (a card with two voice notes), smoke_stats.png,
 # smoke_step_started.png (the focus on the first step), smoke_font.png (the same at font size 1.5), smoke_help.png, smoke_review1.png to smoke_review4.png,
 # smoke_dark_focus.png, smoke_dark_doing.png, smoke_dark_stats.png, smoke_light_again.png, smoke_note.png (a folded heading), smoke_note_open.png.
 # logcat.txt is the log.
@@ -246,6 +246,26 @@ if [ -n "$MB" ]; then
     else echo "The voice note did not become a card in Later"; FAIL=1; show_ui "board after the voice note"; fi
     adb shell input tap $VIEWPOS; sleep 2 # back to Doing
 else echo "Doing has no Say it (is libdred.so in the APK for x86_64?)"; FAIL=1; show_ui "Doing"; fi
+# The widget's 🎤 (VoiceActivity) and its Long note (PLAN.md 19). It is not exported, so only root can open it here, as the widget's own tap would.
+adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
+if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
+  adb shell am start -n pl.littlekanban/.VoiceActivity > /dev/null 2>&1; sleep 1
+  LB=$(find_once 'Long note: keep listening when I pause')
+  if [ -n "$LB" ]; then
+    adb shell input tap $LB; sleep 1
+    if [ -n "$(find_once 'Long note. Pauses are fine[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
+    adb exec-out screencap -p > smoke_long.png
+    sleep 10 # a short note ends by itself after 8 s of silence
+    LS=$(find_once 'Stop and save to Later')
+    if [ -n "$LS" ]; then echo "The long note goes on after 10 s of silence"; adb shell input tap $LS; sleep 5; else echo "The long note ended by itself in silence"; FAIL=1; show_ui "long note after 10 s"; fi
+    if [ -n "$(find_once 'Stop and save to Later')" ]; then echo "The long note's window did not close after Stop"; FAIL=1; fi
+    adb shell am start -n pl.littlekanban/.MainActivity > /dev/null 2>&1; sleep 2
+    adb shell input tap $VIEWPOS; sleep 2
+    NV=$(adb shell uiautomator dump /sdcard/ui3.xml > /dev/null 2>&1; adb shell cat /sdcard/ui3.xml | grep -oE '"[^"]*Voice note [0-9][0-9]:[0-9][0-9][^"]*Open the card"' | wc -l)
+    if [ "$NV" -ge 2 ]; then echo "The long note is a card in Later"; else echo "The long note did not become a card ($NV voice cards)"; FAIL=1; show_ui "board after the long note"; fi
+    adb shell input tap $VIEWPOS; sleep 2
+  else echo "The widget's microphone window has no Long note"; FAIL=1; show_ui "VoiceActivity"; fi
+else echo "Note: no root on this emulator, so the widget's microphone was not opened"; fi
 adb logcat -d > logcat_voice.txt
 if grep -A3 "FATAL EXCEPTION" logcat_voice.txt | grep -q "pl.littlekanban"; then echo "The voice note crashed the app (see logcat_voice.txt)"; FAIL=1; grep -A12 "FATAL EXCEPTION" logcat_voice.txt | head -30; fi
 grep -E "kanban.*voice|libdred|UnsatisfiedLink" logcat_voice.txt | head -10

@@ -20,6 +20,8 @@ import android.widget.RemoteViews;
  * Exported only so the launcher can send APPWIDGET_UPDATE; the button taps go to WidgetAction, which is not exported.
  */
 public class NextWidget extends AppWidgetProvider {
+    private static final String SAY = "🎤 Say it", TODO = "+ To-do";
+
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { refresh(c); }
 
     /** He made it higher or lower: other lines fit now. */
@@ -39,7 +41,7 @@ public class NextWidget extends AppWidgetProvider {
             WidgetModel.View v = WidgetModel.build(doing, open, mins, SystemClock.elapsedRealtime());
             for (int i : ids) {
                 Bundle o = m.getAppWidgetOptions(i); // the launcher's sizes in dp; the narrowest and the highest are those of an upright phone
-                m.updateAppWidget(i, views(c, v, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)));
+                m.updateAppWidget(i, views(c, v, mins, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)));
             }
         } catch (Exception e) { android.util.Log.e("kanban", "widget refresh failed", e); }
     }
@@ -50,21 +52,40 @@ public class NextWidget extends AppWidgetProvider {
      * What fits (WidgetModel.fit), measured with this phone's own font (some makers' are higher and wider than Roboto) at the font size he chose.
      * 84 dp are the edges, the + and the gaps of widget_next.xml, 32 the button's own; a size the launcher does not name (0) counts as a small cell.
      */
-    private static WidgetModel.Fit fit(Context c, WidgetModel.View v, int wideDp, int highDp, boolean mic) {
-        float scale = c.getResources().getConfiguration().fontScale / 100;
+    private static WidgetModel.Fit fit(Context c, WidgetModel.View v, int wideDp, int highDp, boolean mic, boolean high) {
+        float scale = c.getResources().getConfiguration().fontScale / 100, sp = line(c);
         Paint p = new Paint();
         p.setTextSize(100);
-        Paint.FontMetrics m = p.getFontMetrics();
         p.setTypeface(Typeface.DEFAULT_BOLD);
-        float button = Math.max(48, p.measureText(v.button) * 16 * scale + 32), room = (wideDp > 0 ? wideDp : 300) - 84 - (mic ? 48 : 0) - button;
-        return WidgetModel.fit(v, highDp > 0 ? highDp : 72, (m.descent - m.ascent + 2) * scale, // 2: a line is rounded up to whole pixels
+        float button = Math.max(48, p.measureText(v.button) * 16 * scale + 32), room = high ? wideDp - 24 : (wideDp > 0 ? wideDp : 300) - 84 - (mic ? 48 : 0) - button;
+        return WidgetModel.fit(v, high ? highDp - WidgetModel.ROW : highDp > 0 ? highDp : 72, sp,
                 room / (p.measureText(v.countdown ? "00:00" : "0:00:00") * scale));
     }
 
-    private static RemoteViews views(Context c, WidgetModel.View v, int wideDp, int highDp) {
-        RemoteViews r = new RemoteViews(c.getPackageName(), id(c, "widget_next", "layout"));
+    /** How high a line is, in dp for each sp of its text size, with this phone's font; 2: a line is rounded up to whole pixels. */
+    private static float line(Context c) {
+        Paint p = new Paint();
+        p.setTextSize(100);
+        Paint.FontMetrics m = p.getFontMetrics();
+        return (m.descent - m.ascent + 2) * c.getResources().getConfiguration().fontScale / 100;
+    }
+
+    /** Whether the row of a high widget has room for these buttons (each: 16 dp of its own edges; 24 those of the widget, 8 a gap); "" is a button not shown. */
+    private static boolean fits(Context c, int wideDp, String... labels) {
+        Paint p = new Paint();
+        p.setTextSize(100);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        float need = 24 - 8;
+        for (String s : labels) if (!s.isEmpty()) need += Math.max(48, p.measureText(s) * 16 * c.getResources().getConfiguration().fontScale / 100 + 18) + 8;
+        return need <= wideDp;
+    }
+
+    /** Low (one cell): + and 🎤 beside the title. High (two cells): the same buttons in a row of their own, with the words of the app's own dock. */
+    private static RemoteViews views(Context c, WidgetModel.View v, int mins, int wideDp, int highDp) {
+        boolean high = wideDp > 0 && WidgetModel.high(highDp, line(c));
+        RemoteViews r = new RemoteViews(c.getPackageName(), id(c, high ? "widget_high" : "widget_next", "layout"));
         int title = id(c, "w_title", "id"), sub = id(c, "w_sub", "id"), clock = id(c, "w_clock", "id"), btn = id(c, "w_button", "id"), area = id(c, "w_area", "id");
-        WidgetModel.Fit fit = fit(c, v, wideDp, highDp, Voice.available());
+        WidgetModel.Fit fit = fit(c, v, wideDp, highDp, Voice.available(), high);
         r.setTextViewText(title, v.title);
         r.setInt(title, "setMaxLines", fit.lines);
         r.setViewVisibility(title, fit.lines > 0 ? View.VISIBLE : View.GONE);
@@ -85,9 +106,20 @@ public class NextWidget extends AppWidgetProvider {
             r.setChronometer(clock, v.base, null, v.running);
         }
         boolean has = !WidgetModel.NONE.equals(v.action);
+        String label = v.button;
+        if (high) { // before anything is cut: a shorter label, then + and 🎤 without their words
+            boolean words = false, fits = false;
+            for (int signs = 0; signs < 2 && !fits; signs++) for (String l : WidgetModel.labels(v, mins)) {
+                words = signs == 0;
+                label = l;
+                if (fits = fits(c, wideDp, words ? TODO : "+", Voice.available() ? words ? SAY : "🎤" : "", has ? l : "")) break;
+            }
+            r.setTextViewText(id(c, "w_add", "id"), words ? TODO : "+");
+            r.setTextViewText(mic, words ? SAY : "🎤");
+        }
         r.setViewVisibility(btn, has ? View.VISIBLE : View.GONE);
         if (has) {
-            r.setTextViewText(btn, v.button);
+            r.setTextViewText(btn, label);
             r.setContentDescription(btn, v.buttonDesc);
             r.setOnClickPendingIntent(btn, WidgetModel.OPEN.equals(v.action) ? open(c, 1) : WidgetAction.intent(c, v.action, v.id));
         }

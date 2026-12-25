@@ -21,10 +21,29 @@
       android:layout_marginTop="12dp"
       android:max="100"
       android:importantForAccessibility="no"/>
-  <LinearLayout
+  <Chronometer
+      android:id="@+id/v_clock"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:visibility="gone"
+      android:textSize="28sp"
+      android:textStyle="bold"/>
+  <Button
+      android:id="@+id/v_long"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="16dp"
+      android:minHeight="48dp"
+      android:text="Long note: keep listening"
+      android:contentDescription="Long note: keep listening when I pause"
+      android:textAllCaps="false"
+      android:textSize="16sp"
+      style="@android:style/Widget.Material.Button"/>
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
       android:orientation="horizontal"
       android:gravity="end">
     <Button
@@ -35,6 +54,7 @@
         android:minWidth="96dp"
         android:text="Cancel"
         android:contentDescription="Cancel the voice note"
+        android:textSize="16sp"
         android:textAllCaps="false"
         style="@android:style/Widget.Material.Button.Borderless.Colored"/>
     <Button
@@ -45,6 +65,7 @@
         android:minWidth="96dp"
         android:text="Stop"
         android:contentDescription="Stop and save to Later"
+        android:textSize="16sp"
         android:textAllCaps="false"
         style="@android:style/Widget.Material.Button.Colored"/>
   </LinearLayout>

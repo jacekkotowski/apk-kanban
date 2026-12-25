@@ -52,6 +52,20 @@ final class WidgetModel {
     /** What fits on a widget: the lines of the title (0 to 2), whether the line under it is shown, the size of the clock in sp. */
     static final class Fit { int lines; boolean sub; int clockSp; }
 
+    /** What the row of buttons of a high widget needs besides the texts: 48 dp and a gap of 8. */
+    static final int ROW = 56;
+
+    /**
+     * True when the widget is high enough for the buttons to have a row of their own, with words on them (PLAN.md 19): two lines of 16 sp and a
+     * bit must still fit above, so that nothing he could read on the low form is lost. The same for every state, so the form never jumps.
+     */
+    static boolean high(int heightDp, float sp) { return heightDp - ROW - 16 >= 2.5f * 16 * sp; }
+
+    /** What the button of the high form may say, the best first; the first that fits is taken. It says how long: "Start 20 min". */
+    static String[] labels(View v, int minutes) {
+        return START.equals(v.action) && minutes == MINUTES ? new String[]{"Start " + MINUTES + " min", "▶ " + MINUTES + " min", v.button} : new String[]{v.button};
+    }
+
     /**
      * What fits on a widget this high, so that no text is cut through the middle: a low cell or a large phone font shows fewer lines, never half of one.
      * sp: how high a line is, in dp for each sp of its text size; widest: the largest clock, in sp, that the width allows.

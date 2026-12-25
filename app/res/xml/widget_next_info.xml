@@ -3,10 +3,10 @@
     android:minWidth="250dp"
     android:minHeight="40dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="1"
+    android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_next"
-    android:previewLayout="@layout/widget_next"
+    android:previewLayout="@layout/widget_high"
     android:description="@string/widget_description"/>

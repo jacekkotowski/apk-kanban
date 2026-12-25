@@ -21,6 +21,8 @@ final class VoiceNote {
     static final int MAX_BLOCK = 1000;
     /** "best" of the recorder's four levels (about 1330 bit/s, so a minute is about 10 KB); notes are short and are listened to again. */
     static final int Q = 4;
+    /** A long note (the widget's "Long note", PLAN.md 19) has no pause rule and is at most ten minutes: about 100 KB. */
+    static final int LONG_MS = 600_000;
     /** A note is at most a minute; it stops itself after this much quiet once speech was heard, or when nothing was said at the start. */
     static final int MAX_MS = 60_000, QUIET_MS = 1500, NOTHING_MS = 8000;
 
@@ -60,11 +62,15 @@ final class VoiceNote {
 
     /** Decides when a recording ends by itself; fed once per chunk with the voice chain's "voice now" and the chunk's length. */
     static final class Stopper {
+        private volatile boolean longer; // set by a tap, read by the recording
         private boolean heard; private int quiet, total;
-        /** null to go on, else why it stops: "quiet" (speech, then QUIET_MS of none), "nothing" (no speech in NOTHING_MS), "limit" (MAX_MS). */
+        /** From now on it is a long note: pauses do not end it, only Stop or LONG_MS. */
+        void longer() { longer = true; }
+        /** null to go on, else why it stops: "quiet" (speech, then QUIET_MS of none), "nothing" (no speech in NOTHING_MS), "limit" (MAX_MS, LONG_MS for a long note). */
         String feed(boolean voice, int ms) {
             total += ms;
             if (voice) { heard = true; quiet = 0; } else quiet += ms;
+            if (longer) return total >= LONG_MS ? "limit" : null;
             if (total >= MAX_MS) return "limit";
             if (heard && quiet >= QUIET_MS) return "quiet";
             if (!heard && total >= NOTHING_MS) return "nothing";

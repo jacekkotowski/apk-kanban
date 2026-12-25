@@ -18,12 +18,15 @@ import android.speech.SpeechRecognizer;
 
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * One voice note being recorded (PLAN.md section 15, phase J). The microphone at 16 kHz goes three ways at once:
  * raw, through a pipe, to Android's speech recognizer in English (Android 13+; on-device when the phone has one);
  * through FlatRaster's voice chain to the DRED coder (VoiceNote.Q), which makes the sound that is kept;
  * the chain's voice detection decides when the note ends by itself (VoiceNote.Stopper). Stop ends it at once, cancel throws it away.
+ * longer() makes it a long note (PLAN.md 19): pauses do not end it, and a recognizer that gives up at one is started again.
  * Listener calls come on the main thread. Playing a note back is Player, below.
  */
 final class Voice {
@@ -46,12 +49,21 @@ final class Voice {
     }
 
     private final Context c; private final Listener l; private final Handler main = new Handler(Looper.getMainLooper());
-    private volatile boolean stopNow, cancelled;
+    private volatile boolean stopNow, cancelled, recording = true;
+    private final VoiceNote.Stopper stopper = new VoiceNote.Stopper();
+    private boolean longer;
+    /** The raw sound on its way to the recognizer (at most a minute of it), so a recognizer that is slow or starts again never holds up the microphone. */
+    private final LinkedBlockingQueue<byte[]> sound = new LinkedBlockingQueue<>(60_000 / CHUNK_MS);
+    private static final int CHUNK_MS = VoiceNote.CHUNK * 1000 / VoiceNote.FS;
+    private volatile int session; // counts the recognizers of this note; what an earlier one still says or takes is ignored
+    private long sessionStart;
+    private boolean heard; // this recognizer gave words
     private SpeechRecognizer rec;
     private ParcelFileDescriptor[] pipe;
     private final StringBuilder words = new StringBuilder();
     private String why;
-    private boolean recDone, soundDone, delivered;
+    private volatile boolean recDone;
+    private boolean soundDone, delivered;
     private byte[] dred; private long ms;
 
     Voice(Context c, Listener l) { this.c = c; this.l = l; }
@@ -62,6 +74,11 @@ final class Voice {
         DredLib.thread(this::record, "voice").start();
     }
     void stop() { stopNow = true; }
+    /** A long note from now on. Call on the main thread. A recognizer that took the pause before the tap for the end is started again. */
+    void longer() {
+        longer = true; stopper.longer();
+        if (recDone && why == null && recording && !stopNow) { recDone = false; startRecognizer(); }
+    }
     void cancel() { cancelled = true; stopNow = true; main.post(this::closeRecognizer); }
 
     // ---- the recognizer: English, fed the raw sound through a pipe, as one segmented session that ends when the pipe closes ----
@@ -71,6 +88,9 @@ final class Voice {
             boolean dev = SpeechRecognizer.isOnDeviceRecognitionAvailable(c);
             rec = dev ? SpeechRecognizer.createOnDeviceSpeechRecognizer(c) : SpeechRecognizer.createSpeechRecognizer(c);
             pipe = ParcelFileDescriptor.createPipe();
+            final int my = ++session; final ParcelFileDescriptor in = pipe[1];
+            heard = false;
+            sessionStart = android.os.SystemClock.elapsedRealtime();
             rec.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle b) {}
                 @Override public void onBeginningOfSpeech() {}
@@ -79,12 +99,14 @@ final class Voice {
                 @Override public void onEndOfSpeech() {}
                 @Override public void onPartialResults(Bundle b) {}
                 @Override public void onEvent(int t, Bundle b) {}
-                @Override public void onSegmentResults(Bundle b) { add(b); }
-                @Override public void onEndOfSegmentedSession() { recognizerDone(); }
-                @Override public void onResults(Bundle b) { add(b); recognizerDone(); }
+                @Override public void onSegmentResults(Bundle b) { if (my == session) add(b); }
+                @Override public void onEndOfSegmentedSession() { if (my == session) recognizerDone(true); }
+                @Override public void onResults(Bundle b) { if (my == session) { add(b); recognizerDone(true); } }
                 @Override public void onError(int e) {
-                    if (words.length() == 0 && e != SpeechRecognizer.ERROR_NO_MATCH && e != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) why = reason(e, dev);
-                    recognizerDone();
+                    if (my != session) return;
+                    boolean silence = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                    if (words.length() == 0 && !silence) why = reason(e, dev);
+                    recognizerDone(silence);
                 }
             });
             Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -97,7 +119,19 @@ final class Voice {
                     .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, VoiceNote.FS)
                     .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE);
             rec.startListening(i);
-        } catch (Throwable t) { why = "the speech recognizer did not start"; closeRecognizer(); recDone = true; }
+            new Thread(() -> feed(in, my), "voice-words").start();
+        } catch (Throwable t) { why = "the speech recognizer did not start"; if (pipe != null) { try { pipe[1].close(); } catch (Throwable ignored) {} } closeRecognizer(); recDone = true; }
+    }
+
+    /** Hands the sound to one recognizer until the sound ends, the recognizer stops listening or another takes its place. */
+    private void feed(ParcelFileDescriptor in, int my) {
+        try (OutputStream o = new ParcelFileDescriptor.AutoCloseOutputStream(in)) {
+            while (my == session) {
+                byte[] b = sound.poll(CHUNK_MS, TimeUnit.MILLISECONDS);
+                if (b != null) o.write(b);
+                else if (!recording) break; // all of it was handed over: closing the pipe asks for the last words
+            }
+        } catch (Exception e) { /* it stopped listening early; recognizerDone decides what follows */ }
     }
 
     private void add(Bundle b) {
@@ -105,6 +139,7 @@ final class Voice {
         if (t == null || t.isEmpty() || t.get(0) == null || t.get(0).trim().isEmpty()) return;
         if (words.length() > 0) words.append(' ');
         words.append(t.get(0).trim());
+        heard = true;
     }
 
     private String reason(int e, boolean dev) {
@@ -121,50 +156,56 @@ final class Voice {
         return "the speech recognizer gave error " + e;
     }
 
-    private void recognizerDone() { if (recDone) return; recDone = true; closeRecognizer(); deliver(); }
+    /** One recognizer has ended. well: with words or because of silence, not with a fault. In a long note the next one takes over the sound that
+     *  is still to come; one that lasted under 2 s without a word is not followed, so a recognizer that never works is not started again and again. */
+    private void recognizerDone(boolean well) {
+        if (recDone) return;
+        closeRecognizer();
+        boolean more = recording && !stopNow || sound.size() * CHUNK_MS > 1000;
+        if (longer && well && !cancelled && more && (heard || android.os.SystemClock.elapsedRealtime() - sessionStart > 2000)) { startRecognizer(); if (recDone) deliver(); return; }
+        recDone = true; deliver();
+    }
     private void closeRecognizer() {
+        session++;
         if (rec != null) { try { rec.destroy(); } catch (Throwable ignored) {} rec = null; }
-        if (pipe != null) { try { pipe[0].close(); } catch (Throwable ignored) {} }
+        if (pipe != null) { try { pipe[0].close(); } catch (Throwable ignored) {} pipe = null; }
     }
 
     // ---- the microphone, the chain, the coder (on a thread with a large stack: the coder is native) ----
     private void record() {
-        AudioRecord ar = null; OutputStream toRec = null;
+        AudioRecord ar = null;
         VoiceNote.Writer w = new VoiceNote.Writer(VoiceNote.Q);
         String fail = null; long n = 0;
         try (DredLib.Coder coder = new DredLib.Coder(VoiceNote.Q)) {
-            if (pipe != null) toRec = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
             int min = AudioRecord.getMinBufferSize(VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, VoiceNote.CHUNK * 8));
             if (ar.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("the microphone did not open");
             VoiceChain chain = VoiceClip.chain();
-            VoiceNote.Stopper stopper = new VoiceNote.Stopper();
             short[] buf = new short[VoiceNote.CHUNK], f = new short[VoiceNote.FRAME];
             ar.startRecording();
             while (!stopNow) {
                 int got = 0;
                 while (got < buf.length) { int k = ar.read(buf, got, buf.length - got); if (k <= 0) throw new IllegalStateException("the microphone stopped (" + k + ")"); got += k; }
-                if (toRec != null) { try { toRec.write(VoiceClip.pcm(buf, 0, buf.length)); } catch (Exception e) { toRec = null; } } // the recognizer may stop listening early
+                if (!recDone) sound.offer(VoiceClip.pcm(buf, 0, buf.length));
                 boolean voice = chain.process(buf, -100, 5, 1);
                 for (int h = 0; h < 2; h++) { System.arraycopy(buf, h * VoiceNote.FRAME, f, 0, VoiceNote.FRAME); int b = coder.frame(f); if (b >= 0) w.block(coder.buf, b); }
                 n += buf.length;
                 final float lv = (float) chain.level;
                 main.post(() -> { if (!cancelled) l.level(lv); });
-                if (stopper.feed(voice, VoiceNote.CHUNK * 1000 / VoiceNote.FS) != null) break;
+                if (stopper.feed(voice, CHUNK_MS) != null) break;
             }
             coder.finish(w::block);
         } catch (Throwable t) { fail = t.getMessage() == null ? t.toString() : t.getMessage(); }
         finally {
             if (ar != null) { try { ar.stop(); } catch (Throwable ignored) {} ar.release(); }
-            if (toRec != null) { try { toRec.close(); } catch (Throwable ignored) {} } // the end of the sound: the recognizer gives its last words
-            else if (pipe != null) { try { pipe[1].close(); } catch (Throwable ignored) {} }
+            recording = false; // the end of the sound: feed closes the pipe and the recognizer gives its last words
         }
         final String bad = fail; final long len = n * 1000 / VoiceNote.FS; final byte[] s = w.bytes();
         main.post(() -> {
             if (cancelled) { closeRecognizer(); return; }
             if (bad != null || len < 300) { closeRecognizer(); delivered = true; l.failed(bad != null ? "Nothing recorded: " + bad : "Nothing recorded"); return; }
             dred = s; ms = len; soundDone = true;
-            if (!recDone) main.postDelayed(() -> { if (!recDone) { if (words.length() == 0) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, 8000);
+            if (!recDone) main.postDelayed(() -> { if (!recDone) { if (words.length() == 0) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, longer ? 20_000 : 8000);
             deliver();
         });
     }

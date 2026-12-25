@@ -72,6 +72,14 @@ final class T10 {
         eq("1.5 s of quiet after speech stops it", "quiet", run(b, false, 1600));
         VoiceNote.Stopper c = new VoiceNote.Stopper();
         eq("speaking without a pause stops at one minute", "limit", run(c, true, 61000));
+        VoiceNote.Stopper d = new VoiceNote.Stopper();
+        run(d, true, 2000); d.longer();
+        eq("a long note goes on through a pause of half a minute", null, run(d, false, 30000));
+        eq("a long note goes on after one minute", null, run(d, true, 60000));
+        eq("a long note stops at ten minutes", "limit", run(d, true, 600000));
+        VoiceNote.Stopper e = new VoiceNote.Stopper();
+        e.longer();
+        eq("a long note waits for the first word longer than 8 s", null, run(e, false, 20000));
     }
 
     static void words() {
