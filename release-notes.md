@@ -1,4 +1,9 @@
-Little Kanban 0.8.0-beta1 (pre-release): long conversations. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta2 (pre-release): long conversations, and a calmer voice level. Install over any earlier version and your board is kept.
+
+**New in beta2**
+- **Recordings: a door or a cough just after you speak is no longer made loud, and a quiet room stays quiet between words.** The automatic level now rises at most 1.5 dB every 40 ms. The same voice code as Codec2 Recorder 2.9.1 and FlatRaster 0.50.1; measured on a computer in simulated rooms and real meetings, not on a phone.
+
+**From beta1**
 
 **New**
 - **Long note, up to 3 hours.** Tap **Say it** (or 🎤 on the widget or in a card), then **Long note**. Lock the phone or use other apps: it goes on until **Stop**, in its window or in the notification.
