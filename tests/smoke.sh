@@ -226,6 +226,8 @@ if [ -n "$MB" ]; then
     # "nothing said in 8 s" rule (its reads need not keep real time), which saves it too. Either way the card must be in Later.
     SB2=$(find_once 'Stop and save the voice note'); if [ -n "$SB2" ]; then adb shell input tap $SB2; else echo "Note: the voice note had stopped by itself before Stop"; fi
     sleep 6
+    # it may stop by itself between the look and the tap; the tap then opened the card behind the question
+    if [ -n "$(find_once 'Close the card')" ]; then echo "Note: the voice note stopped by itself during the tap"; adb shell input keyevent 111; sleep 2; fi
     adb shell input tap $VIEWPOS; sleep 2 # the board view
     VN=$(find_text '[^"]*Voice note [0-9][0-9]:[0-9][0-9][^"]*Open the card')
     if [ -n "$VN" ]; then
@@ -263,11 +265,15 @@ if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
   adb shell 'cat /data/data/pl.littlekanban/cache/share/*.m4a' > shared.m4a 2>/dev/null
   if grep -qa ftyp shared.m4a && grep -qa moov shared.m4a && grep -qa mp4a shared.m4a; then echo "The shared recording is an .m4a of $(wc -c < shared.m4a) bytes"; else echo "The shared recording is not a whole .m4a ($(wc -c < shared.m4a) bytes)"; FAIL=1; fi
   command -v ffprobe > /dev/null && ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,duration -of compact shared.m4a
-  adb shell am start -n pl.littlekanban/.VoiceActivity --el part 8000 --es say 'Hello_from_the_meeting' > /dev/null 2>&1; sleep 1
-  LB=$(find_once 'Long note: keep listening when I pause')
+  # silence closes the window after 8 s, and a slow emulator may need longer to look at it: up to three tries
+  for try in 1 2 3; do
+    adb shell am start -n pl.littlekanban/.VoiceActivity --el part 8000 --es say 'Hello_from_the_meeting' > /dev/null 2>&1; sleep 1
+    LB=$(find_once 'Long note: keep listening when I pause'); [ -n "$LB" ] && break
+    echo "Note: the microphone window was not seen (try $try)"; sleep 8
+  done
   if [ -n "$LB" ]; then
     adb shell input tap $LB; sleep 1
-    if [ -n "$(find_once 'Long note. You can lock[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
+    if [ -n "$(find_text 'Long note. You can lock[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
     adb exec-out screencap -p > smoke_long.png
     # locked for half a minute (a short note ends by itself after 8 s of silence); parts of 8 s are saved meanwhile
     adb shell input keyevent 223; sleep 30
