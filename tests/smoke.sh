@@ -275,7 +275,8 @@ if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
     adb shell input tap $LB; sleep 1
     if [ -n "$(find_text 'Long note. You can lock[^"]*')" ]; then echo "The widget's microphone has a long note"; else echo "Long note did not start"; FAIL=1; show_ui "long note"; fi
     adb exec-out screencap -p > smoke_long.png
-    # locked for half a minute (a short note ends by itself after 8 s of silence); parts of 8 s are saved meanwhile
+    # locked for half a minute (a short note ends by itself after 8 s of silence); a part every 8 s is saved meanwhile
+    # (each holds only the sound kept: the emulator's microphone is silent and a long note leaves silences out, PLAN.md 24)
     adb shell input keyevent 223; sleep 30
     if adb shell dumpsys activity services pl.littlekanban | grep -q 'isForeground=true'; then echo "The long note goes on with the phone locked"; else echo "The long note's service is not in the foreground"; FAIL=1; adb shell dumpsys activity services pl.littlekanban | head -30; fi
     if adb shell dumpsys notification --noredact | grep -q 'Recording a long note'; then echo "Its notification is shown"; else echo "The long note has no notification"; FAIL=1; fi
@@ -290,10 +291,10 @@ import sqlite3,glob,sys
 f=[x for x in glob.glob('smokedb/**/*',recursive=True) if x.endswith('.db')][0]
 n=[r[0] for r in sqlite3.connect(f).execute(\"select note from cards where title like 'Long note %'\")]
 print('note:',repr(n[:1]),file=sys.stderr)
-print(max([r[0] for r in sqlite3.connect(f).execute('select count(*) from voice_notes where ms>=8000 group by card_id')]+[0]))"); rm -rf smokedb
+print(max([r[0] for r in sqlite3.connect(f).execute('select count(*) from voice_notes where ms>=1000 group by card_id')]+[0]))"); rm -rf smokedb
     MD=$(adb shell "cat /sdcard/Documents/Little\ Kanban/*.md" 2>/dev/null)
     if echo "$MD" | grep -q "^# Long note" && echo "$MD" | grep -q "^## [0-9][0-9]:[0-9][0-9]" && echo "$MD" | grep -q Hello_from; then echo "The words are in an .md file in Documents/Little Kanban"; else echo "No .md file with the words: $MD"; FAIL=1; fi
-    if [ "${PARTS:-0}" -ge 2 ]; then echo "The long note was saved in $PARTS parts"; else echo "The long note has ${PARTS:-no} full parts"; FAIL=1; fi
+    if [ "${PARTS:-0}" -ge 2 ]; then echo "The long note was saved in $PARTS parts"; else echo "The long note has ${PARTS:-no} parts"; FAIL=1; fi
     if [ -n "$(find_once 'Stop and save to Later')" ]; then echo "The long note's window did not close after Stop"; FAIL=1; fi
     adb shell am start -n pl.littlekanban/.MainActivity > /dev/null 2>&1; sleep 2
     adb shell input tap $VIEWPOS; sleep 2

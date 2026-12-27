@@ -193,7 +193,7 @@ final class Voice {
     private void record() {
         AudioRecord ar = null;
         VoiceNote.Writer w = new VoiceNote.Writer(VoiceNote.Q);
-        String fail = null; long n = 0; int parts = 0;
+        String fail = null; long n = 0, heard = 0; int parts = 0; // n: samples coded, heard: samples heard (parts are cut by time heard: Skip leaves silences out)
         DredLib.Coder coder = null;
         try {
             coder = new DredLib.Coder(VoiceNote.Q);
@@ -217,12 +217,13 @@ final class Voice {
                 }
                 final float lv = (float) chain.level;
                 main.post(() -> { if (!cancelled) l.level(lv); });
+                heard += buf.length;
                 if (stopper.feed(voice, CHUNK_MS) != null) break;
-                if (longer && !stopNow && VoiceNote.cut(n * 1000 / VoiceNote.FS, partMs, voice)) {
+                if (longer && !stopNow && VoiceNote.cut(heard * 1000 / VoiceNote.FS, partMs, voice)) {
                     coder.finish(w::block); coder.close();
                     final byte[] s = w.bytes(); final long len = n * 1000 / VoiceNote.FS;
                     main.post(() -> { if (!cancelled) l.part(s, len); });
-                    coder = null; coder = new DredLib.Coder(VoiceNote.Q); w = new VoiceNote.Writer(VoiceNote.Q); n = 0; parts++;
+                    coder = null; coder = new DredLib.Coder(VoiceNote.Q); w = new VoiceNote.Writer(VoiceNote.Q); n = 0; heard = 0; parts++;
                 }
             }
             coder.finish(w::block);
