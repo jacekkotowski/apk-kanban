@@ -7,7 +7,7 @@ final class T10 {
     static void eq(String n, Object w, Object g) { T.eq(n, w, g); }
     static void ok(String n, boolean c) { T.eq(n, true, c); }
 
-    static void run() { wav(); chain(); stream(); stopper(); words(); addWords(); try { backup(); } catch (Exception e) { eq("the voice backup checks ran", "", "" + e); } }
+    static void run() { wav(); chain(); skip(); stream(); stopper(); words(); addWords(); try { backup(); } catch (Exception e) { eq("the voice backup checks ran", "", "" + e); } }
 
     static void wav() {
         byte[] p = VoiceClip.pcm(new short[]{0, 256, 0}, 1, 2);
@@ -31,6 +31,25 @@ final class T10 {
 
     static int peak(short[] s, double from, double to) {
         int p = 0; for (int i = (int) (from * VoiceClip.FS); i < (int) (to * VoiceClip.FS); i++) p = Math.max(p, Math.abs((int) s[i])); return p;
+    }
+
+    /** A long note leaves out long silences (Skip, PLAN.md 24): all of HOLD_MS after sound is kept, then nothing, then BEFORE_MS and the chunk. */
+    static void skip() {
+        Skip k = new Skip(40); short[] c = new short[VoiceClip.CHUNK]; int kept = 0;
+        eq("a chunk with sound is coded at once", 1, k.feed(c, true).size());
+        for (int i = 0; i < 250; i++) kept += k.feed(c, false).size();   // 10 s of quiet
+        eq("of 10 s of quiet after sound, the first 5 s are coded", 125, kept);
+        eq("half the 10 s is left out, minus the second kept aside", 4000L, k.skippedMs);
+        c[0] = 99; java.util.List<short[]> back = k.feed(c, true);
+        eq("when sound comes back, the second kept aside is coded first, then the chunk", 26, back.size());
+        eq("the chunk is copied, so the microphone's buffer can be reused", 99, (int) back.get(25)[0]);
+        Skip r = new Skip(40); java.util.Random g = new java.util.Random(3); short[] n = new short[VoiceClip.CHUNK]; boolean any = false;
+        for (int i = 0; i < 300; i++) { for (int j = 0; j < n.length; j++) n[j] = (short) (200 * g.nextGaussian()); any |= r.raw(n); }
+        ok("steady noise is never 6 dB above the room's quiet", !any);
+        for (int j = 0; j < n.length; j++) n[j] = (short) (2000 * Math.sin(j * 0.2));
+        ok("a 1.3 kHz sound 20 dB over the noise is", r.raw(n));
+        for (int j = 0; j < n.length; j++) n[j] = (short) (3000 * Math.sin(2 * Math.PI * 50 * j / 16000.0) + 200 * g.nextGaussian());
+        ok("a 50 Hz hum is not counted: the level is taken above 180 Hz", !r.raw(n));
     }
 
     static void chain() {

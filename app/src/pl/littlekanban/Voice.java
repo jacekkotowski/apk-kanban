@@ -200,16 +200,21 @@ final class Voice {
             int min = AudioRecord.getMinBufferSize(VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, VoiceNote.FS, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, VoiceNote.FS * 2 * 2)); // two seconds: nothing is lost while a part is closed
             if (ar.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("the microphone did not open");
-            VoiceChain chain = VoiceClip.chain();
+            VoiceChain chain = VoiceClip.chain(); Skip skip = new Skip(CHUNK_MS);
             short[] buf = new short[VoiceNote.CHUNK], f = new short[VoiceNote.FRAME];
             ar.startRecording();
             while (!stopNow) {
                 int got = 0;
                 while (got < buf.length) { int k = ar.read(buf, got, buf.length - got); if (k <= 0) throw new IllegalStateException("the microphone stopped (" + k + ")"); got += k; }
                 if (!recDone) sound.offer(VoiceClip.pcm(buf, 0, buf.length));
+                skip.raw(buf);
                 boolean voice = chain.process(buf, -100, 5, 1);
-                for (int h = 0; h < 2; h++) { System.arraycopy(buf, h * VoiceNote.FRAME, f, 0, VoiceNote.FRAME); int b = coder.frame(f); if (b >= 0) w.block(coder.buf, b); }
-                n += buf.length;
+                // a long note leaves out long silences (Skip, PLAN.md 24); the words above still get every chunk
+                java.util.List<short[]> code = longer ? skip.feed(buf, skip.sound(chain, voice)) : java.util.Collections.singletonList(buf);
+                for (short[] ch : code) {
+                    for (int h = 0; h < 2; h++) { System.arraycopy(ch, h * VoiceNote.FRAME, f, 0, VoiceNote.FRAME); int b = coder.frame(f); if (b >= 0) w.block(coder.buf, b); }
+                    n += ch.length;
+                }
                 final float lv = (float) chain.level;
                 main.post(() -> { if (!cancelled) l.level(lv); });
                 if (stopper.feed(voice, CHUNK_MS) != null) break;

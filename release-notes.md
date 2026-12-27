@@ -1,6 +1,9 @@
-Little Kanban 0.8.0-beta2 (pre-release): long conversations, and a calmer voice level. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta3 (pre-release): long conversations, a calmer voice level, and long silences left out. Install over any earlier version and your board is kept.
 
-**New in beta2**
+**New in beta3**
+- **A long note leaves out long silences.** Any silence over 6 seconds is kept as 6 seconds, so a dictation with pauses takes about a quarter less; a meeting hardly changes, people are rarely quiet that long. The words are not affected: the recognizer still hears everything. A recording's length is the length kept. Measured on a computer in real meetings: 99.4 % or more of the speech kept in every piece (the rest looked like knocks and breathing); not tried on a phone.
+
+**From beta2**
 - **Recordings: a door or a cough just after you speak is no longer made loud, and a quiet room stays quiet between words.** The automatic level now rises at most 1.5 dB every 40 ms. The same voice code as Codec2 Recorder 2.9.1 and FlatRaster 0.50.1; measured on a computer in simulated rooms and real meetings, not on a phone.
 
 **From beta1**

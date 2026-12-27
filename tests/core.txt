@@ -21,3 +21,4 @@ Compressor.java
 VoiceClip.java
 VoiceNote.java
 Due.java
+Skip.java

@@ -1,13 +1,13 @@
 package pl.littlekanban;
 
 /**
- * Measured, not in the app (PLAN.md 24c: missed its rule by a hair; the owner decides). A long note would leave out long silences (PLAN.md 24): fed each 40 ms chunk after the voice chain, it says which chunks to code.
+ * A long note leaves out long silences (PLAN.md 24, 24c; the owner's go on 2026-12-27 after it missed its rule by a hair): fed each 40 ms chunk after the voice chain, it says which chunks to code.
  * Everything up to HOLD_MS after the last sound is coded; then nothing, but the last BEFORE_MS is kept aside and coded first when sound
  * comes back, so the start of a word is not cut. Sound: the chain hears a voice, or its noise gate is open, or the microphone's sound, above
  * 180 Hz as the chain's rumble cut, is LOUDER_DB above the room's quiet (PLAN.md 24b, 24c: the chain's detector alone missed a distant reply). No Android imports.
  */
 final class Skip {
-    static final int HOLD_MS = Integer.getInteger("skip.hold", 3000), BEFORE_MS = 1000;
+    static final int HOLD_MS = Integer.getInteger("skip.hold", 5000), BEFORE_MS = 1000;
     /** The gate's gain above which it counts as open (it is 1 open, 0.25 closed with the 12 dB gate). */
     static final double OPEN = 0.5;
     private final int hold, before, chunkMs;

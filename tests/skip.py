@@ -13,7 +13,7 @@ import numpy as np
 FS, C = 16000, 640
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out_skip")
-SRC = [os.path.join(ROOT, "tests/Skip.java")] + [os.path.join(ROOT, "app/src/pl/littlekanban", f + ".java") for f in ("VoiceClip", "VoiceChain", "Denoiser", "Vad", "Limiter", "Compressor")]
+SRC = [os.path.join(ROOT, "app/src/pl/littlekanban", f + ".java") for f in ("Skip", "VoiceClip", "VoiceChain", "Denoiser", "Vad", "Limiter", "Compressor")]
 
 
 def wav(p):
@@ -74,7 +74,7 @@ def cases(ad, nd, sd):
 
 
 if __name__ == "__main__":
-    ad, nd, sd = sys.argv[1:4]; hold = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
+    ad, nd, sd = sys.argv[1:4]; hold = int(sys.argv[4]) if len(sys.argv) > 4 else 5000
     os.makedirs(OUT, exist_ok=True)
     subprocess.run(["javac", "-nowarn", "--release", "11", "-encoding", "UTF-8", "-d", OUT] + SRC + [os.path.join(ROOT, "tests/SK.java")], check=True, capture_output=True)
     cs = cases(ad, nd, sd)
