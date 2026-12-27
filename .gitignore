@@ -22,3 +22,5 @@ smoke_kept.png
 graphify-out/
 tests/dred_obj/
 out_dred/
+out_skip/
+__pycache__/
