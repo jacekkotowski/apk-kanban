@@ -73,6 +73,7 @@ final class Voice {
     private volatile boolean recDone;
     private boolean soundDone, delivered;
     private byte[] dred; private long ms;
+    private Scribe scribe; // Whisper writes the words when its model is on the phone (0.8.0-beta4); otherwise Android's recognizer
 
     Voice(Context c, Listener l) { this.c = c.getApplicationContext(); this.l = l; }
     /** From now on another one hears the calls (VoiceService takes a long note over). Call on the main thread. */
@@ -80,7 +81,9 @@ final class Voice {
 
     /** Starts recording (the microphone permission must be granted). Call on the main thread. */
     void start() {
-        startRecognizer();
+        java.io.File m = WhisperLib.model(c.getFilesDir());
+        if (m.exists() && WhisperLib.load()) scribe = new Scribe(WhisperLib.shared(m.getPath()), WhisperLib.EITHER, t -> main.post(() -> whisper(t)));
+        else startRecognizer();
         DredLib.thread(this::record, "voice").start();
     }
     void stop() { stopNow = true; }
@@ -91,6 +94,15 @@ final class Voice {
         if (recDone && why == null && recording && !stopNow) { recDone = false; startRecognizer(); }
     }
     void cancel() { cancelled = true; stopNow = true; main.post(this::closeRecognizer); }
+
+    /** Words from Whisper, on the main thread. */
+    private void whisper(String t) {
+        if (cancelled || t == null || t.isEmpty()) return;
+        any = true;
+        if (longer) { l.words(t); return; }
+        if (words.length() > 0) words.append(' ');
+        words.append(t);
+    }
 
     // ---- the recognizer: English, fed the raw sound through a pipe, as one segmented session that ends when the pipe closes ----
     private void startRecognizer() {
@@ -206,7 +218,8 @@ final class Voice {
             while (!stopNow) {
                 int got = 0;
                 while (got < buf.length) { int k = ar.read(buf, got, buf.length - got); if (k <= 0) throw new IllegalStateException("the microphone stopped (" + k + ")"); got += k; }
-                if (!recDone) sound.offer(VoiceClip.pcm(buf, 0, buf.length));
+                if (scribe != null) scribe.offer(buf, buf.length, heard / (double) VoiceNote.FS);
+                else if (!recDone) sound.offer(VoiceClip.pcm(buf, 0, buf.length));
                 skip.raw(buf);
                 boolean voice = chain.process(buf, -100, 5, 1);
                 // a long note leaves out long silences (Skip, PLAN.md 24); the words above still get every chunk
@@ -232,6 +245,7 @@ final class Voice {
             if (coder != null) coder.close();
             if (ar != null) { try { ar.stop(); } catch (Throwable ignored) {} ar.release(); }
             recording = false; // the end of the sound: feed closes the pipe and the recognizer gives its last words
+            if (scribe != null) scribe.end(() -> main.post(() -> { if (!any) why = "Whisper heard no words"; recDone = true; deliver(); }));
         }
         final String bad = fail; final long len = n * 1000 / VoiceNote.FS; final byte[] s = w.bytes(); final int before = parts;
         main.post(() -> {
@@ -239,7 +253,7 @@ final class Voice {
             if (before == 0 && (len < 300 || bad != null && !longer)) { closeRecognizer(); delivered = true; l.failed(bad != null ? "Nothing recorded: " + bad : "Nothing recorded"); return; }
             if (bad != null) ended = "the recording ended early: " + bad; // a long note keeps what it has
             dred = len < 300 ? null : s; ms = len; soundDone = true;
-            if (!recDone) main.postDelayed(() -> { if (!recDone) { if (!any && why == null) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, longer ? 20_000 : 8000);
+            if (!recDone && scribe == null) main.postDelayed(() -> { if (!recDone) { if (!any && why == null) why = "the speech recognizer did not answer in time"; recDone = true; closeRecognizer(); deliver(); } }, longer ? 20_000 : 8000);
             deliver();
         });
     }

@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.8.0-beta3";
+    static final String VERSION = "0.8.0-beta4";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -43,6 +43,9 @@ public class MainActivity extends Activity {
     private String fileResult = "";     // what the page picks up (takeFileResult): the outcome of the last file dialog
 
     @Override protected void onCreate(Bundle b) {
+        // Whisper's model for voice notes (0.8.0-beta4): fetched once by itself, on Wi-Fi only, without a word on the screen
+        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        if (!WhisperLib.model(getFilesDir()).exists() && cm != null && cm.getActiveNetwork() != null && !cm.isActiveNetworkMetered()) { final java.io.File d = getFilesDir(); new Thread(() -> WhisperLib.download(d), "whisper-model").start(); }
         super.onCreate(b);
         db = Db.get(this);
         addPending = ACTION_ADD.equals(getIntent().getAction());

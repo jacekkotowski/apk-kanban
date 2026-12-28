@@ -1,6 +1,9 @@
-Little Kanban 0.8.0-beta3 (pre-release): long conversations, a calmer voice level, and long silences left out. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta4 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
 
-**New in beta3**
+**New in beta4**
+- **Whisper writes the words of voice notes**, on the phone, offline, Polish or English. Its model (190 MB) downloads by itself once, on Wi-Fi only; until then the phone's recognizer writes them as before. For this alone the app now has the internet permission. Not run on a phone.
+
+**From beta3**
 - **A long note leaves out long silences.** Any silence over 6 seconds is kept as 6 seconds, so a dictation with pauses takes about a quarter less; a meeting hardly changes, people are rarely quiet that long. The words are not affected: the recognizer still hears everything. A recording's length is the length kept. Measured on a computer in real meetings: 99.4 % or more of the speech kept in every piece (the rest looked like knocks and breathing); not tried on a phone.
 
 **From beta2**

@@ -11,12 +11,15 @@ BT=$S/build-tools/36.0.0; J=$S/platforms/android-36/android.jar; O=out; rm -rf $
 NDK=${ANDROID_NDK_ROOT:-${ANDROID_NDK_LATEST_HOME:-$(ls -d $S/ndk/* 2>/dev/null | sort -V | tail -1)}}
 TC=$(echo $NDK/toolchains/llvm/prebuilt/*/bin); [ -x "$TC/clang" ] || { echo "No Android NDK found (set ANDROID_NDK_ROOT)"; exit 1; }
 . ./opusflags.sh
+. ./whisperflags.sh
 for pair in "arm64-v8a aarch64-linux-android26" "x86_64 x86_64-linux-android26"; do set -- $pair; mkdir -p $O/lib/$1
  ( $TC/clang --target=$2 $OPUSFLAGS -DNDEBUG -fPIC -shared -fvisibility=hidden -Wl,-z,max-page-size=16384 -Wl,--no-undefined -o $O/lib/$1/libdred.so jni/dredjni.c $OPUSSRCS -lm -llog 2>&1 | grep -E "error|undefined" | head -8
-   $TC/llvm-strip --strip-unneeded $O/lib/$1/libdred.so ) > $O/lib-$1.log 2>&1 &
+   $TC/llvm-strip --strip-unneeded $O/lib/$1/libdred.so
+   whisper_lib $O $1 $2 wsp $([ $1 = arm64-v8a ] && echo armv8-a)
+   [ $1 = arm64-v8a ] && whisper_lib $O $1 $2 wsp82 armv8.2-a+dotprod+fp16 || true ) > $O/lib-$1.log 2>&1 &
 done
 wait; cat $O/lib-*.log
-for a in arm64-v8a x86_64; do [ -f $O/lib/$a/libdred.so ] || { echo "libdred.so for $a did not build"; exit 1; }; done
+for a in arm64-v8a x86_64; do for l in dred wsp; do [ -f $O/lib/$a/lib$l.so ] || { echo "lib$l.so for $a did not build"; exit 1; }; done; done
 $BT/aapt2 compile --dir app/res -o $O/res/res.zip
 $BT/aapt2 link -o $O/base.apk -I $J --manifest app/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 36 -A app/assets $O/res/res.zip
 javac -nowarn --release 11 -encoding UTF-8 -classpath $J -d $O/classes app/src/pl/littlekanban/*.java 2>&1 | grep -v "^Picked up\|^Note" || true
