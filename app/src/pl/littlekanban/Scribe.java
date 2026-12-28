@@ -14,6 +14,10 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 final class Scribe {
     interface Sink { void text(String t); }
+    /** Waiting stretches go to files here, not memory (0.8.0-beta5, as Recorder 2.11.4): an hour of backlog is about 115 MB on disk
+     *  instead of 230 MB of RAM. The app sets it to its own folder and empties it at start (a closed app's stretches have no note to go to). */
+    static volatile java.io.File spool = new java.io.File(System.getProperty("java.io.tmpdir"), "scribe");
+    private static final java.util.concurrent.atomic.AtomicLong seq = new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis() * 1000);
     interface Engine { /** {"pl" or "en", text}, or null. */ String[] run(float[] pcm, int n, int lang, String prompt); void close(); }
 
     static final int FS = 16000, FRAME = 640;
@@ -78,15 +82,39 @@ final class Scribe {
     private void cut(int n) {
         int keep = Math.min(n, len - Math.max(0, Math.min(quiet, KEEP_QUIET) - 8) * FRAME); // trailing quiet (as kept) down to 0.32 s
         if (speech >= MIN_SPEECH && keep > 0) {
-            float[] f = new float[keep]; for (int i = 0; i < keep; i++) f[i] = buf[i] / 32768f;
-            final double at = start;
+            final java.io.File sf = spill(buf, keep);
+            final int k = keep; final double at = start;
             waiting.addAndGet(keep);
-            worker.execute(() -> write(f, at));
+            if (sf != null) worker.execute(() -> {
+                try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(sf), 1 << 16))) {
+                    float[] f = new float[k]; for (int i = 0; i < k; i++) f[i] = in.readShort() / 32768f;
+                    write(f, at, false);
+                } catch (Exception e) { state = "Whisper stopped: " + e.getMessage(); }
+                finally { sf.delete(); waiting.addAndGet(-k); }
+            });
+            else { final float[] f = new float[keep]; for (int i = 0; i < keep; i++) f[i] = buf[i] / 32768f; worker.execute(() -> write(f, at)); } // no disk room: memory, as before
         }
         len = 0; frames = 0; speech = 0; quiet = 0;
     }
 
-    private void write(float[] f, double at) {
+    /** One stretch as a file of 16-bit sound; null if it can't be written. */
+    static java.io.File spill(short[] pcm, int n) {
+        try {
+            spool.mkdirs();
+            java.io.File f = new java.io.File(spool, seq.incrementAndGet() + ".pcm");
+            try (java.io.DataOutputStream o = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(f), 1 << 16))) {
+                for (int i = 0; i < n; i++) o.writeShort(pcm[i]);
+            }
+            return f;
+        } catch (Exception e) { return null; }
+    }
+
+    /** At start, when nothing records: stretches a closed app left behind are removed. */
+    static void clearSpool() { java.io.File[] fs = spool.listFiles(); if (fs != null) for (java.io.File f : fs) f.delete(); }
+
+    private void write(float[] f, double at) { try { write(f, at, false); } finally { waiting.addAndGet(-f.length); } }
+
+    private void write(float[] f, double at, boolean unused) {
         try {
             double b = behind();
             state = b > 3 ? "Whisper is writing text, " + Math.round(b) + " s of sound waiting" : "Whisper is writing text";
@@ -98,7 +126,6 @@ final class Scribe {
                 state = "Whisper wrote text (" + ("en".equals(r[0]) ? "English" : "Polish") + ")";
             } else state = "Whisper is listening";
         } catch (Throwable e) { state = "Whisper stopped: " + e.getMessage(); note = "Whisper failed: " + e.getMessage(); }
-        finally { waiting.addAndGet(-f.length); }
     }
 
     /** The recording has ended: the last stretch is written, then the text is saved and the model closed if nothing else needs it. */

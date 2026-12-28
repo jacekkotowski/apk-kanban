@@ -1,6 +1,9 @@
-Little Kanban 0.8.0-beta4 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta5 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
 
-**New in beta4**
+**New in beta5**
+- **A long meeting can't run Whisper out of memory.** When Whisper falls behind, the sound still waiting goes to the phone's storage instead of memory: about 115 MB per hour of backlog. A long note's window stays until Whisper has written the last words. Not run on a phone.
+
+**From beta4**
 - **Whisper writes the words of voice notes**, on the phone, offline, Polish or English. Its model (190 MB) downloads by itself once, on Wi-Fi only; until then the phone's recognizer writes them as before. For this alone the app now has the internet permission. Not run on a phone.
 
 **From beta3**

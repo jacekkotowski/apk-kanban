@@ -81,7 +81,7 @@ final class Voice {
 
     /** Starts recording (the microphone permission must be granted). Call on the main thread. */
     void start() {
-        java.io.File m = WhisperLib.model(c.getFilesDir());
+        java.io.File m = WhisperLib.model(c.getFilesDir()); Scribe.spool = new java.io.File(c.getFilesDir(), "scribe");
         if (m.exists() && WhisperLib.load()) scribe = new Scribe(WhisperLib.shared(m.getPath()), WhisperLib.EITHER, t -> main.post(() -> whisper(t)));
         else startRecognizer();
         DredLib.thread(this::record, "voice").start();
