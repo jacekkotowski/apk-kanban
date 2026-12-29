@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="36" android:versionName="0.8.0-beta5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="37" android:versionName="0.8.0-beta6">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.USE_EXACT_ALARM"/><!-- the timer rings on time also while the phone sleeps; given at install, nothing is asked (PLAN.md 18) -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/><!-- the same on Android 12 -->
@@ -28,6 +28,10 @@
     <receiver android:name=".NextWidget" android:exported="true" android:label="Little Kanban">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_info"/>
+    </receiver>
+    <receiver android:name=".AddWidget" android:exported="true" android:label="Add to Later">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_add_info"/>
     </receiver>
     <receiver android:name=".WidgetAction" android:exported="false"/>
   </application>

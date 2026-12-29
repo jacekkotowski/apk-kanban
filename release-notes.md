@@ -1,6 +1,9 @@
-Little Kanban 0.8.0-beta5 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta6 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
 
-**New in beta5**
+**New in beta6**
+- **An orange + widget for adding a task.** Long-press the home screen, Widgets, Little Kanban, **Add to Later**. One tap opens the app ready to type the new card. Not run on a phone.
+
+**From beta5**
 - **A long meeting can't run Whisper out of memory.** When Whisper falls behind, the sound still waiting goes to the phone's storage instead of memory: about 115 MB per hour of backlog. A long note's window stays until Whisper has written the last words. Not run on a phone.
 
 **From beta4**
