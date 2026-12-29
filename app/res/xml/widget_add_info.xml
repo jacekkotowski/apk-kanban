@@ -3,4 +3,4 @@
     android:minWidth="40dp" android:minHeight="40dp" android:targetCellWidth="1" android:targetCellHeight="1"
     android:resizeMode="none" android:widgetCategory="home_screen" android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_add" android:previewLayout="@layout/widget_add"
-    android:description="@string/sc_add_long"/>
+    android:description="@string/w_voice"/>
