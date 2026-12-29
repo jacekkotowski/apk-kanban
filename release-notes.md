@@ -1,7 +1,7 @@
-Little Kanban 0.8.0-beta7 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta8 (pre-release): voice notes written by Whisper, Polish or English. Install over any earlier version and your board is kept.
 
-**New in beta7**
-- **An orange 🎤 widget: one tap records a task.** Long-press the home screen, Widgets, Little Kanban, **Voice note**. A tap starts recording at once; your words become a new card in Later. Not run on a phone.
+**New in beta8**
+- **An orange REC widget, the same button as Codec2 Recorder's: one tap records a task.** Long-press the home screen, Widgets, Little Kanban, **Voice note**. A tap starts recording at once; your words become a new card in Later. Not run on a phone.
 
 **From beta5**
 - **A long meeting can't run Whisper out of memory.** When Whisper falls behind, the sound still waiting goes to the phone's storage instead of memory: about 115 MB per hour of backlog. A long note's window stays until Whisper has written the last words. Not run on a phone.
