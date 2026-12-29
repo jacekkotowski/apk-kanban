@@ -6,7 +6,7 @@ WSP=third_party/whisper.cpp-1.9.6
 CMK=$(ls -d ${S:-x}/cmake/*/bin 2>/dev/null | sort -V | tail -1); CMAKE=${CMK:+$CMK/}cmake # Android's own cmake when the SDK has it (CI), else the system one
 whisper_lib() { # out-dir abi clang-target lib-name [arm-arch]
  local o=$1 abi=$2 tgt=$3 name=$4 arch=$5 b=build-whisper/$2-$4; mkdir -p build-whisper
- $CMAKE -S $WSP ${CMK:+-G Ninja -DCMAKE_MAKE_PROGRAM=$CMK/ninja} -B $b -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 \
+ flock build-whisper/.configure $CMAKE -S $WSP ${CMK:+-G Ninja -DCMAKE_MAKE_PROGRAM=$CMK/ninja} -B $b -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_TESTS=OFF \
   -DWHISPER_BUILD_SERVER=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF ${arch:+-DGGML_CPU_ARM_ARCH=$arch} > $b.log 2>&1 || { grep -A8 'CMake Error' $b.log | head -30; return 1; }
  $CMAKE --build $b --target whisper -j 4 >> $b.log 2>&1 || { grep -m5 error $b.log; return 1; }
