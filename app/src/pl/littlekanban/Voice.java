@@ -69,6 +69,7 @@ final class Voice {
     private SpeechRecognizer rec;
     private ParcelFileDescriptor[] pipe;
     private final StringBuilder words = new StringBuilder();
+    private volatile String first; // the first piece heard: a spoken task's title comes from it (SpokenTask)
     private String why, ended; // why there are no words; why it ended before Stop
     private volatile boolean recDone;
     private boolean soundDone, delivered;
@@ -88,6 +89,10 @@ final class Voice {
     }
     void stop() { stopNow = true; }
     /** A long note from now on. Call on the main thread. A recognizer that took the pause before the tap for the end is started again. */
+    /** The orange widget's spoken task: pauses to think are allowed, at most 5 minutes (VoiceNote.Stopper.task). */
+    void task() { stopper.task(); }
+    String first() { return first; }
+
     void longer() {
         longer = true; stopper.longer();
         if (words.length() > 0) { l.words(words.toString()); words.setLength(0); }
@@ -100,7 +105,7 @@ final class Voice {
         if (cancelled || t == null || t.isEmpty()) return;
         any = true;
         if (longer) { l.words(t); return; }
-        if (words.length() > 0) words.append(' ');
+        if (words.length() > 0) words.append(' '); else first = t;
         words.append(t);
     }
 
@@ -162,7 +167,7 @@ final class Voice {
         if (t == null || t.isEmpty() || t.get(0) == null || t.get(0).trim().isEmpty()) return;
         heard = any = true; fails = 0;
         if (longer) { if (!cancelled) l.words(t.get(0).trim()); return; }
-        if (words.length() > 0) words.append(' ');
+        if (words.length() > 0) words.append(' '); else first = t.get(0).trim();
         words.append(t.get(0).trim());
     }
 
@@ -266,6 +271,16 @@ final class Voice {
 
     /** Saves a finished note to the top of Later: the words give the title and note (Capture, as a paste); no words give "Voice note 14:05".
      *  Returns the title, or null when there is no Later column. */
+    /** A spoken task (the orange widget): the first words are the title, the rest the note; the sound stays in the card. Returns the title shown, or null. */
+    static String saveTask(Context c, String first, String text, byte[] dred, long ms) {
+        String[] tn = SpokenTask.split(first, text);
+        String title = tn[0] != null ? tn[0] : VoiceNote.plainTitle(System.currentTimeMillis(), java.util.TimeZone.getDefault());
+        long id = Db.get(c).addVoiceToLater(title, tn[1], ms, text == null ? "" : text, dred);
+        if (id <= 0) return null;
+        String due = text == null ? null : Due.fromWords(text, java.time.LocalDate.now());
+        return due != null && Db.get(c).setDue(id, due) ? title + " · " + Due.label(due, java.time.LocalDate.now()) : title;
+    }
+
     static String save(Context c, String text, byte[] dred, long ms) {
         Capture cap = text == null || text.isEmpty() ? null : Capture.from(null, text);
         String title = cap != null ? cap.title : VoiceNote.plainTitle(System.currentTimeMillis(), java.util.TimeZone.getDefault());

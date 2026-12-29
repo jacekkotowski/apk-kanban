@@ -22,3 +22,4 @@ VoiceClip.java
 VoiceNote.java
 Due.java
 Skip.java
+SpokenTask.java

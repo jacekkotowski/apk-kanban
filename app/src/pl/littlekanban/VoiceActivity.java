@@ -91,17 +91,23 @@ public class VoiceActivity extends Activity {
         @Override public void ended() { finish(); }
     };
 
+    /** Started by the orange widget: a spoken task (0.8.0-beta8). */
+    private boolean task;
+
     private void start() {
+        task = getIntent().getBooleanExtra("task", false);
         startedAt = SystemClock.elapsedRealtime();
         voice = new Voice(getApplicationContext(), new Voice.Listener() {
             @Override public void level(float l) { ((ProgressBar) findViewById(id("v_level"))).setProgress(Math.round(l * 100)); }
             @Override public void done(String text, String why, byte[] dred, long ms) {
+                String first = voice != null ? voice.first() : null;
                 voice = null;
-                String title = Voice.save(VoiceActivity.this, text, dred, ms);
+                String title = task ? Voice.saveTask(VoiceActivity.this, first, text, dred, ms) : Voice.save(VoiceActivity.this, text, dred, ms);
                 end(title == null ? "Not saved: the board has no Later column" : "Added to Later: " + title + (why != null ? " (no words: " + why + ")" : ""));
             }
             @Override public void failed(String why) { voice = null; end(why); }
         });
+        if (task) voice.task();
         voice.start();
     }
 
