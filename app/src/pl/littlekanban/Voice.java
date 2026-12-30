@@ -74,7 +74,7 @@ final class Voice {
     private volatile boolean recDone;
     private boolean soundDone, delivered;
     private byte[] dred; private long ms;
-    private Scribe scribe; // Whisper writes the words when its model is on the phone (0.8.0-beta4); otherwise Android's recognizer
+    private Scribe scribe; // TinyASR writes the words (0.8.0-beta9; Whisper before); Android's recognizer if it does not load
 
     Voice(Context c, Listener l) { this.c = c.getApplicationContext(); this.l = l; }
     /** From now on another one hears the calls (VoiceService takes a long note over). Call on the main thread. */
@@ -82,8 +82,8 @@ final class Voice {
 
     /** Starts recording (the microphone permission must be granted). Call on the main thread. */
     void start() {
-        java.io.File m = WhisperLib.model(c.getFilesDir()); Scribe.spool = new java.io.File(c.getFilesDir(), "scribe");
-        if (m.exists() && WhisperLib.load()) scribe = new Scribe(WhisperLib.shared(m.getPath()), WhisperLib.EITHER, t -> main.post(() -> whisper(t)));
+        Scribe.spool = new java.io.File(c.getFilesDir(), "scribe");
+        if (Asr.load()) scribe = new Scribe(Asr.shared(new java.io.File(c.getFilesDir(), "asr"), n -> c.getAssets().open(n)), Asr.EITHER, t -> main.post(() -> whisper(t)));
         else startRecognizer();
         DredLib.thread(this::record, "voice").start();
     }
@@ -250,7 +250,7 @@ final class Voice {
             if (coder != null) coder.close();
             if (ar != null) { try { ar.stop(); } catch (Throwable ignored) {} ar.release(); }
             recording = false; // the end of the sound: feed closes the pipe and the recognizer gives its last words
-            if (scribe != null) scribe.end(() -> main.post(() -> { if (!any) why = "Whisper heard no words"; recDone = true; deliver(); }));
+            if (scribe != null) scribe.end(() -> main.post(() -> { if (!any) why = "No words were heard"; recDone = true; deliver(); }));
         }
         final String bad = fail; final long len = n * 1000 / VoiceNote.FS; final byte[] s = w.bytes(); final int before = parts;
         main.post(() -> {

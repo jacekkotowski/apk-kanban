@@ -24,4 +24,5 @@ tests/dred_obj/
 out_dred/
 out_skip/
 __pycache__/
-build-whisper/
+build-asr/
+third_party/tinyasr-models/

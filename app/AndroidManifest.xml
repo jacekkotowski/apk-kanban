@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="39" android:versionName="0.8.0-beta8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pl.littlekanban" android:versionCode="40" android:versionName="0.8.0-beta9">
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.USE_EXACT_ALARM"/><!-- the timer rings on time also while the phone sleeps; given at install, nothing is asked (PLAN.md 18) -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/><!-- the same on Android 12 -->
   <uses-permission android:name="android.permission.READ_CALENDAR"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-  <uses-permission android:name="android.permission.INTERNET"/><!-- only to fetch Whisper's model once, on Wi-Fi (0.8.0-beta4) -->
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><!-- these three: a long note goes on with the phone locked (PLAN.md 22); given at install, nothing is asked -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>

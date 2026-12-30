@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.8.0-beta8";
+    static final String VERSION = "0.8.0-beta9";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -43,10 +43,9 @@ public class MainActivity extends Activity {
     private String fileResult = "";     // what the page picks up (takeFileResult): the outcome of the last file dialog
 
     @Override protected void onCreate(Bundle b) {
-        // Whisper's model for voice notes (0.8.0-beta4): fetched once by itself, on Wi-Fi only, without a word on the screen
-        android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+        // TinyASR for voice notes (0.8.0-beta9), its models in the APK; Whisper's downloaded model (190 MB) is removed
         Scribe.spool = new java.io.File(getFilesDir(), "scribe"); if (!VoiceService.running() && !Scribe.busy()) Scribe.clearSpool();
-        if (!WhisperLib.model(getFilesDir()).exists() && cm != null && cm.getActiveNetwork() != null && !cm.isActiveNetworkMetered()) { final java.io.File d = getFilesDir(); new Thread(() -> WhisperLib.download(d), "whisper-model").start(); }
+        Asr.dropWhisper(getFilesDir());
         super.onCreate(b);
         db = Db.get(this);
         addPending = ACTION_ADD.equals(getIntent().getAction());
