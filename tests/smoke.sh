@@ -421,6 +421,28 @@ if [ -n "$NC" ]; then
   close_card
 else echo "Smoke test card is not on the Doing screen for the note step"; FAIL=1; show_ui "Doing before the note step"; fi
 
+# Save and clear (PLAN.md 25): a to-do is finished from its card, then the foot of Finished saves the finished cards to an .md file and clears them; Undo brings them back.
+todo "Clear%sthis%scard"
+down() { adb shell input swipe $((W / 2)) $((H * 70 / 100)) $((W / 2)) $((H * 25 / 100)) 400; sleep 2; } # the links at the foot of Doing
+down; LT=$(find_text 'Later: [0-9]* cards. Open the board'); [ -n "$LT" ] && adb shell input tap $LT; sleep 3
+CC=$(find_text 'Clear this card, in [^"]*Open the card'); [ -n "$CC" ] && adb shell input tap $CC; sleep 3
+FC=$(find_text 'Finish this card'); [ -n "$FC" ] && adb shell input tap $FC; sleep 3
+adb shell input tap $VIEWPOS; sleep 2; down
+FT=$(find_text 'Finished today: [^"]*'); [ -n "$FT" ] && adb shell input tap $FT; sleep 3
+adb exec-out screencap -p > smoke_finished.png
+SC=$(find_text 'Save the finished cards to a file[^"]*')
+if [ -n "$SC" ]; then
+  adb shell input tap $SC; sleep 2; adb exec-out screencap -p > smoke_clear.png
+  AL=$(find_text 'All · [0-9]* cards*'); if [ -n "$AL" ]; then adb shell input tap $AL; sleep 2; else echo "Save and clear does not offer All"; FAIL=1; show_ui "Save and clear"; fi
+  UN=$(find_once 'Undo the last change')
+  MD=$(adb shell "cat /sdcard/Documents/Little\ Kanban/*Finished\ cards*.md" 2>/dev/null)
+  if echo "$MD" | grep -q "^# Finished cards" && echo "$MD" | grep -q "^1. Clear this card"; then echo "The finished card is in an .md file in Documents/Little Kanban"; else echo "No .md file with the finished card"; FAIL=1; echo "$MD" | head -20; fi
+  if [ -n "$(find_once 'Clear this card, in [^"]*')" ]; then echo "The finished card was not cleared"; FAIL=1; show_ui "Finished after Save and clear"; else echo "The finished card left the board"; fi
+  if [ -n "$UN" ]; then adb shell input tap $UN; sleep 2
+    if [ -n "$(find_text 'Clear this card, in [^"]*')" ]; then echo "Undo brings it back"; else echo "Note: the card was not seen after Undo (the bar lasts 8 s and a slow emulator can miss it)"; fi
+  else echo "Note: the Undo bar was not seen after Save and clear"; fi
+else echo "Finished has no Save and clear"; FAIL=1; show_ui "Finished"; fi
+
 adb logcat -d > logcat.txt
 # the page's own errors: the WebView writes console messages to logcat as CONSOLE; an uncaught error or an error message there is a fault
 if grep "CONSOLE" logcat.txt | grep -qi "uncaught\|error"; then echo "The page wrote an error to the console (see logcat.txt)"; grep "CONSOLE" logcat.txt | grep -i "uncaught\|error" | head -5; FAIL=1; fi

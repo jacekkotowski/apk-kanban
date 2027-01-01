@@ -120,6 +120,21 @@ final class Export {
         return out;
     }
 
+    /** Under a card's line, indented by three: its deadline, first step, note and family, then its log. */
+    static void details(StringBuilder b, Stats.Input in, Stats.Card c) { head(b, in, c); log(b, in, c); }
+
+    private static void head(StringBuilder b, Stats.Input in, Stats.Card c) {
+        if (c.due != null) b.append("   - Deadline: ").append(c.due).append("\n");
+        if (c.next != null && !c.next.isEmpty()) b.append("   - First step: ").append(c.next).append("\n");
+        if (c.note != null && !c.note.isEmpty()) b.append("   - Note: ").append(c.note.replace("\r\n", "\n").replace("\n", "\n     ")).append("\n");
+        if (c.family != null) for (Stats.Fam f : in.fams) if (f.id == c.family) b.append("   - Family: ").append(f.name == null || f.name.isEmpty() ? "?" : f.name).append("\n");
+    }
+
+    private static void log(StringBuilder b, Stats.Input in, Stats.Card c) {
+        List<String> log = logLines(in, c.id);
+        if (!log.isEmpty()) { b.append("   - Log:\n"); for (String l : log) b.append("     - ").append(l).append("\n"); }
+    }
+
     /** The board, its families with their progress, and this week's first row. week = Stats.compute(in, Stats.WEEK). */
     static String markdown(Stats.Input in, Stats.Result week, String boardName, String appVersion) {
         Map<Long, Stats.Hist> hs = Stats.replay(in);
@@ -127,8 +142,6 @@ final class Export {
         for (Stats.Card c : in.cards) if (!c.archived) live.add(c);
         List<Family.Node> nodes = new ArrayList<>();
         for (Stats.Card c : live) nodes.add(new Family.Node(c.id, c.parent, "done".equals(hs.get(c.id).role)));
-        Map<Long, String> fam = new HashMap<>();
-        for (Stats.Fam f : in.fams) fam.put(f.id, f.name == null || f.name.isEmpty() ? "?" : f.name);
         StringBuilder b = new StringBuilder();
         b.append("# ").append(boardName == null || boardName.isEmpty() ? "Little Kanban" : boardName).append("\n\n");
         b.append("Exported ").append(iso(in.now, in.tz)).append(" by Little Kanban ").append(appVersion).append(".\n\n");
@@ -153,14 +166,10 @@ final class Export {
             int i = 0;
             for (Stats.Card c : cs) {
                 b.append(++i).append(". ").append(c.title).append("\n");
-                if (c.due != null) b.append("   - Deadline: ").append(c.due).append("\n");
-                if (c.next != null && !c.next.isEmpty()) b.append("   - First step: ").append(c.next).append("\n");
-                if (c.note != null && !c.note.isEmpty()) b.append("   - Note: ").append(c.note.replace("\r\n", "\n").replace("\n", "\n     ")).append("\n");
-                if (c.family != null && fam.containsKey(c.family)) b.append("   - Family: ").append(fam.get(c.family)).append("\n");
+                head(b, in, c);
                 int[] p = Family.progress(nodes, c.id);
                 if (p[1] > 0) b.append("   - Steps finished: ").append(p[0]).append("/").append(p[1]).append("\n");
-                List<String> log = logLines(in, c.id);
-                if (!log.isEmpty()) { b.append("   - Log:\n"); for (String l : log) b.append("     - ").append(l).append("\n"); }
+                log(b, in, c);
             }
             if (cs.isEmpty()) b.append("(no cards)\n");
             b.append("\n");

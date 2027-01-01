@@ -270,6 +270,30 @@ async function run(browser, w, h) {
   await page.click('#doing >> text=Back to Doing'); await sleep(80);
   is('and the next focus keeps an empty log line', await last(), 'memo,' + first + ',words of the first');
 
+  // Save and clear (PLAN.md 25)
+  await page.evaluate(function () {
+    var board = Android.board, n = 0, left = 5;
+    Android.board = function () { var b = JSON.parse(board()); b.columns[3].cards = []; for (var i = 0; i < left; i++) b.columns[3].cards.push({id: 900 + i, title: 'Finished thing ' + i, note: ''}); return JSON.stringify(b); };
+    Android.toClear = function () { return JSON.stringify(window.__can || {week: 3, all: 5}); };
+    Android.clearFinished = function (all) { window.__calls.push(['clear', all]); if (window.__full) return 0; n = all ? 5 : 3; left -= n; return n; };
+    showBoard(4);
+  }); await sleep(80);
+  is('the foot of Finished has Save & clear in place of a field', await page.evaluate(function () { var c = document.querySelector('.col[data-col="4"]'); return c.querySelectorAll('input').length + '|' + c.querySelector('.add').textContent; }), '0|Save & clear…');
+  await readable('the board');
+  is('rows are 48 px or more and every title starts at the same place', await page.evaluate(function () { var x = {}, low = 0; [].forEach.call(document.querySelectorAll('.col[data-col="4"] .card'), function (c) { x[Math.round(c.querySelector('.t').getBoundingClientRect().left)] = 1; if (c.getBoundingClientRect().height < 48) low++; }); return Object.keys(x).length + '|' + low; }), '1|0');
+  await page.click('.clear'); await sleep(60);
+  is('it asks which, and the older ones are the blue button', (await all('#dlg button')) + '|' + (await all('#dlg .primary')), 'Older than a week · 3 cards|All · 5 cards|Cancel|Older than a week · 3 cards');
+  await readable('Save and clear');
+  await page.evaluate(function () { window.__full = true; }); await page.click('#dlg .primary'); await sleep(60);
+  is('a file that could not be saved clears nothing and says so', (await all('#swtext')) + '|' + await page.evaluate(function () { return document.querySelectorAll('.col[data-col="4"] .card').length; }), 'The file could not be saved, so nothing was cleared|5');
+  await page.evaluate(function () { window.__full = false; }); await page.click('.clear'); await page.click('#dlg .primary'); await sleep(60);
+  is('three are saved and cleared, two stay, Undo is there', (await last()) + '|' + (await all('#swtext')) + '|' + await page.evaluate(function () { return document.querySelectorAll('.col[data-col="4"] .card').length + '|' + document.getElementById('swundo').style.display; }), 'clear,false|3 saved and cleared|2|');
+  await page.evaluate(function () { window.__can = {week: 0, all: 2}; }); await page.click('.clear'); await sleep(60);
+  is('with nothing older than a week there is one choice', await all('#dlg button'), 'All · 2 cards|Cancel');
+  await page.click('#dlg .primary'); await sleep(60);
+  is('an empty Finished has no button', await page.evaluate(function () { return document.querySelectorAll('.clear').length; }), 0);
+  await page.evaluate(function () { V = 'doing'; render(); }); await sleep(60);
+
   // Back
   await page.click('#view'); await page.evaluate(function () { openSheet(22); }); await sleep(80); await page.evaluate(function () { openAdd(); }); await sleep(80);
   var seq = []; for (var i = 0; i < 4; i++) { seq.push(await back()); await sleep(60); seq.push(await page.evaluate(function () { return document.getElementById('dlg').hidden ? document.getElementById('sheet').hidden ? V : 'card' : 'question'; })); }

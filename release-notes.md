@@ -1,6 +1,13 @@
-Little Kanban 0.8.0-beta9 (pre-release): voice notes written by TinyASR, Polish or English, in the app. Install over any earlier version and your board is kept.
+Little Kanban 0.8.0-beta10 (pre-release): empty Finished in two taps, and a tighter look. Install over any earlier version and your board is kept.
 
-**New in beta9**
+**New in beta10**
+- **Save & clear.** At the foot of Finished on the board. It writes the finished cards into one Markdown file in **Documents/Little Kanban** (title, note, first step, deadline and focus log, by the day they were finished) and only then takes them off the board. Choose **Older than a week** or **All**. Undo brings them back for eight seconds. Statistics, the weekly review and backups keep them. Recordings are not in the file; a backup has them. A finished step stays until its whole card is finished.
+- **More cards, less empty space.** A column is now one list with thin lines instead of boxes inside a box: about a third more cards fit, and every title starts at the same edge. Doing, the card and the menu lost their spare padding. Text and buttons are as large as before.
+- Finished has no "Add a card" field any more; Save & clear is in its place.
+
+Not tried on a phone.
+
+**From beta9**
 - **TinyASR writes the words of voice notes** in place of Whisper: on the phone, offline, Polish or English, its models inside the app (the app is about 75 MB), so it works at once with no download. On Polish sentences it got 4 % of words wrong against Whisper small's 20 %, about 90 times faster (measured on a computer). Whisper's downloaded model (190 MB) is removed from the phone, and the app no longer has the internet permission. Not run on a phone.
 
 **From beta8**

@@ -26,7 +26,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
-    static final String VERSION = "0.8.0-beta9";
+    static final String VERSION = "0.8.0-beta10";
     private static final int DARK = Color.rgb(27, 42, 65), LIGHT = Color.rgb(246, 244, 239);
     private WebView web;
     private FrameLayout root;
@@ -236,6 +236,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean archiveCard(String cardId, boolean withSteps) {
             try { return db.archiveCard(Long.parseLong(cardId), withSteps); } catch (Exception e) { return false; }
         }
+        /** Save and clear (PLAN.md 25): {"week":n,"all":n}, how many finished cards could go. */
+        @JavascriptInterface public String toClear() {
+            try { return db.toClear(); } catch (Exception e) { android.util.Log.e("kanban", "toClear failed", e); return "{}"; }
+        }
+        /** Saves the finished cards (all, or those older than a week) to an .md file, then takes them off the board. How many went; 0 = the file could not be saved, nothing changed. */
+        @JavascriptInterface public int clearFinished(boolean all) { return db.clearFinished(all, VERSION, MainActivity.this::saveDocument); }
         /** What a card in Waiting waits on (saved as the info of the move that put it there). */
         @JavascriptInterface public boolean setImpediment(String cardId, String text) {
             try { return db.setImpediment(Long.parseLong(cardId), text); } catch (Exception e) { return false; }
@@ -516,6 +522,34 @@ public class MainActivity extends Activity {
 
     private static String restoreAnswer(boolean ok, String msg) {
         try { return new org.json.JSONObject().put("ok", ok).put("msg", msg).toString(); } catch (Exception e) { return "{\"ok\":false}"; }
+    }
+
+    /** A new text file in Documents/Little Kanban, where a long note's file is too (no permission needed; before Android 10 in the app's own folder). True only when it reads back the same. */
+    private boolean saveDocument(String name, String text) {
+        byte[] b = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Uri uri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); // a second file of the same day gets " (1)"
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/markdown");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Documents/Little Kanban");
+                uri = getContentResolver().insert(android.provider.MediaStore.Files.getContentUri("external"), v);
+            } else {
+                java.io.File d = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS), f = new java.io.File(d, name);
+                for (int i = 1; f.exists(); i++) f = new java.io.File(d, name.replace(".md", " (" + i + ").md"));
+                uri = Uri.fromFile(f);
+            }
+            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "w")) { o.write(b); }
+            java.io.ByteArrayOutputStream got = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) { byte[] p = new byte[16384]; int n; while ((n = in.read(p)) > 0) got.write(p, 0, n); }
+            if (java.util.Arrays.equals(b, got.toByteArray())) return true;
+            throw new java.io.IOException("the file reads back differently");
+        } catch (Exception e) {
+            android.util.Log.e("kanban", "finished cards: file not saved", e);
+            try { if (uri != null && "content".equals(uri.getScheme())) getContentResolver().delete(uri, null, null); } catch (Exception x) { /* an unfinished file stays */ }
+            return false;
+        }
     }
 
     private synchronized void putFileResult(String json) { fileResult = json; }

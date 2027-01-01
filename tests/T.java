@@ -30,6 +30,7 @@ public final class T {
         T10.run();
         T11.run();
         T12.run();
+        T13.run();
         System.out.println(runs + " checks, " + fails + " failed");
         System.exit(fails == 0 ? 0 : 1);
     }

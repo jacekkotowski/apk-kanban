@@ -23,3 +23,4 @@ VoiceNote.java
 Due.java
 Skip.java
 SpokenTask.java
+Clear.java

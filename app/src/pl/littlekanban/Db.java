@@ -528,6 +528,32 @@ final class Db extends SQLiteOpenHelper {
         });
     }
 
+    /** How many finished cards Save and clear would take (Clear.pick): {"week": finished more than a week ago, "all": every one}. */
+    synchronized String toClear() throws Exception {
+        Stats.Input in = input(getReadableDatabase());
+        return new JSONObject().put("week", Clear.pick(in, Clear.weekAgo(in.now, in.tz)).size()).put("all", Clear.pick(in, Long.MAX_VALUE).size()).toString();
+    }
+
+    /** Writes the finished cards to one Markdown file (save: name, text; true once it is really there) and only then archives them, all or none, as one change for Undo. Returns how many; 0 = nothing changed. */
+    synchronized int clearFinished(final boolean all, final String appVersion, final java.util.function.BiPredicate<String, String> save) {
+        final int[] n = {0};
+        boolean ok = mutate((db, now) -> {
+            Stats.Input in = input(db);
+            List<Long> ids = Clear.pick(in, all ? Long.MAX_VALUE : Clear.weekAgo(in.now, in.tz));
+            if (ids.isEmpty() || !save.test(Clear.fileName(in.now, in.tz), Clear.markdown(in, ids, appVersion))) return false;
+            java.util.Set<Long> cols = new java.util.LinkedHashSet<>();
+            for (Stats.Card c : in.cards) if (ids.contains(c.id)) {
+                db.execSQL("UPDATE cards SET archived=1 WHERE id=?", new Object[]{c.id});
+                event(db, c.id, now, "archive", c.col, null, c.rank, null);
+                cols.add(c.col);
+            }
+            for (long colId : cols) writeOrder(db, columnIds(db, colId, 0));
+            n[0] = ids.size();
+            return true;
+        });
+        return ok ? n[0] : 0;
+    }
+
     /** Saves what a card in Waiting is waiting on, as the info of the move that put it there. False when the card is not in a blocked column or the text is empty. */
     synchronized boolean setImpediment(final long cardId, String text) {
         final String s = Flow.clean(text, 200);
